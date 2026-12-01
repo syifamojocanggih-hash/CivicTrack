@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 from app.core.profanity import contains_profanity, sanitize_profanity
 from app.core.security import get_password_hash, verify_password
@@ -62,7 +63,7 @@ def test_api_point_in_polygon_rejection(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    admin_res = client.post("/api/v1/auth/register", json=admin_payload)
+    admin_res = create_privileged_register_response(admin_payload)
     assert admin_res.status_code == 201
     admin_token = admin_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {admin_token}"}
@@ -133,7 +134,7 @@ def test_point_in_polygon_comprehensive_validation(client):
     - Penolakan PUT proyek saat memindahkan wilayah_id ke polygon lain yang tidak mencakup koordinatnya
     """
     # 1. Register Admin
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Spasial Lamongan",
         "email": "admin.spasial@civictrack.demo",
         "password": "password123",
@@ -227,7 +228,7 @@ def test_wilayah_geom_boundary_validation(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    admin_res = client.post("/api/v1/auth/register", json=admin_payload)
+    admin_res = create_privileged_register_response(admin_payload)
     admin_token = admin_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {admin_token}"}
 
@@ -280,7 +281,7 @@ def test_progres_persen_validation(client):
     6. Nilai progres di luar rentang 0-100 (mis. 150 atau -10) -> ditolak 422 oleh Pydantic.
     """
     # 1. Register Admin & setup wilayah + dinas
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Progres Tester",
         "email": "admin.progres@civictrack.demo",
         "password": "password123",
@@ -429,7 +430,7 @@ def test_media_upload_security_validation(client):
     from PIL import Image
 
     # 1. Setup Admin, Wilayah, Dinas, dan Proyek
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Media Tester",
         "email": "admin.media@civictrack.demo",
         "password": "password123",
@@ -715,7 +716,7 @@ def test_proyek_required_fields_validation(client):
     6. Update proyek yang sudah ada, coba kosongkan salah satu field wajib (termasuk dinas_id / wilayah_id fiktif) -> ditolak 422.
     """
     # Setup Admin, Wilayah, Dinas
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Proyek Validator",
         "email": "admin.fieldcheck@civictrack.demo",
         "password": "password123",
@@ -853,7 +854,7 @@ def test_laporan_masyarakat_antispam_and_ratelimit(client):
     limiter._storage.reset()  # Reset bucket in-memory untuk pengujian terisolasi
 
     # 1. Setup Admin, Wilayah, Dinas, dan Proyek
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Proyek Laporan",
         "email": "admin.laporan@civictrack.demo",
         "password": "password123",

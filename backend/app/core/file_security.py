@@ -3,9 +3,12 @@ import io
 import logging
 from typing import Tuple
 from fastapi import UploadFile, HTTPException, status
-from PIL import Image
+from PIL import Image, ImageOps
 from app.core.config import settings
 from app.models.project import MediaType
+
+# Batas resolusi maksimum (25 MP) untuk mencegah serangan decompression bomb
+Image.MAX_IMAGE_PIXELS = 25_000_000
 
 logger = logging.getLogger(__name__)
 
@@ -131,14 +134,49 @@ def validate_and_process_media_upload(file: UploadFile) -> Tuple[MediaType, byte
                 detail=f"Signature biner berkas tidak cocok dengan format gambar '.{ext}'."
             )
 
-        # 5. Pillow verify() untuk gambar
+        # 5. Pillow verify() + re-encode untuk menghapus EXIF/GPS & mencegah decompression bomb
         try:
             img = Image.open(io.BytesIO(content))
             img.verify()
+        except Image.DecompressionBombError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Resolusi gambar melebihi batas aman server (potensi decompression bomb)."
+            )
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"Integritas berkas gambar rusak atau tidak valid (corrupted): {str(e)}"
+            )
+
+        try:
+            # Buka ulang setelah verify() (objek lama sudah ditutup oleh verify)
+            with Image.open(io.BytesIO(content)) as reopened:
+                # Terapkan orientasi EXIF ke piksel sebelum membuang seluruh metadata EXIF/GPS
+                transposed = ImageOps.exif_transpose(reopened)
+                fmt_map = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP"}
+                target_fmt = fmt_map.get(ext, "PNG")
+                if target_fmt == "JPEG" and transposed.mode in ("RGBA", "LA", "P"):
+                    transposed = transposed.convert("RGB")
+                clean_buf = io.BytesIO()
+                save_kwargs = {"format": target_fmt}
+                if target_fmt == "JPEG":
+                    save_kwargs["quality"] = 88
+                    save_kwargs["optimize"] = True
+                elif target_fmt == "WEBP":
+                    save_kwargs["quality"] = 85
+                transposed.save(clean_buf, **save_kwargs)
+                content = clean_buf.getvalue()
+                file_size = len(content)
+        except Image.DecompressionBombError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Resolusi gambar melebihi batas aman server (potensi decompression bomb)."
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Gagal memproses sanitasi gambar: {str(e)}"
             )
 
     elif ext in VIDEO_EXTENSIONS:

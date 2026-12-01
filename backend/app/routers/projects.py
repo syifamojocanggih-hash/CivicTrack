@@ -1,12 +1,15 @@
 import logging
 import secrets
-from typing import List, Optional
+import time
+from typing import Dict, List, Optional
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
+from app.core.limiter import limiter, get_user_or_ip_key
+from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserRole, WilayahAdministratif, WilayahLevel, Dinas
 from app.models.project import Proyek, TahapanProgres, ProyekKategori, ProyekStatus
 from app.models.report import RatingKepuasan
@@ -79,8 +82,27 @@ def generate_project_code(db: Session, wilayah_id: int, desa_id: Optional[int] =
     return candidate_code
 
 def generate_default_access_code() -> str:
-    pin = secrets.randbelow(90000) + 10000
-    return f"PJ-{pin}"
+    """Menghasilkan kode akses acak minimal 8 karakter (entropi CSPRNG)."""
+    return f"PJ-{secrets.token_hex(4).upper()}"
+
+def verify_access_code(plain_code: str, stored_code: Optional[str]) -> bool:
+    """Memverifikasi kode akses baik yang sudah di-hash bcrypt maupun legacy plaintext dengan constant-time compare."""
+    if not stored_code:
+        return False
+    stored = stored_code.strip()
+    if stored.startswith(("$2a$", "$2b$", "$2y$")):
+        return verify_password(plain_code, stored)
+    return secrets.compare_digest(stored, plain_code)
+
+# Pelacak lockout sementara per kombinasi (user/IP + kode_proyek): 5 gagal -> kunci 15 menit
+VERIFY_ACCESS_MAX_FAILURES = 5
+VERIFY_ACCESS_LOCKOUT_SECONDS = 15 * 60
+_verify_access_failures: Dict[str, List[float]] = {}
+_verify_access_lockouts: Dict[str, float] = {}
+
+def reset_verify_access_lockouts():
+    _verify_access_failures.clear()
+    _verify_access_lockouts.clear()
 
 router = APIRouter(prefix="/proyek", tags=["Proyek Pembangunan"])
 
@@ -205,33 +227,66 @@ def get_projects(
     )
 
 @router.post("/verify-access", response_model=ProjectVerifyAccessResponse)
+@limiter.limit("5/15minute")
 def verify_project_access(
+    request: Request,
     req: ProjectVerifyAccessRequest,
     db: Session = Depends(get_db)
 ):
     """
     Verifikasi Kunci Akses Khusus Penanggung Jawab Proyek.
-    Memverifikasi kode_proyek dan kode_akses yang diberikan oleh Pimpinan.
-    Jika valid, mengembalikan detail proyek untuk membuka lembar kerja khusus proyek tersebut.
+    Dilengkapi rate limiting (5/15 menit), lockout 15 menit per kombinasi user+proyek
+    setelah 5 kali gagal berturut-turut, pencatatan log kegagalan, dan verifikasi hash bcrypt.
     """
     clean_kode_proyek = req.kode_proyek.strip().upper()
     clean_kode_akses = req.kode_akses.strip()
+    actor_key = get_user_or_ip_key(request)
+    lock_key = f"{actor_key}:{clean_kode_proyek}"
+    now = time.time()
+
+    # Cek apakah kombinasi user/IP + proyek sedang terkena lockout
+    locked_until = _verify_access_lockouts.get(lock_key)
+    if locked_until and now < locked_until:
+        remaining = int(locked_until - now)
+        logger.warning(
+            f"Verify-access DITOLAK (LOCKOUT) untuk proyek={clean_kode_proyek} oleh {actor_key}, sisa {remaining}s."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak percobaan gagal untuk proyek ini. Akses dikunci sementara selama 15 menit."
+        )
 
     proyek = db.query(Proyek).filter(
         func.upper(Proyek.kode_proyek) == clean_kode_proyek
     ).first()
 
-    if not proyek:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Proyek dengan kode seri '{clean_kode_proyek}' tidak ditemukan."
+    if not proyek or not verify_access_code(clean_kode_akses, proyek.kode_akses):
+        # Catat kegagalan dalam jendela 15 menit
+        recent = [ts for ts in _verify_access_failures.get(lock_key, []) if now - ts < VERIFY_ACCESS_LOCKOUT_SECONDS]
+        recent.append(now)
+        _verify_access_failures[lock_key] = recent
+        logger.warning(
+            f"Verify-access GAGAL ({len(recent)}/{VERIFY_ACCESS_MAX_FAILURES}) "
+            f"untuk proyek={clean_kode_proyek} oleh {actor_key}."
         )
-
-    if not proyek.kode_akses or proyek.kode_akses.strip() != clean_kode_akses:
+        if len(recent) >= VERIFY_ACCESS_MAX_FAILURES:
+            _verify_access_lockouts[lock_key] = now + VERIFY_ACCESS_LOCKOUT_SECONDS
+            logger.warning(
+                f"Verify-access LOCKOUT 15 menit diaktifkan untuk proyek={clean_kode_proyek} oleh {actor_key}."
+            )
+        if not proyek:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Proyek dengan kode seri '{clean_kode_proyek}' tidak ditemukan."
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Kunci akses / password khusus penanggung jawab tidak valid."
         )
+
+    # Berhasil: bersihkan catatan gagal untuk kombinasi ini
+    _verify_access_failures.pop(lock_key, None)
+    _verify_access_lockouts.pop(lock_key, None)
 
     proyek_detail = get_project_detail(proyek.id, db)
     return ProjectVerifyAccessResponse(
@@ -369,7 +424,7 @@ def create_project(
         jalur_terdampak=req.jalur_terdampak,
         dibuat_oleh=current_user.id,
         kode_proyek=kode_proyek,
-        kode_akses=kode_akses,
+        kode_akses=get_password_hash(kode_akses),
         pejabat_pembuat_komitmen=req.pejabat_pembuat_komitmen,
         kontraktor_pelaksana=req.kontraktor_pelaksana,
         konsultan_pengawas=req.konsultan_pengawas,
@@ -391,7 +446,10 @@ def create_project(
         except Exception as e:
             logger.error(f"Gagal dispatch notifikasi planned_created: {e}")
 
-    return get_project_detail(proyek.id, db)
+    detail_resp = get_project_detail(proyek.id, db)
+    # Tampilkan kode akses asli SATU KALI saat proyek baru dibuat agar admin dapat mencatatnya
+    detail_resp.kode_akses = kode_akses
+    return detail_resp
 
 @router.put("/{id}", response_model=ProyekResponse)
 def update_project(

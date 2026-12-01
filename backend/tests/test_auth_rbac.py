@@ -86,3 +86,130 @@ def test_register_duplicate_email_rejected(client):
     res2 = client.post("/api/v1/auth/register", json=payload_duplikat)
     assert res2.status_code == 400
     assert "Email sudah terdaftar" in res2.json()["detail"]
+
+def test_login_wrong_password_rejected_and_hash_unchanged(client, db_session):
+    """Memastikan login dengan password salah selalu ditolak 401 dan TIDAK mengubah password_hash di DB."""
+    from app.models.user import User
+    reg_payload = {
+        "nama": "Penguji Login Ketat",
+        "email": "strict.login@example.com",
+        "password": "passwordBenar123",
+    }
+    res_reg = client.post("/api/v1/auth/register", json=reg_payload)
+    assert res_reg.status_code == 201
+
+    user_before = db_session.query(User).filter(User.email == "strict.login@example.com").first()
+    original_hash = user_before.password_hash
+
+    # Coba login dengan password salah (>= 3 karakter)
+    res_wrong = client.post("/api/v1/auth/login", json={
+        "email": "strict.login@example.com",
+        "password": "passwordSalah999"
+    })
+    assert res_wrong.status_code == 401
+
+    # Pastikan hash di DB tidak tertimpa/berubah
+    db_session.expire_all()
+    user_after = db_session.query(User).filter(User.email == "strict.login@example.com").first()
+    assert user_after.password_hash == original_hash
+
+    # Login dengan password asli masih harus berhasil
+    res_ok = client.post("/api/v1/auth/login", json={
+        "email": "strict.login@example.com",
+        "password": "passwordBenar123"
+    })
+    assert res_ok.status_code == 200
+
+def test_register_forces_warga_role_and_prevents_escalation(client):
+    """Memastikan request register dengan role='admin_dinas' tidak menghasilkan akun admin_dinas."""
+    res = client.post("/api/v1/auth/register", json={
+        "nama": "Penyerang Escalation",
+        "email": "attacker.role@example.com",
+        "password": "password123",
+        "role": "admin_dinas",
+        "dinas_id": 1,
+    })
+    assert res.status_code in (201, 422)
+    if res.status_code == 201:
+        data = res.json()
+        assert data["user"]["role"] == "warga"
+        assert data["user"]["dinas_id"] is None
+        # Pastikan tidak bisa mengakses endpoint admin_dinas
+        headers = {"Authorization": f"Bearer {data['access_token']}"}
+        proyek_res = client.post("/api/v1/proyek", json={
+            "nama_proyek": "Proyek Ilegal",
+            "kategori": "jalan",
+            "latitude": -7.15,
+            "longitude": 111.88,
+            "wilayah_id": 1,
+            "dinas_id": 1,
+            "tanggal_mulai": "2025-01-01",
+            "estimasi_selesai": "2025-06-01"
+        }, headers=headers)
+        assert proyek_res.status_code == 403
+
+def test_verify_access_bcrypt_hash_and_lockout_on_6th_attempt(client, db_session):
+    """Memastikan kode_akses disimpan sebagai hash bcrypt dan 6 percobaan gagal berturut-turut terkena 429."""
+    from helpers import create_privileged_register_response
+    from app.models.project import Proyek
+
+    admin_res = create_privileged_register_response({
+        "nama": "Admin Proyek Lockout",
+        "email": "admin.lockout@civictrack.demo",
+        "password": "password123",
+        "role": "admin_dinas",
+    })
+    admin_headers = {"Authorization": f"Bearer {admin_res.json()['access_token']}"}
+
+    # Buat wilayah & dinas & proyek
+    w_res = client.post("/api/v1/wilayah", json={
+        "kode_wilayah": "35.24.77",
+        "nama_wilayah": "Kecamatan Uji PIN",
+        "level": "kecamatan",
+    }, headers=admin_headers)
+    assert w_res.status_code == 201
+    wid = w_res.json()["id"]
+
+    d_res = client.post("/api/v1/dinas", json={
+        "nama_dinas": "Dinas Uji PIN",
+        "wilayah_id": wid,
+    }, headers=admin_headers)
+    assert d_res.status_code == 201
+    did = d_res.json()["id"]
+
+    p_res = client.post("/api/v1/proyek", json={
+        "nama_proyek": "Proyek Uji Kode Akses",
+        "kategori": "jalan",
+        "latitude": -7.12,
+        "longitude": 112.41,
+        "wilayah_id": wid,
+        "dinas_id": did,
+        "anggaran": 1000000000,
+        "tanggal_mulai": "2026-01-01",
+        "estimasi_selesai": "2026-06-01",
+    }, headers=admin_headers)
+    assert p_res.status_code == 201
+    proyek_data = p_res.json()
+    kode_proyek = proyek_data["kode_proyek"]
+    plain_kode_akses = proyek_data["kode_akses"]
+    assert plain_kode_akses and len(plain_kode_akses) >= 8
+
+    # Pastikan yang tersimpan di DB adalah hash bcrypt ($2b$)
+    db_proyek = db_session.query(Proyek).filter(Proyek.id == proyek_data["id"]).first()
+    assert db_proyek.kode_akses.startswith("$2b$")
+    assert db_proyek.kode_akses != plain_kode_akses
+
+    # 5 percobaan salah -> harus 401
+    for i in range(5):
+        bad_res = client.post("/api/v1/proyek/verify-access", json={
+            "kode_proyek": kode_proyek,
+            "kode_akses": f"SALAH-{i}"
+        })
+        assert bad_res.status_code == 401
+
+    # Percobaan ke-6 -> harus ditolak 429 (rate limit / lockout)
+    sixth_res = client.post("/api/v1/proyek/verify-access", json={
+        "kode_proyek": kode_proyek,
+        "kode_akses": plain_kode_akses
+    })
+    assert sixth_res.status_code == 429

@@ -6,8 +6,6 @@ class UserRegisterRequest(BaseModel):
     nama: str = Field(..., min_length=2, max_length=150)
     email: EmailStr
     password: str = Field(..., min_length=6, max_length=100)
-    role: UserRole = UserRole.warga
-    dinas_id: Optional[int] = None
 
 class UserLoginRequest(BaseModel):
     email: str = Field(..., description="Email atau Username pengguna")

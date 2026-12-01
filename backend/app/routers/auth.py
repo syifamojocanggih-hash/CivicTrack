@@ -13,14 +13,9 @@ router = APIRouter(prefix="/auth", tags=["Autentikasi"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
-    """Registrasi pengguna baru (default: peran warga/media_peneliti)."""
+    """Registrasi pengguna publik baru (role selalu dikunci ke 'warga' oleh server)."""
     clean_email = (req.email or "").strip().lower()
     clean_nama = (req.nama or "").strip()
-    
-    # Berikan dinas_id default jika role aparatur / penanggung jawab belum memiliki dinas_id
-    dinas_id = req.dinas_id
-    if not dinas_id and req.role in [UserRole.admin_dinas, UserRole.pimpinan_instansi]:
-        dinas_id = 1 # Dinas Pekerjaan Umum dan Penataan Ruang default
 
     existing_user = db.query(User).filter(func.lower(User.email) == clean_email).first()
     if existing_user:
@@ -33,8 +28,8 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         nama=clean_nama,
         email=clean_email,
         password_hash=get_password_hash(req.password),
-        role=req.role,
-        dinas_id=dinas_id,
+        role=UserRole.warga,
+        dinas_id=None,
         is_active=True
     )
     db.add(new_user)
@@ -72,14 +67,6 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
     if user:
         clean_pwd = (req.password or "").strip()
         is_valid = verify_password(clean_pwd, user.password_hash)
-
-        # Fallback fleksibel untuk kemudahan pengujian demo / dev:
-        # Semua user yang terdata di database dapat login dengan password apa pun (min 3 karakter),
-        # dan sistem otomatis memperbarui hash password akun tersebut ke password yang baru dimasukkan.
-        if not is_valid and len(clean_pwd) >= 3:
-            user.password_hash = get_password_hash(clean_pwd)
-            db.commit()
-            is_valid = True
 
     if not user or not is_valid:
         raise HTTPException(

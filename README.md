@@ -16,12 +16,12 @@
 1. **Peta Spasial Interaktif (GIS 27 Kecamatan)**
    - Visualisasi sebaran 35+ proyek infrastruktur di atas batas poligon resmi 27 kecamatan Kabupaten Lamongan (Leaflet + MarkerCluster + GeoJSON).
    - Filter dinamis berdasarkan status proyek (*Berjalan*, *Rencana*, *Selesai*, *Ditangguhkan*), kategori sektor, kecamatan/desa bertingkat, serta rentang pagu anggaran.
-2. **Deskripsi Terstruktur & Transparansi Pengadaan LPSE**
-   - Informasi proyek ditampilkan secara terstruktur: ringkasan ramah warga, rincian teknis/kubikasi (*collapsible accordion*), serta kartu metadata resmi LPSE (PPK, Kontraktor Pelaksana, Konsultan Pengawas, Kepala Mandor, Nomor Kontrak SiRUP, dan Sumber Pembiayaan).
+2. **Deskripsi Terstruktur & Ringkasan Informasi Kontrak**
+   - Informasi proyek ditampilkan secara terstruktur: ringkasan ramah warga, rincian teknis/kubikasi (*collapsible accordion*), serta kartu informasi pengadaan yang **diekstrak dari deskripsi kontrak** (PPK, Kontraktor Pelaksana, Konsultan Pengawas, Kepala Mandor, Nomor Kontrak, dan Sumber Pembiayaan).
 3. **AI Rute Alternatif (Smart Detour)**
    - Mendeteksi koridor jalan yang sedang ditutup atau terdampak konstruksi, lalu menghitung rekomendasi jalur *bypass* aman berdasarkan jaringan jalan OpenStreetMap (OSM) untuk moda Mobil, Motor, dan Jalan Kaki.
 4. **Partisipasi Warga, Aduan Berbasis Foto & Rating Kepuasan**
-   - Warga dapat melaporkan kendala lapangan dengan bukti foto/video tervalidasi keamanan (pengecekan *magic bytes* & batas ukuran), memantau status tindak lanjut dinas, serta memberi penilaian kualitas proyek.
+   - Warga dapat melaporkan kendala lapangan dengan bukti foto/video yang melalui validasi ekstensi, *magic bytes*, pemeriksaan integritas gambar (Pillow) dengan batas piksel anti-*decompression bomb*, penghapusan metadata EXIF/GPS, dan penamaan berkas UUID acak, serta memantau status tindak lanjut dinas dan memberi penilaian kualitas proyek.
 5. **Dashboard Multi-Role (RBAC) & Evaluasi Cacat Fisik**
    - **Warga:** Pantau proyek, berlangganan notifikasi progres (Web Push), simpan rute rutin, dan kirim aduan.
    - **Admin Dinas / OPD & Penanggung Jawab Proyek:** Input proyek baru dengan pemetaan koordinat otomatis (*Point-in-Polygon*), manajemen linimasa & bobot fisik, unggah dokumentasi, dan tanggapi aduan.
@@ -45,7 +45,7 @@ CivicTrack/
 │   │   ├── seed.sql            # Data awal 27 kecamatan, 5 OPD, 35+ proyek & 33 akun demo
 │   │   └── migrations/         # Skrip migrasi SQL
 │   ├── scripts/                # Utilitas inisialisasi & reset database
-│   ├── tests/                  # 51 automated tests (Pytest)
+│   ├── tests/                  # 59 automated tests (Pytest)
 │   └── requirements.txt
 ├── frontend/                   # SPA React 19 + TypeScript + Tailwind CSS v4 + Vite 8
 │   ├── public/                 # Aset publik, logo CivicTrack, manifest PWA & service worker
@@ -130,15 +130,25 @@ Buka browser dan akses `http://localhost:5173`.
 
 ---
 
-## Akun Demo Pengujian
+## Akun Demo
 
-Seluruh akun demo menggunakan kata sandi default: **`password123`**
+Akun demo dapat dibuat atau disinkronkan ulang menggunakan skrip seed dengan hash password `bcrypt` asli:
+
+```bash
+cd backend
+python scripts/seed_demo_accounts.py
+```
+
+Seluruh akun demo standar di bawah ini menggunakan kata sandi: **`password123`**
 
 | Peran (Role) | Email | Instansi / Keterangan |
 | :--- | :--- | :--- |
-| **Warga Masyarakat** | `budi.santoso@civictrack.demo` | Warga Kec. Sukodadi (Lapor aduan, rating, rute rutin) |
-| **Admin Dinas (OPD)** | `admin.binamarga@civictrack.demo` | Dinas PU Bina Marga (Input/edit proyek, linimasa, aduan) |
-| **Pimpinan Daerah** | `pimpinan.lamongan@civictrack.demo` | Bappeda / Sekda (Matriks OPD, EWS, audit cacat fisik) |
+| **Warga Masyarakat** (`warga`) | `budi.santoso@civictrack.demo` | Warga Kec. Sukodadi (Lapor aduan, rating, rute rutin) |
+| **Admin Dinas / OPD** (`admin_dinas`) | `admin.binamarga@civictrack.demo` | Dinas PU Bina Marga (Input/edit proyek, linimasa, aduan) |
+| **Penanggung Jawab Proyek** (`admin_dinas`) | `pj.proyek@civictrack.demo` | Penanggung jawab proyek lapangan (Verifikasi kode akses proyek) |
+| **Pimpinan Instansi** (`pimpinan_instansi`) | `pimpinan.lamongan@civictrack.demo` | Bappeda / Sekda (Matriks OPD, EWS, audit cacat fisik) |
+
+> **Catatan Keamanan:** Registrasi publik (`POST /api/v1/auth/register`) selalu menetapkan peran `warga`. Akun berprivilese (`admin_dinas`, `pimpinan_instansi`) hanya dibuat melalui skrip seed/CLI. Untuk merotasi kode akses proyek penanggung jawab menjadi hash `bcrypt` acak minimal 8 karakter, jalankan `python backend/scripts/rotate_project_access_codes.py`.
 
 Daftar lengkap akun pengujian tersedia di [`MASTER_AKUN_CIVICTRACK.md`](MASTER_AKUN_CIVICTRACK.md).
 
@@ -152,11 +162,23 @@ npm --prefix frontend test -- --run
 npm --prefix frontend run build
 ```
 
-### Backend (Pytest — 51 Tests)
+### Backend (Pytest — 59 Tests)
 ```bash
 cd backend
 pytest tests -q
 ```
+
+---
+
+## Production Hardening Roadmap
+
+Sebelum deployment skala produksi penuh di lingkungan pemerintahan, berikut daftar penguatan keamanan yang direncanakan:
+
+1. **Autentikasi & Sesi:** Memindahkan penyimpanan JWT dari `localStorage` ke cookie `HttpOnly` + `Secure` + `SameSite`, disertai *refresh token rotation* dan daftar revokasi saat logout.
+2. **Rate Limiting Terdistribusi:** Memindahkan backend SlowAPI dari *in-memory* ke **Redis** agar konsisten di multi-worker, serta mengonfigurasi ekstraksi IP klien berbasis *trusted* `X-Forwarded-For` di belakang reverse proxy (Nginx/Cloudflare).
+3. **Pemindaian Antivirus Unggahan:** Mengintegrasikan pemindaian *malware* otomatis (misalnya **ClamAV**) sebelum berkas media dipublikasikan.
+4. **Validasi Video Mendalam:** Menggunakan **`ffprobe`** untuk memverifikasi *container*, *codec*, durasi, dan integritas *stream* video secara menyeluruh (tidak hanya header *magic bytes* `ftyp`).
+5. **Penyimpanan Objek & Origin Terpisah:** Memindahkan berkas unggahan dari disk lokal (`/uploads`) ke *object storage* terpisah (**S3 / Cloudflare R2**) yang disajikan melalui domain/origin terpisah dengan header `Content-Disposition` dan CSP ketat.
 
 ---
 
@@ -170,3 +192,4 @@ pytest tests -q
 Proyek ini dikembangkan oleh mahasiswa **D3 Teknik Informatika — Politeknik Elektronika Negeri Surabaya (PENS)**:
 - **Ahmad Syifa'ul Falakhul Khayyi** (`3125521037`)
 - **Aimatus Sholiha** (`3125521045`)
+- **Adhitya Ramadhan** (`3125521047`)

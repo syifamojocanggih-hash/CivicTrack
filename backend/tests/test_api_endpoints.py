@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 
 def test_full_civictrack_features_flow(client):
@@ -10,7 +11,7 @@ def test_full_civictrack_features_flow(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    admin_res = client.post("/api/v1/auth/register", json=admin_payload)
+    admin_res = create_privileged_register_response(admin_payload)
     assert admin_res.status_code == 201
     admin_token = admin_res.json()["access_token"]
     admin_headers = {"Authorization": f"Bearer {admin_token}"}

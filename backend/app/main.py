@@ -47,10 +47,10 @@ Open Data API, dan Groq AI untuk analisis dampak pengalihan rute serta evaluasi 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
-# Konfigurasi CORS Middleware
+# Konfigurasi CORS Middleware (Daftar origin eksplisit, bukan wildcard "*")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

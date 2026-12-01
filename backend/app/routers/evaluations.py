@@ -208,6 +208,14 @@ def verify_evaluation(
     if not evaluasi:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evaluasi tidak ditemukan.")
 
+    if current_user.role == UserRole.admin_dinas and current_user.dinas_id:
+        proyek_eval = db.query(Proyek).filter(Proyek.id == evaluasi.proyek_id).first()
+        if proyek_eval and proyek_eval.dinas_id != current_user.dinas_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Anda tidak memiliki wewenang untuk memverifikasi evaluasi proyek milik dinas lain."
+            )
+
     status_lama = evaluasi.status.value
     evaluasi.status = req.status
     evaluasi.ditinjau_oleh = current_user.id
@@ -257,13 +265,25 @@ def upload_evaluation_proof(
     if not evaluasi:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evaluasi tidak ditemukan.")
 
+    # Cegah IDOR: hanya pemilik evaluasi, admin_dinas (dinas proyek yang sama), atau pimpinan_instansi
+    is_owner = evaluasi.user_id == current_user.id
+    is_pimpinan = current_user.role == UserRole.pimpinan_instansi
+    is_same_dinas_admin = False
+    if current_user.role == UserRole.admin_dinas:
+        proyek_eval = db.query(Proyek).filter(Proyek.id == evaluasi.proyek_id).first()
+        if proyek_eval and (not current_user.dinas_id or proyek_eval.dinas_id == current_user.dinas_id):
+            is_same_dinas_admin = True
+
+    if not (is_owner or is_pimpinan or is_same_dinas_admin):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evaluasi tidak ditemukan.")
+
     # Validasi keamanan mendalam (ekstensi, MIME warning, magic bytes, Pillow verify, ukuran spesifik)
     tipe_media, content, ext, size_kb = validate_and_process_media_upload(file)
 
     upload_dir = os.path.join(os.getcwd(), settings.UPLOAD_DIR)
     os.makedirs(upload_dir, exist_ok=True)
 
-    unique_name = f"eval_{eval_id}_{uuid.uuid4().hex[:10]}.{ext}"
+    unique_name = f"eval_{eval_id}_{uuid.uuid4().hex}.{ext}"
     target_path = os.path.join(upload_dir, unique_name)
 
     try:

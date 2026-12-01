@@ -158,6 +158,13 @@ def reply_report(
     if not laporan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Laporan tidak ditemukan.")
 
+    if current_user.role == UserRole.admin_dinas and current_user.dinas_id:
+        if laporan.proyek and laporan.proyek.dinas_id != current_user.dinas_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Anda tidak memiliki wewenang untuk menanggapi pengaduan proyek milik dinas lain."
+            )
+
     laporan.status_tindak_lanjut = req.status_tindak_lanjut
     laporan.tanggapan_dinas = req.tanggapan_dinas.strip()
     laporan.ditanggapi_oleh = current_user.id

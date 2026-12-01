@@ -32,6 +32,12 @@ def upload_project_media(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
+    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != proyek.dinas_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Anda tidak memiliki wewenang untuk mengunggah dokumentasi ke proyek milik dinas lain."
+        )
+
     if tahapan_id:
         tahap = db.query(TahapanProgres).filter(
             TahapanProgres.id == tahapan_id,
@@ -47,7 +53,7 @@ def upload_project_media(
     upload_dir = os.path.join(os.getcwd(), settings.UPLOAD_DIR)
     os.makedirs(upload_dir, exist_ok=True)
 
-    unique_name = f"proyek_{id}_{uuid.uuid4().hex[:10]}.{ext}"
+    unique_name = f"proyek_{id}_{uuid.uuid4().hex}.{ext}"
     target_path = os.path.join(upload_dir, unique_name)
 
     try:

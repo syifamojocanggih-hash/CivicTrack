@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 from decimal import Decimal
 from app.models.ai_route import RekomendasiRute, PrioritasRute
@@ -42,7 +43,7 @@ def test_evaluation_status_log_lifecycle_manual_and_automatic(client):
     baik untuk transisi otomatis (dipicu AI) maupun verifikasi manual oleh admin dinas.
     """
     # 1. Setup Admin, Wilayah, Dinas, dan Proyek Selesai
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Pengawas Log",
         "email": "admin.log@civictrack.demo",
         "password": "password123",
@@ -176,7 +177,7 @@ def test_ai_route_validation_and_public_filtering(client, db_session):
     assert invalid_priority is False
 
     # 2. Uji endpoint generate-rute dan filter publik
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Rute PU",
         "email": "admin.rute@civictrack.demo",
         "password": "password123",

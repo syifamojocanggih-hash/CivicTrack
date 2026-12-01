@@ -1,6 +1,7 @@
 import sys
 import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ.setdefault("SECRET_KEY", "pytest-ephemeral-secret-key-not-for-production")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,11 +38,14 @@ def reset_rate_limiter_state():
     antar-pengujian yang menggunakan user_id yang sama (mis. user:2).
     """
     from app.core.limiter import limiter
+    from app.routers.projects import reset_verify_access_lockouts
     if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
         limiter._storage.reset()
+    reset_verify_access_lockouts()
     yield
     if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
         limiter._storage.reset()
+    reset_verify_access_lockouts()
 
 @pytest.fixture(autouse=True)
 def isolate_upload_dir(tmp_path, monkeypatch):

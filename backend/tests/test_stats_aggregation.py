@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 from decimal import Decimal
 
@@ -16,7 +17,7 @@ def test_stats_aggregation_per_wilayah_and_ringkasan(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    admin_res = client.post("/api/v1/auth/register", json=admin_payload)
+    admin_res = create_privileged_register_response(admin_payload)
     assert admin_res.status_code == 201
     token = admin_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}

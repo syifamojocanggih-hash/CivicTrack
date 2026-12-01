@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 import app.models
 from app.models.user import WilayahAdministratif, WilayahLevel
@@ -14,7 +15,7 @@ def test_wilayah_get_filter_by_parent_and_level(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    reg_res = client.post("/api/v1/auth/register", json=admin_payload)
+    reg_res = create_privileged_register_response(admin_payload)
     assert reg_res.status_code == 201
     token = reg_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -108,7 +109,7 @@ def test_proyek_create_and_update_desa_parent_child_validation(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    reg_res = client.post("/api/v1/auth/register", json=admin_payload)
+    reg_res = create_privileged_register_response(admin_payload)
     assert reg_res.status_code == 201
     token = reg_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -238,7 +239,7 @@ def test_get_wilayah_desa_by_parent_id_8_brondong(client):
         "password": "password123",
         "role": "admin_dinas"
     }
-    reg_res = client.post("/api/v1/auth/register", json=admin_payload)
+    reg_res = create_privileged_register_response(admin_payload)
     assert reg_res.status_code == 201
     token = reg_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}

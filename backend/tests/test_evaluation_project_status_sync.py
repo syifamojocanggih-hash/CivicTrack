@@ -1,3 +1,4 @@
+from helpers import create_privileged_register_response
 import pytest
 
 def test_evaluation_high_urgency_auto_triggers_dalam_peninjauan_ulang(client):
@@ -7,7 +8,7 @@ def test_evaluation_high_urgency_auto_triggers_dalam_peninjauan_ulang(client):
     entri baru di tahapan_progres, dan mengirim notifikasi ke subscriber.
     """
     # 1. Setup Admin, Wilayah, Dinas, dan Proyek Selesai
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Dinas Pengawas",
         "email": "admin.pengawas@civictrack.demo",
         "password": "password123",
@@ -108,7 +109,7 @@ def test_evaluation_low_urgency_does_not_auto_trigger(client):
     Test 2: Evaluasi baru dengan skor urgensi rendah (< 4) TIDAK otomatis
     mengubah proyek.status (tetap 'selesai').
     """
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin PU Low",
         "email": "admin.low@civictrack.demo",
         "password": "password123",
@@ -175,7 +176,7 @@ def test_admin_verification_lifecycle_and_recovery(client):
     - Admin ubah evaluasi.status ke 'terverifikasi_perlu_tindak_lanjut' -> proyek.status jadi 'dalam_peninjauan_ulang'.
     - Admin ubah evaluasi.status ke 'selesai_ditindaklanjuti' (evaluasi terakhir) -> proyek.status kembali ke 'selesai'.
     """
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Dinas Siklus",
         "email": "admin.siklus@civictrack.demo",
         "password": "password123",
@@ -271,7 +272,7 @@ def test_multiple_active_evaluations_status_persistence(client):
     - Proyek status TIDAK kembali ke 'selesai' jika salah satu selesai tapi masih ada evaluasi lain yang aktif.
     - Hanya kembali ke 'selesai' setelah seluruh evaluasi aktif tuntas diselesaikan atau ditolak.
     """
-    admin_res = client.post("/api/v1/auth/register", json={
+    admin_res = create_privileged_register_response({
         "nama": "Admin Multi",
         "email": "admin.multi@civictrack.demo",
         "password": "password123",
