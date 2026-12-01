@@ -43,6 +43,18 @@ def reset_rate_limiter_state():
     if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
         limiter._storage.reset()
 
+@pytest.fixture(autouse=True)
+def isolate_upload_dir(tmp_path, monkeypatch):
+    """
+    Mengarahkan settings.UPLOAD_DIR ke direktori sementara selama pengujian
+    agar file dummy hasil test upload tidak menumpuk di folder uploads/ aplikasi.
+    """
+    from app.core.config import settings
+    test_upload_dir = str(tmp_path / "uploads")
+    os.makedirs(test_upload_dir, exist_ok=True)
+    monkeypatch.setattr(settings, "UPLOAD_DIR", test_upload_dir)
+    yield
+
 @pytest.fixture
 def db_session():
     """
