@@ -26,7 +26,6 @@
    - **Warga:** Pantau proyek, berlangganan notifikasi progres (Web Push), simpan rute rutin, dan kirim aduan.
    - **Admin Dinas / OPD & Penanggung Jawab Proyek:** Input proyek baru dengan pemetaan koordinat otomatis (*Point-in-Polygon*), manajemen linimasa & bobot fisik, unggah dokumentasi, dan tanggapi aduan.
    - **Pimpinan Daerah / Inspektorat:** Matriks kinerja 5 OPD, realisasi serapan APBD, *Early Warning System* proyek kritis, dan verifikasi evaluasi cacat fisik masa pemeliharaan.
-   - **Media / Peneliti (Open Data API):** Akses endpoint data terbuka publik (`/api/v1/open-data/...`).
 
 ---
 
@@ -140,9 +139,8 @@ Seluruh akun demo menggunakan kata sandi default: **`password123`**
 | **Warga Masyarakat** | `budi.santoso@civictrack.demo` | Warga Kec. Sukodadi (Lapor aduan, rating, rute rutin) |
 | **Admin Dinas (OPD)** | `admin.binamarga@civictrack.demo` | Dinas PU Bina Marga (Input/edit proyek, linimasa, aduan) |
 | **Pimpinan Daerah** | `pimpinan.lamongan@civictrack.demo` | Bappeda / Sekda (Matriks OPD, EWS, audit cacat fisik) |
-| **Peneliti / Media** | `rahmat.peneliti@civictrack.demo` | Akses analitik & Open Data REST API |
 
-Daftar lengkap 33 akun pengujian tersedia di [`MASTER_AKUN_CIVICTRACK.md`](MASTER_AKUN_CIVICTRACK.md).
+Daftar lengkap akun pengujian tersedia di [`MASTER_AKUN_CIVICTRACK.md`](MASTER_AKUN_CIVICTRACK.md).
 
 ---
 
