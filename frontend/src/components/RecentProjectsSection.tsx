@@ -11,6 +11,33 @@ interface RecentProjectsSectionProps {
   onOpenMapExplorer?: () => void;
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  jalan: 'Jalan Raya & Koridor',
+  drainase: 'Drainase & Pengendali Banjir',
+  jembatan: 'Jembatan & Penghubung',
+  fasilitas: 'Gedung & Fasilitas Publik',
+  gedung_publik: 'Gedung & Fasilitas Publik',
+  taman: 'Taman & Ruang Terbuka Hijau',
+  lainnya: 'Infrastruktur Lainnya',
+};
+
+const normalizeStatusKey = (
+  status?: ProyekItem['status']
+): 'selesai' | 'ditangguhkan' | 'rencana' | 'berjalan' => {
+  if (status === 'selesai' || status === 'completed') return 'selesai';
+  if (status === 'ditangguhkan' || status === 'suspended') return 'ditangguhkan';
+  if (
+    status === 'rencana' ||
+    status === 'direncanakan' ||
+    status === 'planned' ||
+    status === 'scheduled' ||
+    status === 'akan_dimulai'
+  ) {
+    return 'rencana';
+  }
+  return 'berjalan';
+};
+
 export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
   projects,
   onSelectProject,
@@ -20,13 +47,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
   onOpenMapExplorer,
 }) => {
   const getStatusBadge = (status: ProyekItem['status']) => {
-    switch (status) {
-      case 'berjalan':
-        return (
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap bg-[#FEF3E7] text-[#E67E22]">
-            Berjalan
-          </span>
-        );
+    switch (normalizeStatusKey(status)) {
       case 'selesai':
         return (
           <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap bg-[#E6F7F1] text-[#1A9E6E]">
@@ -39,23 +60,41 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
             Ditangguhkan
           </span>
         );
+      case 'rencana':
+        return (
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap bg-[#EBF4FB] text-[#184C78] border border-[#CBE1F5]">
+            Rencana
+          </span>
+        );
+      case 'berjalan':
+      default:
+        return (
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap bg-[#FEF3E7] text-[#E67E22]">
+            Berjalan
+          </span>
+        );
     }
   };
 
   const getStatusDot = (status: ProyekItem['status']) => {
-    switch (status) {
-      case 'berjalan':
-        return <span className="w-2.5 h-2.5 rounded-full bg-[#E67E22] shrink-0" />;
+    switch (normalizeStatusKey(status)) {
       case 'selesai':
         return <span className="w-2.5 h-2.5 rounded-full bg-[#1A9E6E] shrink-0" />;
       case 'ditangguhkan':
         return <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />;
+      case 'rencana':
+        return <span className="w-2.5 h-2.5 rounded-full bg-[#2980B9] shrink-0" />;
+      case 'berjalan':
+      default:
+        return <span className="w-2.5 h-2.5 rounded-full bg-[#E67E22] shrink-0" />;
     }
   };
 
   const getProgressBarColor = (status: ProyekItem['status']) => {
-    if (status === 'selesai') return 'bg-[#1A9E6E]';
-    if (status === 'ditangguhkan') return 'bg-rose-500';
+    const key = normalizeStatusKey(status);
+    if (key === 'selesai') return 'bg-[#1A9E6E]';
+    if (key === 'ditangguhkan') return 'bg-rose-500';
+    if (key === 'rencana') return 'bg-[#2980B9]';
     return 'bg-gradient-to-r from-[#2980B9] to-[#184C78]';
   };
 
@@ -70,7 +109,9 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
             {(selectedCategory || searchQuery) && (
               <div className="flex items-center gap-2 mt-2">
                 <span className="text-xs text-[#6C757D]">
-                  Menampilkan filter: {selectedCategory ? `Kategori "${selectedCategory}"` : ''} {searchQuery ? `Pencarian "${searchQuery}"` : ''}
+                  Menampilkan {projects.length} proyek
+                  {selectedCategory ? ` • Kategori "${CATEGORY_LABELS[selectedCategory] || selectedCategory}"` : ''}
+                  {searchQuery ? ` • Pencarian "${searchQuery}"` : ''}
                 </span>
                 <button
                   onClick={onClearFilters}
@@ -133,7 +174,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
                   </div>
                   <div className="text-xs text-[#6C757D] flex items-center gap-1">
                     <MapPin className="w-3 h-3 text-[#6C757D] shrink-0" />
-                    <span>{proj.nama_wilayah || 'Kota Malang'}</span>
+                    <span>{proj.nama_wilayah || 'Kab. Lamongan'}</span>
                   </div>
                 </div>
 
@@ -141,12 +182,12 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
                 <div className="w-full sm:w-[140px]">
                   <div className="flex justify-between text-[11px] text-[#6C757D] mb-1.5 font-medium">
                     <span>Progres</span>
-                    <span>{proj.progres_persen}%</span>
+                    <span>{proj.progres_persen ?? 0}%</span>
                   </div>
                   <div className="h-1.5 bg-[#DCE0E6] rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${getProgressBarColor(proj.status)}`}
-                      style={{ width: `${proj.progres_persen}%` }}
+                      style={{ width: `${proj.progres_persen ?? 0}%` }}
                     />
                   </div>
                 </div>

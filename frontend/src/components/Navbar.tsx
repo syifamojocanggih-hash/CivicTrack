@@ -153,15 +153,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <button
-            onClick={() => handleNavClick('daftar', '#recent-projects')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-              activeNav === 'daftar' && currentView === 'landing' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#6C757D] hover:bg-[#F5F7FA] hover:text-[#184C78]'
-            }`}
-          >
-            Daftar Proyek
-          </button>
-
-          <button
             onClick={() => handleNavClick('fitur', '#features')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeNav === 'fitur' && currentView === 'landing' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#6C757D] hover:bg-[#F5F7FA] hover:text-[#184C78]'
@@ -177,6 +168,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             Alur Partisipasi
+          </button>
+
+          <button
+            onClick={() => handleNavClick('daftar', '#recent-projects')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              activeNav === 'daftar' && currentView === 'landing' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#6C757D] hover:bg-[#F5F7FA] hover:text-[#184C78]'
+            }`}
+          >
+            Daftar Proyek
           </button>
         </div>
 
@@ -376,15 +376,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <button
-            onClick={() => handleNavClick('daftar', '#recent-projects')}
-            className={`text-left px-3 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              activeNav === 'daftar' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#212529] hover:bg-[#F5F7FA]'
-            }`}
-          >
-            📋 Daftar Proyek
-          </button>
-
-          <button
             onClick={() => handleNavClick('fitur', '#features')}
             className={`text-left px-3 py-2 text-sm font-semibold rounded-lg transition-colors ${
               activeNav === 'fitur' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#212529] hover:bg-[#F5F7FA]'
@@ -400,6 +391,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             🧭 Alur Partisipasi
+          </button>
+
+          <button
+            onClick={() => handleNavClick('daftar', '#recent-projects')}
+            className={`text-left px-3 py-2 text-sm font-semibold rounded-lg transition-colors ${
+              activeNav === 'daftar' ? 'text-[#184C78] font-bold bg-[#EBF4FB]' : 'text-[#212529] hover:bg-[#F5F7FA]'
+            }`}
+          >
+            📋 Daftar Proyek
           </button>
 
           <div className="pt-2 border-t border-[#DCE0E6] flex flex-col gap-2">

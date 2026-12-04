@@ -24,7 +24,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<UserProfile['role']>('warga');
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -69,7 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setIsLoading(false);
           return;
         }
-        const res = await apiService.register(name, email, password, role);
+        const res = await apiService.register(name, email, password);
         onLoginSuccess(res.user);
         onClose();
       }
@@ -309,25 +308,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Role (Register Mode Only) */}
+              {/* Informasi Peran Registrasi Publik */}
               {mode === 'register' && (
-                <div>
-                  <label htmlFor="role" className="block text-[13px] font-bold text-[#184C78] mb-1">
-                    Peran Akun
-                  </label>
-                  <div className="border-b-[1.5px] border-[#DCE0E6] focus-within:border-[#184C78] flex items-center justify-between pb-1 transition-colors">
-                    <select
-                      id="role"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value as any)}
-                      className="w-full bg-transparent border-none outline-none text-sm text-[#212529] cursor-pointer"
-                    >
-                      <option value="warga">1. Warga Masyarakat (Partisipasi &amp; Pantau)</option>
-                      <option value="aparatur_pemerintah">2. Aparatur Pemerintah (Monitoring Eksekutif)</option>
-                      <option value="penanggung_jawab">3. Penanggung Jawab Proyek (Kelola Proyek)</option>
-                    </select>
-                  </div>
-                </div>
+                <p className="text-[11px] text-[#5F7488] bg-[#F5F7FA] border border-[#DCE0E6] rounded-lg px-3 py-2">
+                  Pendaftaran publik terdaftar sebagai <strong className="text-[#184C78]">Warga Masyarakat</strong>. Akun aparatur dinas dibuat oleh administrator instansi.
+                </p>
               )}
 
               {/* Terms Checkbox */}

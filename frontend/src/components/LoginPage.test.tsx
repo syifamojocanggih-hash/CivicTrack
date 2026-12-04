@@ -54,17 +54,56 @@ describe('LoginPage Component', () => {
     const switchBtn = screen.getByRole('button', { name: /create an account/i });
     fireEvent.click(switchBtn);
 
-    // Now in Register mode
+    // Now in Register mode (tanpa dropdown role; pendaftaran publik otomatis untuk Warga)
     expect(screen.getByRole('heading', { level: 2, name: /create an account/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Masukkan nama lengkap Anda')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('nama@email.com')).toBeInTheDocument();
-    expect(screen.getByLabelText(/peran akun/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/peran akun/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument();
 
     // Switch back to Login
     const loginBackBtn = screen.getByRole('button', { name: /masuk sekarang/i });
     fireEvent.click(loginBackBtn);
     expect(screen.getByRole('heading', { level: 2, name: /log in/i })).toBeInTheDocument();
+  });
+
+  it('submits public registration without client role escalation', async () => {
+    const mockUser = {
+      id: 99,
+      nama: 'Warga Baru',
+      email: 'wargabaru@civictrack.id',
+      role: 'warga' as const,
+    };
+    (apiService.register as any).mockResolvedValueOnce({
+      token: 'fake-token-reg',
+      user: mockUser,
+    });
+
+    const mockOnLoginSuccess = vi.fn();
+    render(
+      <LoginPage
+        initialMode="register"
+        onLoginSuccess={mockOnLoginSuccess}
+        onBackToHome={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Masukkan nama lengkap Anda'), {
+      target: { value: 'Warga Baru' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('nama@email.com'), {
+      target: { value: 'wargabaru@civictrack.id' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Password'), {
+      target: { value: 'password123' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /sign up/i }));
+
+    await waitFor(() => {
+      expect(apiService.register).toHaveBeenCalledWith('Warga Baru', 'wargabaru@civictrack.id', 'password123');
+      expect(mockOnLoginSuccess).toHaveBeenCalledWith(mockUser);
+    });
   });
 
   it('submits valid login credentials and calls onLoginSuccess', async () => {

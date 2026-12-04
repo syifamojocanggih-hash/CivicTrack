@@ -224,11 +224,21 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
 }
 
 
+export function mapServerRole(rawRole?: string): UserProfile['role'] {
+  if (rawRole === 'pimpinan_instansi' || rawRole === 'aparatur_pemerintah') {
+    return 'aparatur_pemerintah';
+  }
+  if (rawRole === 'admin_dinas' || rawRole === 'penanggung_jawab' || rawRole === 'pemerintah') {
+    return 'penanggung_jawab';
+  }
+  return 'warga';
+}
+
 export const apiService = {
   // Fetch projects from backend
   async getProjects(): Promise<{ projects: ProyekItem[]; isFromBackend: boolean }> {
     try {
-      const res = await fetch(`${BASE_URL}/proyek?page=1&page_size=50`, {
+      const res = await fetch(`${BASE_URL}/proyek?page=1&page_size=100`, {
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
@@ -354,18 +364,11 @@ export const apiService = {
     const token = data.access_token;
     localStorage.setItem('civictrack_token', token);
 
-    let role: UserProfile['role'] = 'warga';
-    if (data.user?.role === 'pimpinan_instansi' || data.user?.role === 'aparatur_pemerintah') {
-      role = 'aparatur_pemerintah';
-    } else if (data.user?.role === 'admin_dinas' || data.user?.role === 'penanggung_jawab' || data.user?.role === 'pemerintah') {
-      role = 'penanggung_jawab';
-    }
-
     const user: UserProfile = {
       id: data.user?.id || 1,
       nama: data.user?.nama || 'Pengguna',
       email: data.user?.email || email,
-      role: role,
+      role: mapServerRole(data.user?.role),
       dinas_id: data.user?.dinas_id,
       nama_dinas: data.user?.nama_dinas,
     };
@@ -373,18 +376,14 @@ export const apiService = {
     return { user, token };
   },
 
-  // Register with backend
-  async register(nama: string, email: string, password: string, role: string = 'warga'): Promise<{ user: UserProfile; token: string }> {
-    let backendRole = 'warga';
-    if (role === 'penanggung_jawab' || role === 'pemerintah' || role === 'admin') backendRole = 'admin_dinas';
-    if (role === 'aparatur_pemerintah' || role === 'pimpinan') backendRole = 'pimpinan_instansi';
-
+  // Register with backend (registrasi publik selalu ditetapkan server sebagai 'warga')
+  async register(nama: string, email: string, password: string): Promise<{ user: UserProfile; token: string }> {
     let res: Response;
     try {
       res = await fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nama: nama.trim(), email: email.trim(), password, role: backendRole }),
+        body: JSON.stringify({ nama: nama.trim(), email: email.trim(), password }),
       });
     } catch {
       throw new Error('Tidak dapat terhubung ke server backend. Pastikan server backend sedang aktif di port 8000.');
@@ -415,15 +414,13 @@ export const apiService = {
     const token = data.access_token;
     localStorage.setItem('civictrack_token', token);
 
-    let normalizedRole: UserProfile['role'] = 'warga';
-    if (role === 'aparatur_pemerintah' || role === 'pimpinan') normalizedRole = 'aparatur_pemerintah';
-    if (role === 'penanggung_jawab' || role === 'pemerintah' || role === 'admin') normalizedRole = 'penanggung_jawab';
-
     const user: UserProfile = {
       id: data.user?.id || 1,
       nama: data.user?.nama || nama,
       email: data.user?.email || email,
-      role: normalizedRole,
+      role: mapServerRole(data.user?.role),
+      dinas_id: data.user?.dinas_id,
+      nama_dinas: data.user?.nama_dinas,
     };
 
     return { user, token };
@@ -445,17 +442,11 @@ export const apiService = {
         return null;
       }
       const data = await res.json();
-      let role: UserProfile['role'] = 'warga';
-      if (data.role === 'pimpinan_instansi' || data.role === 'aparatur_pemerintah') {
-        role = 'aparatur_pemerintah';
-      } else if (data.role === 'admin_dinas' || data.role === 'penanggung_jawab' || data.role === 'pemerintah') {
-        role = 'penanggung_jawab';
-      }
       return {
         id: data.id,
         nama: data.nama,
         email: data.email,
-        role: role,
+        role: mapServerRole(data.role),
         dinas_id: data.dinas_id,
         nama_dinas: data.dinas?.nama_dinas,
       };

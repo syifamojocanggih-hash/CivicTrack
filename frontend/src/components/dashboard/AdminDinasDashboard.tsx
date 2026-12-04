@@ -1305,7 +1305,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     const tech = getProjectTechnicalDetails(p);
     setEditForm({
       nama_proyek: p.nama_proyek,
-      kategori: p.kategori,
+      kategori: (p.kategori === 'gedung_publik' ? 'fasilitas' : p.kategori) as ProyekKategori,
       anggaran: p.anggaran,
       tanggal_mulai: p.tanggal_mulai || '2024-01-01',
       estimasi_selesai: p.estimasi_selesai || '2024-12-31',
@@ -2150,10 +2150,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     onChange={(e) => setNewProjectForm({ ...newProjectForm, kategori: e.target.value as any })}
                     className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
                   >
-                    <option value="jalan">Jalan & Jembatan</option>
-                    <option value="taman">Taman & RTH</option>
-                    <option value="drainase">Drainase & Sanitasi</option>
-                    <option value="fasilitas">Fasilitas Publik</option>
+                    <option value="jalan">Jalan Raya &amp; Koridor</option>
+                    <option value="jembatan">Jembatan &amp; Penghubung</option>
+                    <option value="drainase">Drainase &amp; Sanitasi</option>
+                    <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
+                    <option value="taman">Taman &amp; RTH</option>
                   </select>
                 </div>
 
@@ -3136,10 +3137,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
                           }`}
                         >
-                          <option value="jalan">Jalan &amp; Jembatan</option>
-                          <option value="taman">Taman &amp; Lanskap</option>
+                          <option value="jalan">Jalan Raya &amp; Koridor</option>
+                          <option value="jembatan">Jembatan &amp; Penghubung</option>
                           <option value="drainase">Drainase &amp; Saluran Air</option>
-                          <option value="fasilitas">Fasilitas Publik</option>
+                          <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
+                          <option value="taman">Taman &amp; Lanskap</option>
                         </select>
                       </div>
 

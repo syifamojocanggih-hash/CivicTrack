@@ -8,13 +8,11 @@ import {
   Loader2,
   AlertCircle,
   Check,
-  Shield,
-  Briefcase,
   HelpCircle,
 } from 'lucide-react';
 import { CivicTrackLogo } from './CivicTrackLogo';
 import { apiService } from '../services/api';
-import type { UserProfile, UserRole } from '../types';
+import type { UserProfile } from '../types';
 
 interface LoginPageProps {
   initialMode?: 'login' | 'register';
@@ -34,7 +32,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<UserRole>('warga');
   const [rememberMe, setRememberMe] = useState(true);
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -99,7 +96,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           setIsLoading(false);
           return;
         }
-        const res = await apiService.register(name.trim(), email.trim(), password, role);
+        const res = await apiService.register(name.trim(), email.trim(), password);
         onLoginSuccess(res.user);
       }
     } catch (err: any) {
@@ -297,10 +294,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1 text-[#184C78]" />
             <span>Kembali ke Beranda CivicTrack</span>
           </button>
-
-          <span className="text-[11px] font-mono tracking-wider text-slate-400 uppercase">
-            PORTAL LOGIN RESMI
-          </span>
         </div>
 
         {/* Form Container */}
@@ -453,35 +446,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             </div>
 
-            {/* Role Selector (Register Mode Only) */}
+            {/* Informasi Peran Registrasi Publik */}
             {mode === 'register' && (
-              <div>
-                <label
-                  htmlFor="select-role"
-                  className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1"
-                >
-                  Peran Akun
-                </label>
-                <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-2 transition-colors">
-                  <select
-                    id="select-role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
-                    className="w-full bg-transparent border-none outline-none text-[14px] text-slate-800 cursor-pointer"
-                  >
-                    <option value="warga">1. Warga Masyarakat (Partisipasi &amp; Pantau)</option>
-                    <option value="aparatur_pemerintah">2. Aparatur Pemerintah (Monitoring Eksekutif)</option>
-                    <option value="penanggung_jawab">3. Penanggung Jawab Proyek (Kelola Proyek)</option>
-                  </select>
-                  {role === 'warga' ? (
-                    <User className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
-                  ) : role === 'aparatur_pemerintah' ? (
-                    <Shield className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
-                  ) : (
-                    <Briefcase className="w-5 h-5 text-slate-400 shrink-0 ml-2" />
-                  )}
-                </div>
-              </div>
+              <p className="text-xs text-slate-500 bg-[#F5F7FA] border border-[#DCE0E6] rounded-lg px-3 py-2">
+                Pendaftaran mandiri terdaftar otomatis sebagai <strong className="text-[#184C78]">Warga Masyarakat</strong>. Akun aparatur dinas dan pimpinan dikelola oleh administrator instansi.
+              </p>
             )}
 
             {/* Agreement for Register Mode */}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { StatStrip } from './components/StatStrip';
@@ -57,6 +57,21 @@ export function App() {
   const [authNotice, setAuthNotice] = useState<string>('');
   const [postLoginRedirect, setPostLoginRedirect] = useState<'dashboard' | 'map-explorer' | null>(null);
 
+  const syncLiveProjects = useCallback(() => {
+    apiService.getProjects().then((res) => {
+      if (res.isFromBackend && res.projects.length > 0) {
+        setProjects(res.projects);
+        try {
+          localStorage.setItem('civictrack_all_projects', JSON.stringify(res.projects));
+        } catch {}
+      }
+    }).catch(() => {});
+
+    apiService.getStats().then((resStats) => {
+      setStats(resStats);
+    }).catch(() => {});
+  }, []);
+
   // Sync projects and stats from backend on mount, plus restore database user session
   useEffect(() => {
     document.title = 'CivicTrack: Transparansi Pembangunan Daerah';
@@ -94,23 +109,15 @@ export function App() {
       }
     } catch {}
 
-    // 1. Fetch live projects from backend
-    apiService.getProjects().then((res) => {
-      if (res.isFromBackend && res.projects.length > 0) {
-        const existingIds = new Set(res.projects.map((p) => p.id));
-        const merged = [...res.projects, ...INITIAL_PROJECTS.filter((p) => !existingIds.has(p.id))];
-        setProjects(merged);
-        try {
-          localStorage.setItem('civictrack_all_projects', JSON.stringify(merged));
-        } catch {}
-      }
-    });
+    syncLiveProjects();
+  }, [syncLiveProjects]);
 
-    // 2. Fetch live stats from backend
-    apiService.getStats().then((resStats) => {
-      setStats(resStats);
-    });
-  }, []);
+  // Re-sync live projects & stats whenever navigating back to landing page
+  useEffect(() => {
+    if (currentView === 'landing') {
+      syncLiveProjects();
+    }
+  }, [currentView, syncLiveProjects]);
 
   // Modal States
   const [selectedProject, setSelectedProject] = useState<ProyekItem | null>(null);
@@ -148,16 +155,25 @@ export function App() {
   // Real-time synchronization callbacks for created/updated projects
   const handleProjectCreated = (newProject: ProyekItem) => {
     setProjects((prev) => {
-      if (prev.some((p) => p.id === newProject.id)) return prev;
-      return [newProject, ...prev];
+      const next = prev.some((p) => p.id === newProject.id) ? prev : [newProject, ...prev];
+      try {
+        localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
+      } catch {}
+      return next;
     });
     apiService.getStats().then((resStats) => setStats(resStats)).catch(() => {});
   };
 
   const handleProjectUpdated = (updatedProject: ProyekItem) => {
-    setProjects((prev) =>
-      prev.map((p) => (p.id === updatedProject.id ? { ...p, ...updatedProject } : p))
-    );
+    setProjects((prev) => {
+      const existing = prev.find((p) => p.id === updatedProject.id);
+      const mergedItem = existing ? { ...existing, ...updatedProject } : updatedProject;
+      const next = [mergedItem, ...prev.filter((p) => p.id !== updatedProject.id)];
+      try {
+        localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
     if (selectedProject && selectedProject.id === updatedProject.id) {
       setSelectedProject((prev) => (prev ? { ...prev, ...updatedProject } : null));
     }
@@ -175,7 +191,13 @@ export function App() {
     const handleGlobalLiveDelete = (e: any) => {
       const deletedId = e.detail?.projectId;
       if (!deletedId) return;
-      setProjects((prev) => prev.filter((p) => p.id !== deletedId));
+      setProjects((prev) => {
+        const next = prev.filter((p) => p.id !== deletedId);
+        try {
+          localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
       if (selectedProject && selectedProject.id === deletedId) {
         setSelectedProject(null);
       }
@@ -194,8 +216,14 @@ export function App() {
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
       // Category filter
-      if (selectedCategory && p.kategori !== selectedCategory) {
-        return false;
+      if (selectedCategory) {
+        if (selectedCategory === 'fasilitas') {
+          if (p.kategori !== 'fasilitas' && p.kategori !== 'gedung_publik') {
+            return false;
+          }
+        } else if (p.kategori !== selectedCategory) {
+          return false;
+        }
       }
       // Search query filter
       if (searchQuery.trim()) {
@@ -450,12 +478,15 @@ export function App() {
           {/* ── CATEGORIES ── */}
           <CategoriesSection
             categories={CATEGORIES_DATA}
+            projects={projects}
             selectedCategory={selectedCategory}
             onSelectCategory={(cat) => {
               setSelectedCategory(cat);
-              const recentElem = document.querySelector('#recent-projects');
-              if (recentElem) {
-                recentElem.scrollIntoView({ behavior: 'smooth' });
+              if (cat) {
+                const recentElem = document.querySelector('#recent-projects');
+                if (recentElem) {
+                  recentElem.scrollIntoView({ behavior: 'smooth' });
+                }
               }
             }}
           />

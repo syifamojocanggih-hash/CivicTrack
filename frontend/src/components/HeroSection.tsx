@@ -1,6 +1,6 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { MapPin, Compass, LayoutDashboard } from 'lucide-react';
-import type { ProyekItem } from '../types';
+import type { ProyekItem, ProyekKategori, ProyekStatus } from '../types';
 
 interface HeroSectionProps {
   searchQuery?: string;
@@ -14,6 +14,54 @@ interface HeroSectionProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const formatTargetDate = (dateStr?: string): string => {
+  if (!dateStr) return 'Sesuai Jadwal';
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (ymdMatch) {
+    const monthIdx = Number(ymdMatch[2]) - 1;
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${SHORT_MONTHS[monthIdx]} ${ymdMatch[1]}`;
+    }
+  }
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return `${SHORT_MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
+};
+
+const getCategoryTag = (kategori: ProyekKategori): string => {
+  switch (kategori) {
+    case 'taman':
+      return 'Taman & RTH';
+    case 'jalan':
+    case 'jembatan':
+      return 'Jalan & Jembatan';
+    case 'drainase':
+      return 'Drainase & Sanitasi';
+    case 'fasilitas':
+    case 'gedung_publik':
+      return 'Fasilitas Publik';
+    default:
+      return 'Infrastruktur';
+  }
+};
+
+const isCompletedStatus = (status: ProyekStatus): boolean =>
+  status === 'selesai' || status === 'completed';
+
+const getStatusColor = (status: ProyekStatus): string =>
+  isCompletedStatus(status) ? '#1A9E6E' : '#E67E22';
+
+// Slot koordinat aman di area tengah peta (terhindar dari pill atas dan kartu bawah)
+const FALLBACK_SLOTS = [
+  { x: 206, y: 74 },
+  { x: 142, y: 70 },
+  { x: 74, y: 118 },
+  { x: 278, y: 116 },
+  { x: 344, y: 118 },
+];
+
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onSelectProject,
   projects,
@@ -21,13 +69,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenDashboard,
 }) => {
   const [mapFilter, setMapFilter] = useState<'all' | 'jalan' | 'taman'>('all');
-  const [selectedPinIndex, setSelectedPinIndex] = useState<number>(0);
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
 
   const handleCekDisekitar = () => {
     if (onOpenNearbyMap) {
       onOpenNearbyMap();
     } else {
-      setSelectedPinIndex((prev) => (prev + 1) % mapProjects.length);
       const mapVisual = document.querySelector('.hero-visual');
       if (mapVisual) {
         mapVisual.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -35,107 +82,121 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
   };
 
-  // Data for interactive map points
-  const mapProjects = [
-    {
-      id: 1,
-      name: 'Renovasi Alun-Alun & Taman Centennial',
-      category: 'taman',
-      tag: 'Taman & RTH',
-      progress: 65,
-      date: 'Okt 2024',
-      status: 'berjalan',
-      color: '#E67E22',
-      x: 170,
-      y: 35,
-      r: 12,
-      wilayah: 'Kec. Lamongan (Kota)',
-    },
-    {
-      id: 2,
-      name: 'Pelebaran Jalan Poros Deket - Pantura',
-      category: 'jalan',
-      tag: 'Jalan & Jembatan',
-      progress: 38,
-      date: 'Des 2024',
-      status: 'berjalan',
-      color: '#184C78',
-      x: 250,
-      y: 105,
-      r: 12,
-      wilayah: 'Kec. Deket',
-    },
-    {
-      id: 3,
-      name: 'Tanggul Pengendali Banjir Bengawan Jero',
-      category: 'drainase',
-      tag: 'Drainase & Sanitasi',
-      progress: 100,
-      date: 'Feb 2024',
-      status: 'selesai',
-      color: '#1A9E6E',
-      x: 420,
-      y: 120,
-      r: 12,
-      wilayah: 'Kec. Kalitengah',
-    },
-    {
-      id: 4,
-      name: 'Flyover & Jembatan Simpang Babat',
-      category: 'jalan',
-      tag: 'Jalan & Jembatan',
-      progress: 45,
-      date: 'Nov 2024',
-      status: 'berjalan',
-      color: '#184C78',
-      x: 440,
-      y: 42,
-      r: 10,
-      wilayah: 'Kec. Babat',
-    },
-    {
-      id: 5,
-      name: 'Pelebaran Akses Wisata Bahari Lamongan (WBL)',
-      category: 'jalan',
-      tag: 'Jalan & Jembatan',
-      progress: 100,
-      date: 'Mei 2024',
-      status: 'selesai',
-      color: '#1A9E6E',
-      x: 80,
-      y: 110,
-      r: 11,
-      wilayah: 'Kec. Paciran',
-    },
-  ];
+  // Ambil maksimal 5 proyek nyata dari prop `projects` sesuai filter aktif
+  const visibleProjects = useMemo<ProyekItem[]>(() => {
+    if (!projects || projects.length === 0) return [];
 
-  const currentHighlight = mapProjects[selectedPinIndex] || mapProjects[0];
-
-  const handleMarkerClick = (index: number) => {
-    setSelectedPinIndex(index);
-    const targetProject = projects.find((p) => p.id === mapProjects[index].id) || projects[0];
-    if (targetProject) {
-      // Optional: highlight project
+    if (mapFilter === 'jalan') {
+      return projects
+        .filter((p) => p.kategori === 'jalan' || p.kategori === 'jembatan')
+        .slice(0, 5);
     }
+
+    if (mapFilter === 'taman') {
+      return projects.filter((p) => p.kategori === 'taman').slice(0, 5);
+    }
+
+    // Mode 'all': ambil sampel representatif (taman, jalan berjalan, jalan selesai, drainase, fasilitas)
+    const picked: ProyekItem[] = [];
+    const pickOne = (pred: (p: ProyekItem) => boolean) => {
+      const found = projects.find((p) => !picked.some((x) => x.id === p.id) && pred(p));
+      if (found) picked.push(found);
+    };
+
+    pickOne((p) => p.kategori === 'taman');
+    pickOne((p) => p.kategori === 'jalan' && !isCompletedStatus(p.status));
+    pickOne((p) => isCompletedStatus(p.status));
+    pickOne((p) => p.kategori === 'drainase');
+    pickOne((p) => p.kategori === 'jalan' || p.kategori === 'jembatan' || p.kategori === 'fasilitas');
+
+    for (const p of projects) {
+      if (picked.length >= 5) break;
+      if (!picked.some((x) => x.id === p.id)) {
+        picked.push(p);
+      }
+    }
+    return picked;
+  }, [projects, mapFilter]);
+
+  // Proyeksikan koordinat latitude/longitude nyata ke area aman SVG (420x175) tanpa tumpang tindih
+  const mapPins = useMemo(() => {
+    if (visibleProjects.length === 0) return [];
+
+    const lats = visibleProjects.map((p) => p.latitude).filter((v) => Number.isFinite(v));
+    const lngs = visibleProjects.map((p) => p.longitude).filter((v) => Number.isFinite(v));
+    const minLat = lats.length ? Math.min(...lats) : -7.25;
+    const maxLat = lats.length ? Math.max(...lats) : -6.95;
+    const minLng = lngs.length ? Math.min(...lngs) : 112.15;
+    const maxLng = lngs.length ? Math.max(...lngs) : 112.48;
+    const latSpan = Math.max(maxLat - minLat, 0.05);
+    const lngSpan = Math.max(maxLng - minLng, 0.05);
+
+    const placed: Array<{ project: ProyekItem; x: number; y: number; color: string }> = [];
+
+    visibleProjects.forEach((project, idx) => {
+      let x = FALLBACK_SLOTS[idx % FALLBACK_SLOTS.length].x;
+      let y = FALLBACK_SLOTS[idx % FALLBACK_SLOTS.length].y;
+
+      if (Number.isFinite(project.latitude) && Number.isFinite(project.longitude)) {
+        const normX = (project.longitude - minLng) / lngSpan;
+        const normY = (maxLat - project.latitude) / latSpan;
+        x = Math.round(72 + normX * 276); // rentang aman x: 72..348
+        y = Math.round(68 + normY * 54);  // rentang aman y: 68..122
+      }
+
+      // Hindari pin bertumpuk terlalu dekat (< 40px)
+      const overlaps = placed.some((other) => Math.hypot(other.x - x, other.y - y) < 40);
+      if (overlaps) {
+        const freeSlot =
+          FALLBACK_SLOTS.find((slot) => !placed.some((other) => Math.hypot(other.x - slot.x, other.y - slot.y) < 38)) ||
+          FALLBACK_SLOTS[idx % FALLBACK_SLOTS.length];
+        x = freeSlot.x;
+        y = freeSlot.y;
+      }
+
+      placed.push({
+        project,
+        x,
+        y,
+        color: getStatusColor(project.status),
+      });
+    });
+
+    return placed;
+  }, [visibleProjects]);
+
+  useEffect(() => {
+    if (visibleProjects.length === 0) {
+      setSelectedProjectId(null);
+      return;
+    }
+    if (!visibleProjects.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(visibleProjects[0].id);
+    }
+  }, [visibleProjects, selectedProjectId]);
+
+  const currentHighlight =
+    visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || null;
+
+  const handleMarkerClick = (projectId: number) => {
+    setSelectedProjectId(projectId);
+  };
+
+  const handleFilterChange = (filterKey: 'all' | 'jalan' | 'taman') => {
+    setMapFilter(filterKey);
   };
 
   const handleOpenDetailFromMap = () => {
-    const targetProject = projects.find((p) => p.id === currentHighlight.id) || projects[0];
-    if (targetProject) {
-      onSelectProject(targetProject);
+    if (currentHighlight) {
+      onSelectProject(currentHighlight);
     }
   };
-
-  const filteredPins = mapProjects.filter((pin) => {
-    if (mapFilter === 'all') return true;
-    return pin.category === mapFilter;
-  });
 
   return (
     <section id="hero" className="relative bg-gradient-to-b from-[#F8FAFC] to-white border-b border-[#DCE4EC] overflow-hidden">
       <div className="relative max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-10 lg:py-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 animate-hero-in">
-        {/* Left Column: Hero Text & Actions (7 Cols on desktop for better breathing room) */}
-        <div className="lg:col-span-6 xl:col-span-7 flex flex-col justify-center">
+        {/* Left Column: Hero Text & Actions */}
+        <div className="lg:col-span-7 flex flex-col justify-center">
           {/* Headline with typographic contrast */}
           <h1 className="font-heading text-3xl sm:text-4xl lg:text-[42px] font-black text-[#0B2540] leading-[1.15] tracking-[-1px] mb-4 max-w-[540px]">
             Pantau proyek pembangunan di kotamu{' '}
@@ -175,188 +236,192 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Versi Baru Ringkas & Mudah Dimengerti */}
-        <div className="lg:col-span-6 xl:col-span-5 hero-visual relative">
-          <div className="bg-white border border-[#CBD5E1] rounded-2xl overflow-hidden shadow-[0_14px_36px_rgba(24,76,120,0.09),0_2px_8px_rgba(24,76,120,0.04)] transition-all">
-            {/* 1. Header Bar Ringkas (1 Baris) */}
-            <div className="bg-white border-b border-[#E2E8F0] px-4 py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-md bg-[#EBF4FB] flex items-center justify-center text-[#184C78]">
-                  <MapPin className="w-3.5 h-3.5 text-[#184C78]" />
+        {/* Right Column: Compact Interactive Map Preview matched to left text block height */}
+        <div className="lg:col-span-5 hero-visual relative flex justify-center lg:justify-end">
+          <div className="w-full max-w-[390px] bg-[#F4F7FA] border border-[#DCE4EC] rounded-[20px] overflow-hidden shadow-[0_14px_34px_rgba(24,76,120,0.09),0_2px_8px_rgba(24,76,120,0.04)] transition-all">
+            {/* 1. Peta Spasial Bersih dengan Kontrol Mengambang */}
+            <div className="relative bg-[#EEF4EA] select-none">
+              {/* Top Floating Controls */}
+              <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+                <div className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-full shadow-[0_2px_10px_rgba(15,41,66,0.08)] px-2.5 py-1 flex items-center gap-1.5 border border-white">
+                  <span className="w-4 h-4 rounded-full bg-[#E6F7F1] flex items-center justify-center shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1A9E6E]" />
+                  </span>
+                  <span className="text-[11px] font-bold text-[#0B2540] whitespace-nowrap">
+                    Peta Proyek
+                  </span>
                 </div>
-                <span className="text-xs font-bold text-[#184C78] font-heading">
-                  Peta Proyek Pembangunan
-                </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  5 Titik Aktif
-                </span>
+
+                <div className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-full shadow-[0_2px_10px_rgba(15,41,66,0.08)] p-0.5 flex items-center gap-0.5 border border-white">
+                  {(['all', 'jalan', 'taman'] as const).map((filterKey) => (
+                    <button
+                      key={filterKey}
+                      type="button"
+                      onClick={() => handleFilterChange(filterKey)}
+                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all cursor-pointer capitalize ${
+                        mapFilter === filterKey
+                          ? 'bg-[#184C78] text-white shadow-xs'
+                          : 'text-[#64748B] hover:text-[#184C78]'
+                      }`}
+                    >
+                      {filterKey === 'all' ? 'Semua' : filterKey === 'jalan' ? 'Jalan' : 'Taman'}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Segmented Filter Pills */}
-              <div className="flex gap-1 bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0]">
-                {(['all', 'jalan', 'taman'] as const).map((filterKey) => (
-                  <button
-                    key={filterKey}
-                    onClick={() => setMapFilter(filterKey)}
-                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all cursor-pointer capitalize ${
-                      mapFilter === filterKey
-                        ? 'bg-[#184C78] text-white shadow-xs'
-                        : 'text-[#64748B] hover:text-[#184C78]'
-                    }`}
-                  >
-                    {filterKey === 'all' ? 'Semua' : filterKey === 'jalan' ? 'Jalan' : 'Taman'}
-                  </button>
-                ))}
-              </div>
-            </div>
+              <svg className="w-full h-auto block" viewBox="0 0 420 175" xmlns="http://www.w3.org/2000/svg">
+                {/* Base map */}
+                <rect fill="#EEF4EA" width="420" height="175" />
 
-            {/* 2. Peta Spasial Bersih (100% Tampak Jelas, Bebas Hambatan) */}
-            <div className="relative bg-[#EBF3EB] select-none">
-              <svg className="w-full h-auto block" viewBox="0 0 540 210" xmlns="http://www.w3.org/2000/svg">
-                {/* Base background */}
-                <rect fill="#EBF3EB" width="540" height="210" />
+                {/* City blocks */}
+                <rect x="14" y="10" width="90" height="44" rx="8" fill="#DFECDA" opacity="0.85" />
+                <rect x="116" y="10" width="146" height="44" rx="8" fill="#DFECDA" opacity="0.7" />
+                <rect x="274" y="10" width="132" height="44" rx="8" fill="#DFECDA" opacity="0.85" />
 
-                {/* Primary & Secondary Roads */}
-                <line x1="0" y1="65" x2="540" y2="65" stroke="#FFFFFF" strokeWidth="8" opacity="0.9" />
-                <line x1="0" y1="145" x2="540" y2="145" stroke="#FFFFFF" strokeWidth="9" opacity="0.95" />
-                <line x1="100" y1="0" x2="100" y2="210" stroke="#FFFFFF" strokeWidth="8" opacity="0.9" />
-                <line x1="250" y1="0" x2="250" y2="210" stroke="#FFFFFF" strokeWidth="10" opacity="0.95" />
-                <line x1="390" y1="0" x2="390" y2="210" stroke="#FFFFFF" strokeWidth="8" opacity="0.9" />
+                <rect x="14" y="66" width="90" height="44" rx="8" fill="#DFECDA" opacity="0.8" />
+                <rect x="116" y="66" width="146" height="44" rx="8" fill="#DFECDA" opacity="0.75" />
+                <rect x="274" y="66" width="132" height="44" rx="8" fill="#DFECDA" opacity="0.8" />
 
-                {/* City Blocks */}
-                <rect x="15" y="10" width="75" height="48" rx="4" fill="#D3E6D3" opacity="0.75" />
-                <rect x="260" y="10" width="120" height="48" rx="4" fill="#D3E6D3" opacity="0.75" />
-                <rect x="400" y="10" width="125" height="48" rx="4" fill="#D3E6D3" opacity="0.65" />
+                <rect x="14" y="122" width="90" height="36" rx="8" fill="#DFECDA" opacity="0.7" />
+                <rect x="116" y="122" width="146" height="36" rx="8" fill="#DFECDA" opacity="0.7" />
+                <rect x="274" y="122" width="132" height="36" rx="8" fill="#DFECDA" opacity="0.7" />
 
-                <rect x="15" y="75" width="75" height="60" rx="4" fill="#D3E6D3" opacity="0.7" />
-                <rect x="110" y="75" width="130" height="60" rx="4" fill="#D3E6D3" opacity="0.8" />
-                <rect x="260" y="75" width="120" height="60" rx="4" fill="#D3E6D3" opacity="0.75" />
-                <rect x="400" y="75" width="125" height="60" rx="4" fill="#D3E6D3" opacity="0.65" />
+                {/* Green park accents */}
+                <rect x="164" y="28" width="84" height="48" rx="12" fill="#C4DFC0" opacity="0.85" />
+                <rect x="34" y="84" width="54" height="40" rx="10" fill="#CCE3C7" opacity="0.8" />
+                <rect x="312" y="84" width="58" height="40" rx="10" fill="#CCE3C7" opacity="0.8" />
 
-                {/* Centennial Park area */}
-                <ellipse cx="170" cy="34" rx="42" ry="24" fill="#6CB87A" opacity="0.65" />
-                <text x="145" y="38" fill="#166534" fontSize="8" fontWeight="bold" opacity="0.85">TAMAN KOTA</text>
+                {/* Clean White Street Grid */}
+                <line x1="0" y1="60" x2="420" y2="60" stroke="#FFFFFF" strokeWidth="9" />
+                <line x1="0" y1="60" x2="420" y2="60" stroke="#EAB676" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.85" />
+                <line x1="0" y1="116" x2="420" y2="116" stroke="#FFFFFF" strokeWidth="9" />
+                <line x1="110" y1="0" x2="110" y2="175" stroke="#FFFFFF" strokeWidth="9" />
+                <line x1="268" y1="0" x2="268" y2="175" stroke="#FFFFFF" strokeWidth="9" />
 
-                {/* River / Water body at bottom */}
-                <path d="M0 185 Q90 165 180 180 Q270 195 360 175 Q450 160 540 175 L540 210 L0 210 Z" fill="#A8D4F0" opacity="0.6" />
+                {/* Subtle River at Bottom */}
+                <path
+                  d="M0 156 Q95 140 190 153 Q295 166 420 144 L420 175 L0 175 Z"
+                  fill="#B2D6F2"
+                  opacity="0.75"
+                />
 
-                {/* Interactive Markers */}
-                {filteredPins.map((pin, idx) => {
-                  const isSelected = currentHighlight.id === pin.id;
+                {/* Teardrop Map Markers dari data proyek nyata */}
+                {mapPins.map((pin) => {
+                  const isSelected = currentHighlight?.id === pin.project.id;
                   return (
                     <g
-                      key={pin.id}
+                      key={pin.project.id}
                       transform={`translate(${pin.x},${pin.y})`}
-                      className="cursor-pointer transition-transform duration-200 hover:scale-125"
-                      onClick={() => handleMarkerClick(idx)}
+                      className="cursor-pointer"
+                      onClick={() => handleMarkerClick(pin.project.id)}
                     >
                       {isSelected && (
-                        <circle r={pin.r + 7} fill={pin.color} opacity="0.3" className="animate-ping" />
+                        <ellipse cx="0" cy="2" rx="10" ry="3" fill="rgba(15,41,66,0.16)" />
                       )}
-                      <circle
-                        r={pin.r}
-                        fill="white"
-                        stroke={pin.color}
-                        strokeWidth={isSelected ? '3.5' : '2.5'}
-                        filter="drop-shadow(0px 2px 4px rgba(0,0,0,0.18))"
-                      />
-                      <circle r={pin.r / 2} fill={pin.color} />
-                      {isSelected && (
-                        <circle r={pin.r / 4} fill="white" />
-                      )}
+                      <g
+                        transform={isSelected ? 'scale(1.18)' : 'scale(0.92)'}
+                        className="transition-transform duration-200 hover:scale-110"
+                      >
+                        <path
+                          d="M0 0 C-7 -8 -11 -14 -11 -20 C-11 -26.075 -6.075 -31 0 -31 C6.075 -31 11 -26.075 11 -20 C11 -14 7 -8 0 0 Z"
+                          fill={pin.color}
+                          stroke="#FFFFFF"
+                          strokeWidth="2.2"
+                          filter="drop-shadow(0px 2px 3px rgba(15,41,66,0.22))"
+                        />
+                        <circle cx="0" cy="-20" r="4" fill="#FFFFFF" />
+                      </g>
                     </g>
                   );
                 })}
               </svg>
-
-              {/* Petunjuk Interaksi Ringkas */}
-              <div className="absolute top-2 left-2 bg-[#184C78]/90 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-xs">
-                Klik pin untuk melihat detail
-              </div>
             </div>
 
-            {/* 3. Panel Info Proyek Terpadu (Ringkas, Terbuka & Mudah Dimengerti) */}
-            <div className="p-3.5 bg-white border-t border-[#E2E8F0]">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      currentHighlight.status === 'selesai'
-                        ? 'bg-[#E6F7F1] text-[#1A9E6E]'
-                        : currentHighlight.status === 'ditangguhkan'
-                        ? 'bg-slate-100 text-slate-600'
-                        : 'bg-[#FEF3E7] text-[#E67E22]'
-                    }`}
-                  >
-                    {currentHighlight.tag}
-                  </span>
-                  <span className="text-xs text-slate-300">•</span>
-                  <span className="text-[11px] font-medium text-slate-500">
-                    Target: {currentHighlight.date}
-                  </span>
-                </div>
-
-                <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-md">
-                  {currentHighlight.progress}% Selesai
-                </span>
-              </div>
-
-              {/* Title & Action Button */}
-              <div className="flex items-center justify-between gap-3 mb-2">
-                <div>
-                  <h4 className="text-sm font-extrabold text-[#0B2540] font-heading line-clamp-1 leading-snug">
-                    {currentHighlight.name}
-                  </h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#184C78] shrink-0" />
-                    <span>{currentHighlight.wilayah || 'Kota Malang'}</span>
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleOpenDetailFromMap}
-                  className="px-3 py-1.5 bg-[#184C78] hover:bg-[#12395b] text-white text-[11px] font-bold rounded-lg shadow-xs transition-colors shrink-0 cursor-pointer flex items-center gap-1 group"
-                >
-                  <span>Lihat Detail</span>
-                  <span className="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                </button>
-              </div>
-
-              {/* Progress Bar */}
-              <div className="h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden mb-2.5">
-                <div
-                  className="h-full bg-gradient-to-r from-[#2980B9] to-[#184C78] rounded-full transition-all duration-500"
-                  style={{ width: `${currentHighlight.progress}%` }}
-                />
-              </div>
-
-              {/* Navigasi Proyek Cepat (5 Titik) & Legenda Ringkas */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                <div className="flex items-center gap-1.5">
-                  {mapProjects.map((p, idx) => (
-                    <button
-                      key={p.id}
-                      onClick={() => handleMarkerClick(idx)}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        selectedPinIndex === idx ? 'w-5 bg-[#184C78]' : 'w-2 bg-slate-300 hover:bg-slate-400'
+            {/* 2. Floating Project Card overlapping bottom of map */}
+            <div className="relative z-10 -mt-7 mx-3 bg-white rounded-2xl p-3.5 shadow-[0_8px_24px_rgba(15,41,66,0.08)] border border-[#E2E8F0]/80">
+              {currentHighlight ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        isCompletedStatus(currentHighlight.status)
+                          ? 'bg-[#E6F7F1] text-[#1A9E6E]'
+                          : 'bg-[#FEF3E7] text-[#E67E22]'
                       }`}
-                      title={p.name}
-                    />
-                  ))}
-                  <span className="text-[10px] text-slate-400 ml-1">
-                    {selectedPinIndex + 1} dari {mapProjects.length}
-                  </span>
-                </div>
+                    >
+                      {getCategoryTag(currentHighlight.kategori)}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#64748B]">
+                      Target {formatTargetDate(currentHighlight.estimasi_selesai)}
+                    </span>
+                  </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1 text-[11px]">
-                    <span className="w-2 h-2 rounded-full bg-[#E67E22]" /> Berjalan
-                  </span>
-                  <span className="flex items-center gap-1 text-[11px]">
-                    <span className="w-2 h-2 rounded-full bg-[#1A9E6E]" /> Selesai
-                  </span>
+                  <h4 className="text-[14px] font-extrabold text-[#0B2540] font-heading line-clamp-1 leading-snug">
+                    {currentHighlight.nama_proyek}
+                  </h4>
+                  <p className="text-[11px] text-[#64748B] mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-[#64748B] shrink-0" />
+                    <span className="truncate">
+                      {currentHighlight.nama_wilayah?.replace(', Kab. Lamongan', '') || 'Kab. Lamongan'}
+                    </span>
+                  </p>
+
+                  {/* Progress Bar + Percentage */}
+                  <div className="flex items-center gap-3 my-2.5">
+                    <div className="flex-1 h-2 bg-[#E8EEF5] rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isCompletedStatus(currentHighlight.status) ? 'bg-[#1A9E6E]' : 'bg-[#184C78]'
+                        }`}
+                        style={{ width: `${currentHighlight.progres_persen ?? 0}%` }}
+                      />
+                    </div>
+                    <span className="text-sm font-extrabold text-[#0B2540] tabular-nums shrink-0">
+                      {currentHighlight.progres_persen ?? 0}%
+                    </span>
+                  </div>
+
+                  {/* Full-Width CTA Button */}
+                  <button
+                    type="button"
+                    onClick={handleOpenDetailFromMap}
+                    className="w-full py-2 bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                  >
+                    Lihat detail proyek
+                  </button>
+                </>
+              ) : (
+                <div className="py-4 text-center text-xs text-[#64748B]">
+                  Belum ada proyek pada kategori ini.
                 </div>
+              )}
+            </div>
+
+            {/* 3. Footer Dots & Legend */}
+            <div className="px-4 py-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
+              <div className="flex items-center gap-1.5">
+                {visibleProjects.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleMarkerClick(p.id)}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      currentHighlight?.id === p.id ? 'w-5 bg-[#184C78]' : 'w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                    }`}
+                    title={p.nama_proyek}
+                    aria-label={p.nama_proyek}
+                  />
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E67E22]" /> Berjalan
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1A9E6E]" /> Selesai
+                </span>
               </div>
             </div>
           </div>

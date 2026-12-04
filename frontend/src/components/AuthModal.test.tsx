@@ -95,7 +95,8 @@ describe('AuthModal', () => {
     const signUpSwitchBtn = screen.getByRole('button', { name: /Daftar Akun/i });
     await user.click(signUpSwitchBtn);
 
-    // Sekarang berada di mode register (ada field Nama: Masukkan nama lengkap Anda)
+    // Sekarang berada di mode register (tanpa dropdown pilihan peran akun)
     expect(screen.getByPlaceholderText(/Masukkan nama lengkap/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Peran Akun/i)).not.toBeInTheDocument();
   });
 });
