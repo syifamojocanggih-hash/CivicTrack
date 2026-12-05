@@ -18,6 +18,8 @@ vi.mock('../../services/api', () => ({
     getNotifications: vi.fn().mockResolvedValue([]),
     markNotificationRead: vi.fn().mockResolvedValue({}),
     markAllNotificationsRead: vi.fn().mockResolvedValue({}),
+    getSubscribedProjectIds: vi.fn().mockResolvedValue([]),
+    getAllReports: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -81,6 +83,8 @@ describe('WargaDashboard', () => {
     vi.clearAllMocks();
     localStorage.clear();
     vi.mocked(apiService.getEvaluations).mockResolvedValue([]);
+    vi.mocked(apiService.getSubscribedProjectIds).mockResolvedValue([]);
+    vi.mocked(apiService.getAllReports).mockResolvedValue([]);
     vi.mocked(apiService.submitLaporan).mockResolvedValue({ id: 99 } as any);
     vi.mocked(apiService.submitRating).mockImplementation(async (id, data, meta) => {
       const res = {
@@ -219,7 +223,8 @@ describe('WargaDashboard', () => {
     });
   });
 
-  it('renders Rute Alternatif AI button on all subscribed projects and calls onOpenAIRoute when clicked', async () => {
+  it('renders Rute Alternatif AI button on all subscribed projects and syncs live subscription events', async () => {
+    vi.mocked(apiService.getSubscribedProjectIds).mockResolvedValueOnce([99, 100]);
     const handleOpenAIRoute = vi.fn();
     render(
       <WargaDashboard
@@ -231,13 +236,18 @@ describe('WargaDashboard', () => {
       />
     );
 
-    // All 3 mock subscribed projects should have the AI route button
-    const routeButtons = screen.getAllByTitle('Rute Alternatif AI');
-    expect(routeButtons.length).toBe(3);
+    // Dynamically reflects the 2 subscribed projects from apiService.getSubscribedProjectIds
+    const routeButtons = await screen.findAllByTitle('Rute Alternatif AI');
+    expect(routeButtons.length).toBe(2);
 
-    // Click the second route button (which is a 'taman' category project)
+    // Click the second route button
     fireEvent.click(routeButtons[1]);
     expect(handleOpenAIRoute).toHaveBeenCalled();
+
+    // Unsubscribing updates live via civictrack_subscription_updated event (no static mock list)
+    vi.mocked(apiService.getSubscribedProjectIds).mockResolvedValueOnce([]);
+    fireEvent(window, new CustomEvent('civictrack_subscription_updated', { detail: { proyek_id: 99, is_subscribed: false } }));
+    expect(await screen.findByText(/Total 0 Proyek Aktif/i)).toBeInTheDocument();
   });
 
   it('synchronizes rating parameter detail sliders and overall stars in real time', async () => {

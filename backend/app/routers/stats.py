@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case
 from app.core.database import get_db
-from app.models.user import WilayahAdministratif, WilayahLevel
+from app.models.user import WilayahAdministratif, WilayahLevel, Dinas, User, UserRole
 from app.models.project import Proyek, ProyekStatus
 from app.models.report import LaporanMasyarakat, LaporanStatus
 from app.models.evaluation import EvaluasiPembangunan, EvaluasiStatus
@@ -53,6 +53,9 @@ def get_dashboard_statistics(db: Session = Depends(get_db)):
     total_eval = db.query(EvaluasiPembangunan).count()
     eval_menunggu = db.query(EvaluasiPembangunan).filter(EvaluasiPembangunan.status == EvaluasiStatus.menunggu_verifikasi).count()
 
+    total_dinas = db.query(Dinas).count()
+    total_warga = db.query(User).filter(User.role == UserRole.warga).count()
+
     # Breakdown per kategori
     kategori_counts = db.query(Proyek.kategori, func.count(Proyek.id)).group_by(Proyek.kategori).all()
     per_kategori = {k.value: count for k, count in kategori_counts}
@@ -95,6 +98,8 @@ def get_dashboard_statistics(db: Session = Depends(get_db)):
         laporan_baru=laporan_baru,
         total_evaluasi=total_eval,
         evaluasi_menunggu=eval_menunggu,
+        total_dinas=total_dinas,
+        total_warga=total_warga,
         per_kategori=per_kategori,
         per_wilayah=per_wilayah_list
     )

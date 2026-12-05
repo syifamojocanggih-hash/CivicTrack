@@ -20,6 +20,17 @@ from app.schemas.notification import NotifikasiResponse, SubscriptionStatusRespo
 
 router = APIRouter(tags=["Notifikasi & Ikuti Proyek"])
 
+@router.get("/subscriptions", response_model=List[int])
+def list_subscribed_projects(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Mengambil daftar ID proyek yang sedang diikuti oleh pengguna login."""
+    subs = db.query(SubscriptionNotifikasi).filter(
+        SubscriptionNotifikasi.user_id == current_user.id
+    ).all()
+    return [s.proyek_id for s in subs]
+
 @router.post("/proyek/{id}/subscribe", response_model=SubscriptionStatusResponse)
 def subscribe_project(
     id: int,

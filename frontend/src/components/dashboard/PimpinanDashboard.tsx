@@ -24,6 +24,9 @@ import type {
   WilayahStatItem,
   RingkasanKabupatenItem,
   LeadTimeAdvantageData,
+  LaporanAduan,
+  RatingUlasanItem,
+  EvaluasiResponseItem,
 } from '../../types';
 import { MOCK_DINAS_KINERJA, MOCK_EXECUTIVE_ALERTS } from '../../data/dashboardMockData';
 import { MiniMapOverview } from './MiniMapOverview';
@@ -54,27 +57,30 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 }) => {
   const activeTab = (activeSection as any) || 'kinerja_dinas';
 
-  const [dinasList] = useState<DinasKinerjaItem[]>(MOCK_DINAS_KINERJA);
-  const [alertsList] = useState(MOCK_EXECUTIVE_ALERTS);
-
   // Live stats from API
   const [wilayahStats, setWilayahStats] = useState<WilayahStatItem[]>([]);
   const [ringkasanKabupaten, setRingkasanKabupaten] = useState<RingkasanKabupatenItem | null>(null);
   const [leadTimeData, setLeadTimeData] = useState<LeadTimeAdvantageData | null>(null);
+  const [liveReports, setLiveReports] = useState<LaporanAduan[]>([]);
+  const [liveReviews, setLiveReviews] = useState<RatingUlasanItem[]>([]);
+  const [liveEvaluations, setLiveEvaluations] = useState<EvaluasiResponseItem[]>([]);
   const [isLoadingStats, setIsLoadingStats] = useState<boolean>(true);
   const [searchKecamatan, setSearchKecamatan] = useState<string>('');
   const [filterHanyaAdaProyek, setFilterHanyaAdaProyek] = useState<boolean>(false);
 
-  // Fetch real statistics from backend
+  // Fetch real statistics & feedback feeds from backend
   const fetchLiveStats = () => {
     setIsLoadingStats(true);
     Promise.all([
       apiService.getWilayahStats(),
       apiService.getRingkasanStats(),
       typeof apiService.getLeadTimeAdvantage === 'function' ? apiService.getLeadTimeAdvantage() : Promise.resolve(null),
+      typeof apiService.getAllReports === 'function' ? apiService.getAllReports() : Promise.resolve([]),
+      typeof apiService.getAllReviews === 'function' ? apiService.getAllReviews() : Promise.resolve([]),
+      typeof apiService.getEvaluations === 'function' ? apiService.getEvaluations() : Promise.resolve([]),
     ])
-      .then(([wStats, rStats, ltStats]) => {
-        if (wStats && wStats.length > 0) {
+      .then(([wStats, rStats, ltStats, reportsRes, reviewsRes, evalsRes]) => {
+        if (wStats && Array.isArray(wStats)) {
           setWilayahStats(wStats);
         }
         if (rStats) {
@@ -82,6 +88,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         }
         if (ltStats) {
           setLeadTimeData(ltStats);
+        }
+        if (Array.isArray(reportsRes)) {
+          setLiveReports(reportsRes);
+        }
+        if (Array.isArray(reviewsRes)) {
+          setLiveReviews(reviewsRes);
+        }
+        if (Array.isArray(evalsRes)) {
+          setLiveEvaluations(evalsRes);
         }
       })
       .catch((err) => {
@@ -94,7 +109,177 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
   useEffect(() => {
     fetchLiveStats();
-  }, []);
+    const handleSync = () => fetchLiveStats();
+    window.addEventListener('civictrack_project_updated', handleSync);
+    window.addEventListener('civictrack_project_deleted', handleSync);
+    window.addEventListener('civictrack_new_aduan', handleSync);
+    window.addEventListener('civictrack_replied_aduan', handleSync);
+    window.addEventListener('civictrack_new_rating', handleSync);
+    window.addEventListener('civictrack_new_evaluasi', handleSync);
+    window.addEventListener('civictrack_evaluasi_verified', handleSync);
+    return () => {
+      window.removeEventListener('civictrack_project_updated', handleSync);
+      window.removeEventListener('civictrack_project_deleted', handleSync);
+      window.removeEventListener('civictrack_new_aduan', handleSync);
+      window.removeEventListener('civictrack_replied_aduan', handleSync);
+      window.removeEventListener('civictrack_new_rating', handleSync);
+      window.removeEventListener('civictrack_new_evaluasi', handleSync);
+      window.removeEventListener('civictrack_evaluasi_verified', handleSync);
+    };
+  }, [projects.length]);
+
+  // Dynamically derive OPD performance matrix from live projects, reports, and reviews
+  const dinasList: DinasKinerjaItem[] = useMemo(() => {
+    if (!projects || projects.length === 0) {
+      return MOCK_DINAS_KINERJA;
+    }
+
+    const grouped = new Map<string, {
+      id: number;
+      nama_dinas: string;
+      proyekList: ProyekItem[];
+    }>();
+
+    projects.forEach((p, idx) => {
+      const nama = (p.nama_dinas || 'Dinas Pekerjaan Umum Kab. Lamongan').trim();
+      const key = nama.toLowerCase();
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          id: p.dinas_id || idx + 1,
+          nama_dinas: nama,
+          proyekList: [],
+        });
+      }
+      grouped.get(key)!.proyekList.push(p);
+    });
+
+    const today = new Date().toISOString().split('T')[0];
+
+    return Array.from(grouped.values()).map((grp) => {
+      const projectIds = new Set(grp.proyekList.map((p) => p.id));
+      const totalProyek = grp.proyekList.length;
+      const totalAnggaran = grp.proyekList.reduce((acc, p) => acc + (Number(p.anggaran) || 0), 0);
+      const realisasiAnggaran = grp.proyekList.reduce(
+        (acc, p) => acc + ((Number(p.anggaran) || 0) * (Number(p.progres_persen) || 0)) / 100,
+        0
+      );
+      const proyekSelesai = grp.proyekList.filter(
+        (p) => p.status === 'selesai' || Number(p.progres_persen) >= 100
+      ).length;
+      const proyekTerlambat = grp.proyekList.filter(
+        (p) =>
+          p.status === 'ditangguhkan' ||
+          (p.status !== 'selesai' && Number(p.progres_persen) < 100 && p.estimasi_selesai && p.estimasi_selesai < today)
+      ).length;
+      const proyekOnTrack = Math.max(0, totalProyek - proyekTerlambat);
+
+      const matchedReports = liveReports.filter((r) => projectIds.has(r.proyek_id));
+      const aduanTotal = matchedReports.length;
+      const aduanSelesai = matchedReports.filter(
+        (r) => r.status === 'selesai' || r.status === 'diproses'
+      ).length;
+
+      const matchedReviews = liveReviews.filter((r) => projectIds.has(r.proyek_id));
+      const avgProjectRating =
+        matchedReviews.length > 0
+          ? matchedReviews.reduce((acc, r) => acc + r.bintang, 0) / matchedReviews.length
+          : grp.proyekList.reduce((acc, p) => acc + (Number(p.rata_rata_rating) || 4.5), 0) / totalProyek;
+
+      const serapanRatio = totalAnggaran > 0 ? realisasiAnggaran / totalAnggaran : 0;
+      const onTrackRatio = totalProyek > 0 ? proyekOnTrack / totalProyek : 1;
+      const aduanRatio = aduanTotal > 0 ? aduanSelesai / aduanTotal : 1;
+      const ratingRatio = avgProjectRating / 5;
+      const skorKinerja = Number(
+        (onTrackRatio * 40 + serapanRatio * 25 + aduanRatio * 20 + ratingRatio * 15).toFixed(1)
+      );
+
+      const words = grp.nama_dinas
+        .replace(/Kabupaten Lamongan|Kab\. Lamongan/gi, '')
+        .trim()
+        .split(/\s+/)
+        .filter((w) => w.length > 2);
+      const kode = words
+        .slice(0, 3)
+        .map((w) => w[0].toUpperCase())
+        .join('') || `OPD-${grp.id}`;
+
+      const ppk = grp.proyekList.find((p) => p.pejabat_pembuat_komitmen)?.pejabat_pembuat_komitmen;
+
+      return {
+        id: grp.id,
+        kode,
+        nama_dinas: grp.nama_dinas,
+        kepala_dinas: ppk || 'Kepala OPD Terkait',
+        total_proyek: totalProyek,
+        total_anggaran: totalAnggaran,
+        realisasi_anggaran: Math.round(realisasiAnggaran),
+        proyek_on_track: proyekOnTrack,
+        proyek_terlambat: proyekTerlambat,
+        proyek_selesai: proyekSelesai,
+        aduan_total: aduanTotal,
+        aduan_selesai: aduanSelesai,
+        rata_rata_rating: Number(avgProjectRating.toFixed(2)),
+        skor_kinerja: Math.min(100, Math.max(0, skorKinerja)),
+      };
+    });
+  }, [projects, liveReports, liveReviews]);
+
+  // Dynamically derive Early Warning alerts from projects and high-urgency evaluations
+  const alertsList = useMemo(() => {
+    if ((!projects || projects.length === 0) && liveEvaluations.length === 0) {
+      return MOCK_EXECUTIVE_ALERTS;
+    }
+
+    const alerts: Array<{
+      id: number | string;
+      level: 'critical' | 'warning' | 'info';
+      dinas: string;
+      title: string;
+      deskripsi: string;
+      rekomendasi: string;
+      skor_urgensi: number;
+    }> = [];
+
+    liveEvaluations
+      .filter((e) => (e.skor_urgensi_ai || 0) >= 4 && e.status !== 'selesai_ditindaklanjuti' && e.status !== 'ditolak_tidak_terbukti')
+      .slice(0, 3)
+      .forEach((ev) => {
+        alerts.push({
+          id: `eval-${ev.id}`,
+          level: (ev.skor_urgensi_ai || 0) >= 5 ? 'critical' : 'warning',
+          dinas: ev.nama_proyek,
+          title: `Evaluasi FHO: ${ev.kategori_masalah}`,
+          deskripsi: ev.ringkasan_analisis_ai || ev.deskripsi,
+          rekomendasi: 'Verifikasi lapangan oleh tim pengawas dinas dan panggil pelaksana pekerjaan.',
+          skor_urgensi: ev.skor_urgensi_ai || 4,
+        });
+      });
+
+    const today = new Date().toISOString().split('T')[0];
+    projects
+      .filter(
+        (p) =>
+          p.status === 'ditangguhkan' ||
+          (p.status !== 'selesai' && Number(p.progres_persen) < 100 && p.estimasi_selesai && p.estimasi_selesai < today)
+      )
+      .slice(0, Math.max(0, 3 - alerts.length))
+      .forEach((p) => {
+        const isSuspended = p.status === 'ditangguhkan';
+        alerts.push({
+          id: `proj-${p.id}`,
+          level: isSuspended ? 'critical' : 'warning',
+          dinas: p.nama_dinas || 'OPD Penanggung Jawab',
+          title: `${p.nama_proyek} (${isSuspended ? 'Ditangguhkan' : 'Melewati Target'})`,
+          deskripsi: `Progres fisik saat ini ${p.progres_persen}% (${p.nama_wilayah || 'Kab. Lamongan'}). Target selesai: ${p.estimasi_selesai || '-'}.`,
+          rekomendasi: isSuspended
+            ? 'Rapat evaluasi teknis lintas dinas untuk membuka hambatan konstruksi.'
+            : 'Instruksikan percepatan jadwal pekerjaan & lembur terkendali.',
+          skor_urgensi: isSuspended ? 5 : 4,
+        });
+      });
+
+    return alerts;
+  }, [projects, liveEvaluations]);
 
   // Filtered kecamatan for Tab Sebaran Wilayah
   const displayedKecamatan = useMemo(() => {
@@ -113,10 +298,10 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
     return list;
   }, [wilayahStats, searchKecamatan, filterHanyaAdaProyek]);
 
-  // Aggregate stats across all agencies (fallback)
+  // Aggregate stats across all agencies (derived from live data when available)
   const totalPaguDaerah = dinasList.reduce((acc, d) => acc + d.total_anggaran, 0);
   const totalRealisasiDaerah = dinasList.reduce((acc, d) => acc + d.realisasi_anggaran, 0);
-  const realisasiPersen = ((totalRealisasiDaerah / totalPaguDaerah) * 100).toFixed(1);
+  const realisasiPersen = totalPaguDaerah > 0 ? ((totalRealisasiDaerah / totalPaguDaerah) * 100).toFixed(1) : '0.0';
 
   // Real statistics from ringkasan kabupaten
   const displayTotalPagu = ringkasanKabupaten
@@ -131,13 +316,48 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
     ? ringkasanKabupaten.rasio_penyerapan_persen.toFixed(1)
     : realisasiPersen;
 
-  const totalAduanDaerah = dinasList.reduce((acc, d) => acc + d.aduan_total, 0);
-  const totalAduanSelesai = dinasList.reduce((acc, d) => acc + d.aduan_selesai, 0);
-  const penyelesaianAduanPersen = ((totalAduanSelesai / totalAduanDaerah) * 100).toFixed(1);
+  const totalAduanDaerah =
+    projects.length > 0 ? liveReports.length : dinasList.reduce((acc, d) => acc + d.aduan_total, 0);
+  const totalAduanSelesai =
+    projects.length > 0
+      ? liveReports.filter((r) => r.status === 'selesai' || r.status === 'diproses').length
+      : dinasList.reduce((acc, d) => acc + d.aduan_selesai, 0);
+  const penyelesaianAduanPersen =
+    totalAduanDaerah > 0 ? ((totalAduanSelesai / totalAduanDaerah) * 100).toFixed(1) : '0.0';
 
-  const avgRatingDaerah = (
-    dinasList.reduce((acc, d) => acc + d.rata_rata_rating, 0) / dinasList.length
-  ).toFixed(2);
+  const avgRatingDaerah =
+    liveReviews.length > 0
+      ? (liveReviews.reduce((acc, r) => acc + r.bintang, 0) / liveReviews.length).toFixed(2)
+      : dinasList.length > 0
+      ? (dinasList.reduce((acc, d) => acc + d.rata_rata_rating, 0) / dinasList.length).toFixed(2)
+      : '0.00';
+
+  const sentimentSummary = useMemo(() => {
+    const totalReviewsCount = liveReviews.length;
+    const totalReportsCount = liveReports.length;
+    const totalSampel = totalReviewsCount + totalReportsCount;
+
+    const positiveCount =
+      liveReviews.filter((r) => r.bintang >= 4).length +
+      liveReports.filter((r) => r.status === 'selesai').length;
+    const neutralCount =
+      liveReviews.filter((r) => r.bintang === 3).length +
+      liveReports.filter((r) => r.status === 'diproses').length;
+    const negativeCount =
+      liveReviews.filter((r) => r.bintang <= 2).length +
+      liveReports.filter((r) => r.status === 'menunggu').length;
+
+    const denom = Math.max(1, totalSampel);
+    return {
+      totalSampel,
+      positivePct: totalSampel > 0 ? ((positiveCount / denom) * 100).toFixed(1) : '0.0',
+      neutralPct: totalSampel > 0 ? ((neutralCount / denom) * 100).toFixed(1) : '0.0',
+      negativePct: totalSampel > 0 ? ((negativeCount / denom) * 100).toFixed(1) : '0.0',
+      positiveCount,
+      neutralCount,
+      negativeCount,
+    };
+  }, [liveReviews, liveReports]);
 
   const handleExportPDF = () => {
     window.print();
@@ -148,7 +368,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
     const rows = dinasList
       .map(
         (d) =>
-          `"${d.kode}","${d.nama_dinas}","${d.kepala_dinas}",${d.total_proyek},${d.total_anggaran},${d.realisasi_anggaran},${((d.aduan_selesai / d.aduan_total) * 100).toFixed(1)}%,${d.rata_rata_rating},${d.skor_kinerja}`
+          `"${d.kode}","${d.nama_dinas}","${d.kepala_dinas}",${d.total_proyek},${d.total_anggaran},${d.realisasi_anggaran},${d.aduan_total > 0 ? ((d.aduan_selesai / d.aduan_total) * 100).toFixed(1) : '100.0'}%,${d.rata_rata_rating},${d.skor_kinerja}`
       )
       .join('\n');
     const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
@@ -265,14 +485,14 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
         <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs">
           <div className="text-xs text-[#6C757D] font-semibold flex items-center justify-between">
-            <span>Kecepatan Respons</span>
+            <span>Lead Time Peringatan</span>
             <Clock className="w-4 h-4 text-[#2980B9]" />
           </div>
           <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-            1.6 Hari
+            {leadTimeData ? `${leadTimeData.avg_lead_time_hari} Hari` : `${Number(ringkasanKabupaten?.rata_rata_progres || 0).toFixed(0)}% Progres`}
           </div>
           <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1">
-            Melampaui SLA Standar (Max 3 Hari)
+            {leadTimeData ? 'Peringatan dini sebelum konstruksi' : 'Rata-rata progres fisik daerah'}
           </div>
         </div>
       </div>
@@ -291,6 +511,12 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           </span>
         </div>
 
+        {alertsList.length === 0 ? (
+          <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Seluruh proyek berjalan sesuai rencana tanpa peringatan keterlambatan atau evaluasi kritis.</span>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {alertsList.map((alert) => {
             const isCritical = alert.level === 'critical';
@@ -330,6 +556,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
             );
           })}
         </div>
+        )}
       </div>
 
       {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
@@ -339,7 +566,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           <div className="p-4 border-b border-[#DCE0E6] flex items-center justify-between">
             <div>
               <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Tabel Komparasi Efektivitas 5 Organisasi Perangkat Daerah (OPD)
+                Tabel Komparasi Efektivitas {dinasList.length} Organisasi Perangkat Daerah (OPD)
               </h3>
               <p className="text-xs text-[#6C757D]">
                 Evaluasi komprehensif serapan anggaran, kepatuhan jadwal, dan kepuasan masyarakat.
@@ -362,8 +589,8 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
               </thead>
               <tbody className="divide-y divide-[#DCE0E6]">
                 {dinasList.map((dinas) => {
-                  const serapanPersen = ((dinas.realisasi_anggaran / dinas.total_anggaran) * 100).toFixed(0);
-                  const aduanPersen = ((dinas.aduan_selesai / dinas.aduan_total) * 100).toFixed(0);
+                  const serapanPersen = dinas.total_anggaran > 0 ? ((dinas.realisasi_anggaran / dinas.total_anggaran) * 100).toFixed(0) : '0';
+                  const aduanPersen = dinas.aduan_total > 0 ? ((dinas.aduan_selesai / dinas.aduan_total) * 100).toFixed(0) : '100';
 
                   return (
                     <tr key={dinas.id} className="hover:bg-[#F5F7FA]/80 transition-colors">
@@ -898,31 +1125,59 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
             )}
           </div>
 
-          {/* Strategic Executive Recommendations */}
+          {/* Dynamic Executive Recommendations */}
           <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-4">
             <h3 className="font-heading font-bold text-base text-[#184C78]">
               Rekomendasi Kebijakan Pimpinan Daerah Berbasis Data Wilayah
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="p-3.5 bg-[#EBF4FB] rounded-xl border border-[#c5def2] text-[#184C78] space-y-1">
-                <div className="font-bold">1. Akselerasi Koridor Deket &amp; Sukodadi:</div>
-                <p className="text-[#212529] text-[11px] leading-relaxed">
-                  Terdapat masing-masing 1 proyek tertunda akibat utilitas kabel &amp; pipa. Perlu fasilitasi koordinasi lintas sektoral dengan PLN dan PDAM.
-                </p>
-              </div>
-              <div className="p-3.5 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-[#0E6243] space-y-1">
-                <div className="font-bold">2. Pencapaian Wilayah Paciran &amp; Babat:</div>
-                <p className="text-[#212529] text-[11px] leading-relaxed">
-                  Penyelesaian proyek infrastruktur pelabuhan &amp; jembatan penghubung tepat waktu dengan serapan anggaran fisik di atas 85%.
-                </p>
-              </div>
-              <div className="p-3.5 bg-[#FEF3E7] rounded-xl border border-[#FBD8B3] text-[#9A4C08] space-y-1">
-                <div className="font-bold">3. Optimalisasi Pembangunan Perkotaan:</div>
-                <p className="text-[#212529] text-[11px] leading-relaxed">
-                  Kecamatan Lamongan (Kota) menyerap porsi terbesar (Rp 34.5 M). Fokuskan pada penyelesaian tuntas ruang terbuka hijau dan penataan pedestrian.
-                </p>
-              </div>
-            </div>
+            {(() => {
+              const withProjects = wilayahStats.filter((w) => w.total_proyek > 0);
+              const delayedKec = [...withProjects].sort(
+                (a, b) => ((b.jumlah_tertunda || 0) + (b.jumlah_dalam_peninjauan_ulang || 0)) - ((a.jumlah_tertunda || 0) + (a.jumlah_dalam_peninjauan_ulang || 0))
+              )[0];
+              const topProgressKec = [...withProjects].sort(
+                (a, b) => (b.rata_rata_progres || 0) - (a.rata_rata_progres || 0)
+              )[0];
+              const topBudgetKec = [...withProjects].sort(
+                (a, b) => Number(b.total_anggaran) - Number(a.total_anggaran)
+              )[0];
+
+              if (withProjects.length === 0) {
+                return (
+                  <p className="text-xs text-[#6C757D]">
+                    Belum ada data proyek per wilayah kecamatan untuk dianalisis.
+                  </p>
+                );
+              }
+
+              const delayedCount = (delayedKec?.jumlah_tertunda || 0) + (delayedKec?.jumlah_dalam_peninjauan_ulang || 0);
+              const topBudgetM = (Number(topBudgetKec?.total_anggaran || 0) / 1000000000).toFixed(1);
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3.5 bg-[#EBF4FB] rounded-xl border border-[#c5def2] text-[#184C78] space-y-1">
+                    <div className="font-bold">1. Prioritas Pengawasan ({delayedKec?.nama_wilayah}):</div>
+                    <p className="text-[#212529] text-[11px] leading-relaxed">
+                      {delayedCount > 0
+                        ? `Terdapat ${delayedCount} proyek tertunda/peninjauan ulang dari total ${delayedKec.total_proyek} proyek. Perlu koordinasi percepatan teknis.`
+                        : `Seluruh ${delayedKec.total_proyek} proyek aktif di wilayah ini berjalan tanpa status tertunda.`}
+                    </p>
+                  </div>
+                  <div className="p-3.5 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-[#0E6243] space-y-1">
+                    <div className="font-bold">2. Capaian Progres Tertinggi ({topProgressKec?.nama_wilayah}):</div>
+                    <p className="text-[#212529] text-[11px] leading-relaxed">
+                      Rata-rata progres fisik mencapai {topProgressKec?.rata_rata_progres}% dengan {topProgressKec?.jumlah_selesai} dari {topProgressKec?.total_proyek} proyek berstatus selesai.
+                    </p>
+                  </div>
+                  <div className="p-3.5 bg-[#FEF3E7] rounded-xl border border-[#FBD8B3] text-[#9A4C08] space-y-1">
+                    <div className="font-bold">3. Fokus Pagu Terbesar ({topBudgetKec?.nama_wilayah}):</div>
+                    <p className="text-[#212529] text-[11px] leading-relaxed">
+                      Mengelola alokasi anggaran terbesar senilai Rp {topBudgetM} M untuk {topBudgetKec?.total_proyek} proyek pembangunan strategis.
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -930,15 +1185,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       {/* ── TAB CONTENT 3: SENTIMEN & ASPIRASI AI ── */}
       {activeTab === 'sentimen_ai' && (
         <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-[#2980B9]" />
               <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Analisis Aspirasi Publik &amp; AI Sentimen (Groq AI Engine)
+                Analisis Aspirasi Publik &amp; Sentimen Partisipasi
               </h3>
             </div>
             <span className="text-xs bg-[#EBF4FB] text-[#184C78] font-bold px-3 py-1 rounded-full">
-              Sampel: 384 Ulasan &amp; Aduan Warga
+              Sampel: {sentimentSummary.totalSampel} Ulasan &amp; Aduan Warga
             </span>
           </div>
 
@@ -946,30 +1201,30 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
             <div className="p-4 bg-[#E6F7F1] rounded-2xl border border-[#B7EBD8] space-y-2">
               <div className="text-xs font-bold text-[#0E6243] flex items-center justify-between">
                 <span>Sentimen Positif Warga</span>
-                <span className="text-base font-extrabold">78.4%</span>
+                <span className="text-base font-extrabold">{sentimentSummary.positivePct}%</span>
               </div>
               <p className="text-xs text-[#212529] leading-relaxed">
-                Mayoritas warga mengapresiasi kecepatan penyelesaian gorong-gorong anti banjir dan taman ramah disabilitas.
+                Tercatat {sentimentSummary.positiveCount} penilaian bintang 4–5 dan laporan pengaduan yang sudah selesai ditindaklanjuti.
               </p>
             </div>
 
             <div className="p-4 bg-[#FEF3E7] rounded-2xl border border-[#FBD8B3] space-y-2">
               <div className="text-xs font-bold text-[#9A4C08] flex items-center justify-between">
-                <span>Sentimen Netral / Pertanyaan</span>
-                <span className="text-base font-extrabold">14.2%</span>
+                <span>Proses / Netral</span>
+                <span className="text-base font-extrabold">{sentimentSummary.neutralPct}%</span>
               </div>
               <p className="text-xs text-[#212529] leading-relaxed">
-                Terkait informasi rute jalan alternatif dan jadwal pengalihan lalu lintas pada jam sibuk kerja.
+                Mencakup {sentimentSummary.neutralCount} ulasan netral (bintang 3) serta aduan warga yang sedang dalam penanganan aktif dinas.
               </p>
             </div>
 
             <div className="p-4 bg-[#FDEDEC] rounded-2xl border border-[#FADBD8] space-y-2">
               <div className="text-xs font-bold text-[#E74C3C] flex items-center justify-between">
-                <span>Keluhan Konstruksi (Negatif)</span>
-                <span className="text-base font-extrabold">7.4%</span>
+                <span>Butuh Atensi / Negatif</span>
+                <span className="text-base font-extrabold">{sentimentSummary.negativePct}%</span>
               </div>
               <p className="text-xs text-[#212529] leading-relaxed">
-                Fokus isu: Debu material galian jalan dan kebutuhan lampu pengaman malam hari di area galian aktif.
+                Tercatat {sentimentSummary.negativeCount} ulasan skor 1–2 dan aduan berstatus menunggu tanggapan yang perlu segera ditindaklanjuti.
               </p>
             </div>
           </div>

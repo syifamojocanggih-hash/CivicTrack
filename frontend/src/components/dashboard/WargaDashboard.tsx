@@ -41,12 +41,6 @@ import type {
   SavedRouteItem,
   ApiNotificationItem,
 } from '../../types';
-import {
-  MOCK_SUBSCRIBED_PROJECTS,
-  MOCK_LAPORAN_WARGA,
-  MOCK_EVALUASI_CACAT,
-  MOCK_RATING_ULASAN,
-} from '../../data/dashboardMockData';
 import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
@@ -110,8 +104,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     setInternalTab('overview');
   };
 
-  // Subscribed state
-  const [subscribedList, setSubscribedList] = useState<SubscribedProject[]>(MOCK_SUBSCRIBED_PROJECTS);
+  // Subscribed projects state (dynamically synced from backend /subscriptions + user cache + live events)
+  const [subscribedProjectIds, setSubscribedProjectIds] = useState<number[]>([]);
+  const [mutedSubIds, setMutedSubIds] = useState<number[]>([]);
 
   // Early-Warning Alert list (Proyek Scheduled H-14 s/d H-0 atau Planned terdekat)
   const earlyWarningProjects = useMemo(() => {
@@ -149,8 +144,30 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         .catch(() => {});
     }
 
+    if (typeof apiService?.getSubscribedProjectIds === 'function') {
+      apiService
+        .getSubscribedProjectIds(currentUser?.id)
+        .then((ids: number[]) => {
+          if (!isCancelled && Array.isArray(ids)) setSubscribedProjectIds(ids);
+        })
+        .catch(() => {});
+    }
+
+    const handleSubSync = () => {
+      if (typeof apiService?.getSubscribedProjectIds === 'function') {
+        apiService
+          .getSubscribedProjectIds(currentUser?.id)
+          .then((ids: number[]) => {
+            if (!isCancelled && Array.isArray(ids)) setSubscribedProjectIds(ids);
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('civictrack_subscription_updated', handleSubSync);
+
     return () => {
       isCancelled = true;
+      window.removeEventListener('civictrack_subscription_updated', handleSubSync);
     };
   }, [currentUser?.id]);
 
@@ -212,8 +229,32 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     return null;
   }, [userNotifications, savedRoutes, projects, earlyWarningProjects]);
 
+  // Build SubscribedProject objects dynamically from subscribedProjectIds + live projects + notifications
+  const subscribedList: SubscribedProject[] = useMemo(() => {
+    return subscribedProjectIds
+      .map((pid) => {
+        const proj = projects.find((p) => p.id === pid);
+        if (!proj) return null;
+        const latestNotif = userNotifications.find((n) => n.proyek_id === pid);
+        return {
+          id: pid,
+          proyek_id: pid,
+          proyek: proj,
+          tanggal_subscribe: proj.tanggal_mulai || new Date().toISOString().split('T')[0],
+          notifikasi_aktif: !mutedSubIds.includes(pid),
+          update_terakhir: latestNotif?.created_at
+            ? String(latestNotif.created_at).split('T')[0]
+            : proj.tanggal_mulai || '-',
+          pesan_update:
+            latestNotif?.pesan ||
+            `${proj.tahap_terkini || 'Pemantauan progres lapangan'} (${proj.progres_persen}%).`,
+        } as SubscribedProject;
+      })
+      .filter((item): item is SubscribedProject => item !== null);
+  }, [subscribedProjectIds, projects, userNotifications, mutedSubIds]);
+
   // Laporan state
-  const [laporanList, setLaporanList] = useState<LaporanAduan[]>(MOCK_LAPORAN_WARGA);
+  const [laporanList, setLaporanList] = useState<LaporanAduan[]>([]);
   const [isNewReportModalOpen, setIsNewReportModalOpen] = useState(false);
   const [reportForm, setReportForm] = useState({
     proyek_id: projects[0]?.id || 1,
@@ -231,13 +272,13 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // Rating state
+  // Rating state (hydrated from user localStorage cache + live API reviews)
   const [ratingList, setRatingList] = useState<RatingUlasanItem[]>(() => {
     try {
       const saved = localStorage.getItem('civictrack_submitted_ratings');
       if (saved) {
         const localList: any[] = JSON.parse(saved);
-        const normalized: RatingUlasanItem[] = localList.map((item) => ({
+        return localList.map((item) => ({
           id: item.id,
           proyek_id: item.proyek_id,
           nama_proyek: item.nama_proyek || `Proyek #${item.proyek_id}`,
@@ -250,12 +291,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
           aspek_manfaat: item.aspek_manfaat ?? item.bintang ?? item.skor ?? 5,
           tanggal: item.tanggal || (item.created_at ? String(item.created_at).split('T')[0] : new Date().toISOString().split('T')[0]),
         }));
-        const localIds = new Set(normalized.map((l) => l.id));
-        const remainingMocks = MOCK_RATING_ULASAN.filter((m) => !localIds.has(m.id));
-        return [...normalized, ...remainingMocks];
       }
     } catch {}
-    return MOCK_RATING_ULASAN;
+    return [];
   });
   const [ratingForm, setRatingForm] = useState({
     proyek_id: projects.find((p) => p.status === 'selesai')?.id || 3,
@@ -340,7 +378,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   };
 
   // Evaluasi Cacat state
-  const [evaluasiList, setEvaluasiList] = useState<EvaluasiCacatItem[]>(MOCK_EVALUASI_CACAT);
+  const [evaluasiList, setEvaluasiList] = useState<EvaluasiCacatItem[]>([]);
   const [isEvaluasiModalOpen, setIsEvaluasiModalOpen] = useState(false);
   const [evaluasiForm, setEvaluasiForm] = useState({
     proyek_id: 2,
@@ -438,10 +476,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
   // Handle toggle notification
   const handleToggleNotification = (id: number) => {
-    setSubscribedList((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, notifikasi_aktif: !item.notifikasi_aktif } : item
-      )
+    setMutedSubIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 

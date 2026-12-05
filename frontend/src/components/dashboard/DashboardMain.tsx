@@ -135,7 +135,6 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
             if (found) onOpenProjectDetail(found);
           }}
           onOpenAIRoute={onOpenAIRoute}
-          unreadCount={2}
           onOpenMapExplorer={onOpenMapExplorer}
         />
 

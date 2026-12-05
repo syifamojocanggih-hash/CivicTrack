@@ -60,6 +60,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [existingReport, setExistingReport] = useState<any>(null);
+  const [remoteDocs, setRemoteDocs] = useState<Array<{ id: number; proyek_id: number; nama_proyek: string; nama_tahap: string; judul: string; deskripsi: string; foto_url: string; tanggal_unggah: string; diunggah_oleh: string; tipe_file: 'foto' | 'video' | 'dokumen_teknis' }>>([]);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   const handleCopyText = (text: string, label: string) => {
@@ -88,27 +89,76 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     };
   }, [isOpen, project, onClose]);
 
-  // Sinkronisasi status langganan dan laporan yang sudah pernah dikirim dari API / cache
+  // Sinkronisasi status langganan, dokumentasi, dan laporan yang sudah pernah dikirim dari API / cache
   useEffect(() => {
-    if (!isOpen || !project || !currentUser) {
+    if (!isOpen || !project) {
       setIsSubscribed(false);
       setExistingReport(null);
+      setRemoteDocs([]);
       return;
     }
     let isCancelled = false;
-    apiService.checkSubscriptionStatus(project.id).then((res) => {
-      if (!isCancelled) {
-        setIsSubscribed(res.is_subscribed);
-      }
-    }).catch(() => {});
+
+    if (typeof apiService?.getProjectDocumentation === 'function') {
+      apiService.getProjectDocumentation(project.id).then((docs) => {
+        if (!isCancelled && Array.isArray(docs)) {
+          setRemoteDocs(
+            docs.map((d) => ({
+              id: d.id,
+              proyek_id: d.proyek_id,
+              nama_proyek: project.nama_proyek,
+              nama_tahap: 'Dokumentasi Lapangan',
+              judul: d.tipe_media === 'video' ? 'Video Dokumentasi Lapangan' : 'Foto Dokumentasi Lapangan',
+              deskripsi: '',
+              foto_url: d.url_file,
+              tanggal_unggah: d.created_at ? String(d.created_at).split('T')[0] : new Date().toISOString().split('T')[0],
+              diunggah_oleh: 'Tim Pengawas Lapangan',
+              tipe_file: d.tipe_media === 'video' ? 'video' : 'foto',
+            }))
+          );
+        }
+      }).catch(() => {});
+    }
+
+    if (!currentUser) {
+      setIsSubscribed(false);
+      setExistingReport(null);
+      return () => {
+        isCancelled = true;
+      };
+    }
+
+    if (typeof apiService?.checkSubscriptionStatus === 'function') {
+      apiService.checkSubscriptionStatus(project.id).then((res) => {
+        if (!isCancelled) {
+          setIsSubscribed(res.is_subscribed);
+        }
+      }).catch(() => {});
+    }
+
+    if (typeof apiService?.getProjectReports === 'function') {
+      apiService.getProjectReports(project.id).then((reports) => {
+        if (!isCancelled && Array.isArray(reports)) {
+          const own = reports.find((r) => r.user_id === currentUser.id);
+          if (own) {
+            setExistingReport({
+              ...own,
+              judul: own.isi_laporan.includes(': ') ? own.isi_laporan.split(': ')[0] : 'Aduan Warga',
+            });
+          }
+        }
+      }).catch(() => {});
+    }
 
     try {
       const saved = localStorage.getItem('civictrack_submitted_reports');
       if (saved) {
         const list = JSON.parse(saved);
-        const found = list.find((item: any) => item.proyek_id === project.id);
-        if (!isCancelled) {
-          setExistingReport(found || null);
+        const found = list.find(
+          (item: any) => item.proyek_id === project.id && (!item.user_id || item.user_id === currentUser.id)
+        );
+        if (!isCancelled && found) {
+          setExistingReport(found);
         }
       }
     } catch {}
@@ -558,7 +608,9 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
               {/* Grid of Photos and Videos */}
               {(() => {
-                const uploadedDocs = getAllProjectDocumentation(project.id, project.nama_proyek, project.foto_url);
+                const localDocs = getAllProjectDocumentation(project.id, project.nama_proyek, project.foto_url);
+                const seenDocUrls = new Set(localDocs.map((d) => d.foto_url));
+                const uploadedDocs = [...localDocs, ...remoteDocs.filter((d) => !seenDocUrls.has(d.foto_url))];
                 const galleryPhotos = getProjectPhotoGallery(project);
                 const isNewProjectWithoutPhotos =
                   ((project as any)?.is_new || Number(project.id) >= 36) &&
@@ -827,10 +879,10 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               <div className="flex items-center justify-between bg-[#F5F7FA] p-4 rounded-xl border border-[#DCE0E6]">
                 <div>
                   <div className="text-2xl font-bold font-heading text-[#184C78] flex items-center gap-1.5">
-                    {project.rata_rata_rating || '4.5'}
+                    {project.rata_rata_rating ?? 0}
                     <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
                   </div>
-                  <div className="text-xs text-[#6C757D]">Berdasarkan {project.jumlah_rating || 30}+ ulasan warga</div>
+                  <div className="text-xs text-[#6C757D]">Berdasarkan {project.jumlah_rating ?? 0} ulasan warga</div>
                 </div>
                 <div className="text-right text-xs text-[#6C757D]">
                   Transparansi penilaian publik

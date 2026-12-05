@@ -10,7 +10,6 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import type { UserProfile, NotificationItem } from '../../types';
-import { MOCK_DYNAMIC_NOTIFICATIONS } from '../../data/dashboardMockData';
 import { apiService } from '../../services/api';
 import { CivicTrackLogo } from '../CivicTrackLogo';
 
@@ -35,7 +34,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onOpenMapExplorer,
 }) => {
   const [showNotifMenu, setShowNotifMenu] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(MOCK_DYNAMIC_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
 
   // Tutup dropdown saat klik di luar area notifikasi (sembarang arah) atau tombol Escape
@@ -70,8 +69,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     let isCancelled = false;
 
     const fetchNotifs = () => {
+      if (typeof apiService?.getNotifications !== 'function') return;
       apiService.getNotifications().then((res) => {
-        if (!isCancelled && res.length > 0) {
+        if (!isCancelled && Array.isArray(res)) {
           const mapped: NotificationItem[] = res.map((n) => {
             let waktu = 'Baru saja';
             try {
@@ -110,9 +110,15 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
     fetchNotifs();
     const interval = setInterval(fetchNotifs, 30000);
+    window.addEventListener('civictrack_project_updated', fetchNotifs);
+    window.addEventListener('civictrack_new_aduan', fetchNotifs);
+    window.addEventListener('civictrack_replied_aduan', fetchNotifs);
     return () => {
       isCancelled = true;
       clearInterval(interval);
+      window.removeEventListener('civictrack_project_updated', fetchNotifs);
+      window.removeEventListener('civictrack_new_aduan', fetchNotifs);
+      window.removeEventListener('civictrack_replied_aduan', fetchNotifs);
     };
   }, [currentUser]);
 
@@ -220,7 +226,11 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   </div>
 
                   <div className="space-y-2 mt-2.5 max-h-72 overflow-y-auto text-xs pr-1">
-                    {notifications.map((item) => {
+                    {notifications.length === 0 ? (
+                      <div className="p-4 text-center text-[#6C757D] bg-[#F5F7FA] rounded-xl">
+                        Belum ada notifikasi pembaruan proyek.
+                      </div>
+                    ) : notifications.map((item) => {
                       const isOverlap = item.is_high_priority || item.target_type === 'route_overlap';
                       return (
                         <div

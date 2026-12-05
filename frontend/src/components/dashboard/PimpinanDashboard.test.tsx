@@ -9,6 +9,9 @@ vi.mock('../../services/api', () => ({
     getRingkasanStats: vi.fn(),
     getWilayahStats: vi.fn(),
     getLeadTimeAdvantage: vi.fn(),
+    getAllReports: vi.fn().mockResolvedValue([]),
+    getAllReviews: vi.fn().mockResolvedValue([]),
+    getEvaluations: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -140,5 +143,130 @@ describe('PimpinanDashboard', () => {
     expect(screen.getByText('18.5 Hari Peringatan Dini')).toBeInTheDocument();
     expect(screen.getByText('Optimal (+2.1 Hari)')).toBeInTheDocument();
     expect(screen.getAllByText('140').length).toBeGreaterThan(0);
+  });
+
+  it('derives OPD table, EWS warnings, regional recommendations, and AI sentiment dynamically from live data', async () => {
+    const liveProjects = [
+      {
+        id: 1,
+        nama_proyek: 'Rehabilitasi Jembatan Dinamis',
+        kategori: 'jalan' as const,
+        deskripsi: 'Uji dinamis',
+        latitude: -7.11,
+        longitude: 112.41,
+        wilayah_id: 23,
+        dinas_id: 1,
+        anggaran: 4000000000,
+        status: 'ditangguhkan' as const,
+        progres_persen: 25,
+        nama_dinas: 'Dinas PU Bina Marga Dinamis',
+        nama_wilayah: 'Kecamatan Tikung',
+        estimasi_selesai: '2026-12-31',
+        rata_rata_rating: 4.2,
+      },
+      {
+        id: 2,
+        nama_proyek: 'Taman Kota Dinamis',
+        kategori: 'taman' as const,
+        deskripsi: 'Uji taman',
+        latitude: -7.12,
+        longitude: 112.42,
+        wilayah_id: 18,
+        dinas_id: 2,
+        anggaran: 2000000000,
+        status: 'selesai' as const,
+        progres_persen: 100,
+        nama_dinas: 'Dinas Lingkungan Hidup Dinamis',
+        nama_wilayah: 'Kecamatan Sukodadi',
+        estimasi_selesai: '2026-06-01',
+        rata_rata_rating: 4.9,
+      },
+    ];
+
+    vi.mocked(apiService.getRingkasanStats).mockResolvedValue({
+      total_proyek: 2,
+      status_proyek: { berjalan: 0, selesai: 1, tertunda: 1, dalam_peninjauan_ulang: 0 },
+      total_anggaran: 6000000000,
+      estimasi_penyerapan_anggaran: 3000000000,
+      rasio_penyerapan_persen: 50,
+      rata_rata_progres: 62.5,
+    } as any);
+
+    vi.mocked(apiService.getWilayahStats).mockResolvedValue([
+      {
+        wilayah_id: 23,
+        nama_wilayah: 'Kecamatan Tikung',
+        total_proyek: 1,
+        total_anggaran: 4000000000,
+        estimasi_penyerapan_anggaran: 1000000000,
+        rata_rata_progres: 25,
+        jumlah_berjalan: 0,
+        jumlah_selesai: 0,
+        jumlah_tertunda: 1,
+        jumlah_dalam_peninjauan_ulang: 0,
+        status_proyek: { berjalan: 0, selesai: 0, tertunda: 1, dalam_peninjauan_ulang: 0 },
+      },
+      {
+        wilayah_id: 18,
+        nama_wilayah: 'Kecamatan Sukodadi',
+        total_proyek: 1,
+        total_anggaran: 2000000000,
+        estimasi_penyerapan_anggaran: 2000000000,
+        rata_rata_progres: 100,
+        jumlah_berjalan: 0,
+        jumlah_selesai: 1,
+        jumlah_tertunda: 0,
+        jumlah_dalam_peninjauan_ulang: 0,
+        status_proyek: { berjalan: 0, selesai: 1, tertunda: 0, dalam_peninjauan_ulang: 0 },
+      },
+    ]);
+
+    vi.mocked(apiService.getAllReports).mockResolvedValue([
+      { id: 11, proyek_id: 1, nama_proyek: 'Rehabilitasi Jembatan Dinamis', user_id: 2, nama_pelapor: 'Warga', email_pelapor: 'w@test.id', judul: 'Macet', isi_laporan: 'Perlu rambu', kategori_aduan: 'Teknis', status: 'menunggu', tanggal_lapor: '2026-12-01' },
+      { id: 12, proyek_id: 2, nama_proyek: 'Taman Kota Dinamis', user_id: 3, nama_pelapor: 'Warga 2', email_pelapor: 'w2@test.id', judul: 'Bagus', isi_laporan: 'Sudah rapi', kategori_aduan: 'Apresiasi', status: 'selesai', tanggal_lapor: '2026-12-02' },
+    ]);
+
+    vi.mocked(apiService.getAllReviews).mockResolvedValue([
+      { id: 21, proyek_id: 2, nama_proyek: 'Taman Kota Dinamis', user_id: 3, nama_warga: 'Warga 2', bintang: 5, komentar: 'Sangat baik', aspek_kualitas: 5, aspek_ketepatan_waktu: 5, aspek_manfaat: 5, tanggal: '2026-12-02' },
+    ]);
+
+    const { rerender } = render(
+      <PimpinanDashboard
+        currentUser={{ id: 1, role: 'aparatur_pemerintah', nama: 'Aparatur', email: 'a@lamongan.go.id' }}
+        projects={liveProjects}
+        activeSection="kinerja_dinas"
+      />
+    );
+
+    // Live OPD rows + Dynamic Early Warning from suspended project (appears in both EWS card and OPD table)
+    expect((await screen.findAllByText('Dinas PU Bina Marga Dinamis')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Dinas Lingkungan Hidup Dinamis')).toBeInTheDocument();
+    expect(screen.getByText(/Rehabilitasi Jembatan Dinamis \(Ditangguhkan\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Tabel Komparasi Efektivitas 2 Organisasi Perangkat Daerah (OPD)')).toBeInTheDocument();
+
+    // Dynamic AI Sentiment counts (3 total samples: 2 positive [1 review>=4 + 1 report selesai], 1 negative [1 report menunggu])
+    rerender(
+      <PimpinanDashboard
+        currentUser={{ id: 1, role: 'aparatur_pemerintah', nama: 'Aparatur', email: 'a@lamongan.go.id' }}
+        projects={liveProjects}
+        activeSection="sentimen_ai"
+      />
+    );
+    expect(await screen.findByText(/Sampel: 3 Ulasan & Aduan Warga/i)).toBeInTheDocument();
+    expect(screen.getByText('66.7%')).toBeInTheDocument();
+    expect(screen.getByText('33.3%')).toBeInTheDocument();
+    expect(screen.queryByText('78.4%')).not.toBeInTheDocument();
+
+    // Dynamic regional recommendations (no hardcoded Deket / Rp 34.5 M)
+    rerender(
+      <PimpinanDashboard
+        currentUser={{ id: 1, role: 'aparatur_pemerintah', nama: 'Aparatur', email: 'a@lamongan.go.id' }}
+        projects={liveProjects}
+        activeSection="sebaran_wilayah"
+      />
+    );
+    expect(await screen.findByText(/1\. Prioritas Pengawasan \(Kecamatan Tikung\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Capaian Progres Tertinggi \(Kecamatan Sukodadi\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rp 4\.0 M/i)).toBeInTheDocument();
   });
 });

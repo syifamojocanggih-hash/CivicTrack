@@ -42,7 +42,7 @@ CivicTrack/
 │   │   └── services/           # Layanan OSM routing, Web Push dispatcher, lifecycle scheduler
 │   ├── database/
 │   │   ├── schema.sql          # Skema tabel MySQL 8.0
-│   │   ├── seed.sql            # Data awal 27 kecamatan, 5 OPD, 35+ proyek & 33 akun demo
+│   │   ├── seed.sql            # Data awal 27 kecamatan, 5 OPD, 35+ proyek & 31 akun demo
 │   │   └── migrations/         # Skrip migrasi SQL
 │   ├── scripts/                # Utilitas inisialisasi & reset database
 │   ├── tests/                  # 59 automated tests (Pytest)
@@ -58,7 +58,7 @@ CivicTrack/
 ├── scripts/                    # Skrip bantu Docker & generator seed
 ├── uploads/                    # Direktori penyimpanan media unggahan & cache OSM
 ├── docker-compose.yml          # Orkestrasi MySQL 8.0 + FastAPI + Vite + phpMyAdmin
-└── MASTER_AKUN_CIVICTRACK.md   # Daftar lengkap 33 akun demo pengujian
+└── MASTER_AKUN_CIVICTRACK.md   # Daftar lengkap 31 akun demo pengujian
 ```
 
 ---

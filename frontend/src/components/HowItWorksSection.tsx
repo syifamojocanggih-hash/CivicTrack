@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, MapPin, Camera } from 'lucide-react';
 import type { StepItem } from '../types';
+import sampleFieldPhoto from '../assets/real_projects/jalan_poros_lamongan.jpg';
 
 interface HowItWorksSectionProps {
   steps?: StepItem[];
@@ -88,13 +89,19 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ onExploreC
       case 2:
         return (
           <div className="w-full max-w-[340px] bg-white border border-[#DDE6EE] rounded-[18px] p-4 shadow-[0_18px_30px_-20px_rgba(15,42,67,0.35)]">
-            <div
-              className="h-[116px] rounded-xl relative mb-2.5 overflow-hidden"
-              style={{
-                background: 'linear-gradient(180deg, #9cc8e6 0 45%, #b9b3a4 45% 70%, #8a8f94 70%)',
-              }}
-            >
-              <span className="absolute left-2 bottom-2 text-[11px] font-bold text-white bg-[#0F2A43]/75 px-2.5 py-1 rounded-full">
+            <div className="h-[140px] rounded-xl relative mb-2.5 overflow-hidden bg-slate-100 border border-[#E2E8F0]">
+              <img
+                src={sampleFieldPhoto}
+                alt="Contoh foto bukti lapangan saluran drainase"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0F2A43]/75 via-transparent to-black/15 pointer-events-none" />
+              <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-[10px] font-semibold text-white bg-black/45 backdrop-blur-xs px-2 py-0.5 rounded-full">
+                <Camera className="w-2.5 h-2.5" />
+                Bukti Foto
+              </span>
+              <span className="absolute left-2 bottom-2 inline-flex items-center gap-1 text-[11px] font-bold text-white bg-[#0F2A43]/85 backdrop-blur-xs px-2.5 py-1 rounded-full">
+                <MapPin className="w-3 h-3 text-[#7CC4F2]" />
                 -7.1167, 112.4167
               </span>
             </div>

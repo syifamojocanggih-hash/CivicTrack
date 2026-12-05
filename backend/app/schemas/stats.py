@@ -48,6 +48,8 @@ class DashboardStatsResponse(BaseModel):
     laporan_baru: int
     total_evaluasi: int
     evaluasi_menunggu: int
+    total_dinas: int = 0
+    total_warga: int = 0
     per_kategori: Dict[str, int]
     per_wilayah: List[WilayahStat]
 

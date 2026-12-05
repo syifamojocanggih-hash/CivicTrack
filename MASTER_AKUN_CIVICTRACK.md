@@ -2,7 +2,7 @@
 
 > **Catatan**: Seluruh data akun di bawah ini bersifat **fiktif** untuk pengujian aplikasi demo CivicTrack.  
 > **Kata sandi default seluruh akun demo**: `password123`  
-> **Aturan Integritas**: Seluruh nama admin pencatat OPD, pimpinan, peneliti, pelapor aduan, dan pemberi rating pada dokumen proyek **wajib** merujuk ke tabel ini tanpa duplikasi nama maupun email.
+> **Aturan Integritas**: Seluruh nama admin pencatat OPD, pimpinan, pelapor aduan, dan pemberi rating pada dokumen proyek **wajib** merujuk ke tabel ini tanpa duplikasi nama maupun email.
 
 ---
 
@@ -27,16 +27,7 @@
 
 ---
 
-## 3. Peneliti & Media Independen (`media_peneliti`)
-
-| ID Akun | Nama Lengkap | Email | Role | Afiliasi |
-| :---: | :--- | :--- | :--- | :--- |
-| U-08 | Dr. Rahmat Hidayat | `rahmat.peneliti@civictrack.demo` | `media_peneliti` | Pusat Studi Kebijakan Publik Jawa Timur |
-| U-09 | Dian Kartika, S.Sos. | `dian.media@civictrack.demo` | `media_peneliti` | Forum Transparansi Infrastruktur Lamongan |
-
----
-
-## 4. Warga Masyarakat — Pelapor & Pemberi Rating (`warga`)
+## 3. Warga Masyarakat — Pelapor & Pemberi Rating (`warga`)
 
 | ID Akun | Nama Lengkap | Email | Role | Domisili Kecamatan |
 | :---: | :--- | :--- | :--- | :--- |
@@ -63,7 +54,7 @@
 
 ---
 
-## 5. Akun Pengujian Klasik (`@civictrack.id`)
+## 4. Akun Pengujian Klasik (`@civictrack.id`)
 
 | ID Akun | Nama Lengkap | Email | Role | Instansi / Keterangan |
 | :---: | :--- | :--- | :--- | :--- |
@@ -75,7 +66,7 @@
 ---
 
 ## Ringkasan Integritas Akun
-- **Total Akun**: 33 akun (7 `admin_dinas`, 3 `pimpinan_instansi`, 2 `media_peneliti`, 21 `warga`)
+- **Total Akun**: 31 akun (7 `admin_dinas`, 3 `pimpinan_instansi`, 21 `warga`)
 - **Duplikasi Nama**: 0
 - **Duplikasi Email**: 0
 - **Cakupan OPD**: 5/5 OPD memiliki 1 admin pencatat unik

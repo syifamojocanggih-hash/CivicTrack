@@ -521,7 +521,7 @@ INSERT INTO dinas (id, nama_dinas, wilayah_id) VALUES
 (4, 'Dinas Sumber Daya Air Kabupaten Lamongan', 1),
 (5, 'Dinas Kesehatan Kabupaten Lamongan', 1);
 
--- 3. Data Pengguna — 29 Akun Unik dari MASTER_AKUN_CIVICTRACK.md (password: password123)
+-- 3. Data Pengguna (password: password123)
 INSERT INTO users (id, nama, email, password_hash, role, dinas_id, is_active) VALUES
 (1, 'Bambang Suryono, S.T.', 'admin.binamarga@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'admin_dinas', 1, TRUE),
 (2, 'Erlangga, S.T.', 'admin.sda@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'admin_dinas', 4, TRUE),
@@ -530,8 +530,6 @@ INSERT INTO users (id, nama, email, password_hash, role, dinas_id, is_active) VA
 (5, 'M. Ali Imron, S.T.', 'admin.dlh@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'admin_dinas', 3, TRUE),
 (6, 'Drs. Joko Prasetyo, M.Si.', 'pimpinan.lamongan@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'pimpinan_instansi', NULL, TRUE),
 (7, 'Ir. Wahyu Purnomo, M.M.', 'inspektorat@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'pimpinan_instansi', NULL, TRUE),
-(8, 'Dr. Rahmat Hidayat', 'rahmat.peneliti@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'media_peneliti', NULL, TRUE),
-(9, 'Dian Kartika, S.Sos.', 'dian.media@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'media_peneliti', NULL, TRUE),
 (10, 'Budi Santoso', 'budi.santoso@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'warga', NULL, TRUE),
 (11, 'Siti Nurhaliza', 'siti.nurhaliza@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'warga', NULL, TRUE),
 (12, 'Hendra Kusuma', 'hendra.kusuma@civictrack.demo', '$2b$12$2eaI0O1klqoVCwjS8CphZOxPqedK2H/puHUrFgZE497md6rj2qKNa', 'warga', NULL, TRUE),

@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { MapPin, Compass, LayoutDashboard } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { MapPin, Compass, LayoutDashboard, Navigation } from 'lucide-react';
 import type { ProyekItem, ProyekKategori, ProyekStatus } from '../types';
+import { calculateDistanceKm } from '../utils/spatial';
 
 interface HeroSectionProps {
   searchQuery?: string;
@@ -15,6 +16,7 @@ interface HeroSectionProps {
 }
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+const DEFAULT_LOCATION = { lat: -7.1197, lng: 112.4150 }; // Pusat Kab. Lamongan
 
 const formatTargetDate = (dateStr?: string): string => {
   if (!dateStr) return 'Sesuai Jadwal';
@@ -28,6 +30,14 @@ const formatTargetDate = (dateStr?: string): string => {
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
   return `${SHORT_MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
+};
+
+const formatDistanceLabel = (distKm: number): string => {
+  if (!Number.isFinite(distKm)) return '';
+  if (distKm < 1) {
+    return `${Math.max(50, Math.round(distKm * 1000))} m`;
+  }
+  return `${distKm.toFixed(1)} km`;
 };
 
 const getCategoryTag = (kategori: ProyekKategori): string => {
@@ -47,11 +57,18 @@ const getCategoryTag = (kategori: ProyekKategori): string => {
   }
 };
 
-const isCompletedStatus = (status: ProyekStatus): boolean =>
-  status === 'selesai' || status === 'completed';
+const isPlannedStatus = (status?: ProyekStatus): boolean =>
+  status === 'rencana' ||
+  status === 'direncanakan' ||
+  status === 'planned' ||
+  status === 'scheduled' ||
+  status === 'akan_dimulai';
 
-const getStatusColor = (status: ProyekStatus): string =>
-  isCompletedStatus(status) ? '#1A9E6E' : '#E67E22';
+const isActiveOrPlannedStatus = (status?: ProyekStatus): boolean =>
+  status === 'berjalan' || status === 'in_progress' || isPlannedStatus(status);
+
+const getStatusColor = (status?: ProyekStatus): string =>
+  isPlannedStatus(status) ? '#2980B9' : '#E67E22';
 
 // Slot koordinat aman di area tengah peta (terhindar dari pill atas dan kartu bawah)
 const FALLBACK_SLOTS = [
@@ -70,6 +87,32 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   const [mapFilter, setMapFilter] = useState<'all' | 'jalan' | 'taman'>('all');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(DEFAULT_LOCATION);
+  const [locationSource, setLocationSource] = useState<'default' | 'detecting' | 'gps'>('default');
+
+  const detectUserLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return;
+    }
+    setLocationSource((prev) => (prev === 'gps' ? 'gps' : 'detecting'));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setLocationSource('gps');
+      },
+      () => {
+        setLocationSource((prev) => (prev === 'gps' ? 'gps' : 'default'));
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    detectUserLocation();
+  }, [detectUserLocation]);
 
   const handleCekDisekitar = () => {
     if (onOpenNearbyMap) {
@@ -82,41 +125,29 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
   };
 
-  // Ambil maksimal 5 proyek nyata dari prop `projects` sesuai filter aktif
-  const visibleProjects = useMemo<ProyekItem[]>(() => {
+  // Saring hanya proyek berstatus 'berjalan' atau 'rencana', lalu urutkan dari jarak terdekat
+  const visibleProjects = useMemo<Array<ProyekItem & { distanceKm: number }>>(() => {
     if (!projects || projects.length === 0) return [];
 
-    if (mapFilter === 'jalan') {
-      return projects
-        .filter((p) => p.kategori === 'jalan' || p.kategori === 'jembatan')
-        .slice(0, 5);
-    }
-
-    if (mapFilter === 'taman') {
-      return projects.filter((p) => p.kategori === 'taman').slice(0, 5);
-    }
-
-    // Mode 'all': ambil sampel representatif (taman, jalan berjalan, jalan selesai, drainase, fasilitas)
-    const picked: ProyekItem[] = [];
-    const pickOne = (pred: (p: ProyekItem) => boolean) => {
-      const found = projects.find((p) => !picked.some((x) => x.id === p.id) && pred(p));
-      if (found) picked.push(found);
-    };
-
-    pickOne((p) => p.kategori === 'taman');
-    pickOne((p) => p.kategori === 'jalan' && !isCompletedStatus(p.status));
-    pickOne((p) => isCompletedStatus(p.status));
-    pickOne((p) => p.kategori === 'drainase');
-    pickOne((p) => p.kategori === 'jalan' || p.kategori === 'jembatan' || p.kategori === 'fasilitas');
-
-    for (const p of projects) {
-      if (picked.length >= 5) break;
-      if (!picked.some((x) => x.id === p.id)) {
-        picked.push(p);
+    const activeOrPlanned = projects.filter((p) => {
+      if (!isActiveOrPlannedStatus(p.status)) return false;
+      if (mapFilter === 'jalan') {
+        return p.kategori === 'jalan' || p.kategori === 'jembatan';
       }
-    }
-    return picked;
-  }, [projects, mapFilter]);
+      if (mapFilter === 'taman') {
+        return p.kategori === 'taman';
+      }
+      return true;
+    });
+
+    return activeOrPlanned
+      .map((p) => ({
+        ...p,
+        distanceKm: calculateDistanceKm(userCoords.lat, userCoords.lng, p.latitude, p.longitude),
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 5);
+  }, [projects, mapFilter, userCoords]);
 
   // Proyeksikan koordinat latitude/longitude nyata ke area aman SVG (420x175) tanpa tumpang tindih
   const mapPins = useMemo(() => {
@@ -131,7 +162,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     const latSpan = Math.max(maxLat - minLat, 0.05);
     const lngSpan = Math.max(maxLng - minLng, 0.05);
 
-    const placed: Array<{ project: ProyekItem; x: number; y: number; color: string }> = [];
+    const placed: Array<{ project: ProyekItem & { distanceKm: number }; x: number; y: number; color: string }> = [];
 
     visibleProjects.forEach((project, idx) => {
       let x = FALLBACK_SLOTS[idx % FALLBACK_SLOTS.length].x;
@@ -165,6 +196,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     return placed;
   }, [visibleProjects]);
 
+  // Saat daftar terdekat atau filter berubah, pastikan proyek terdekat (#1) otomatis terpilih bila pilihan lama tidak ada
   useEffect(() => {
     if (visibleProjects.length === 0) {
       setSelectedProjectId(null);
@@ -174,6 +206,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       setSelectedProjectId(visibleProjects[0].id);
     }
   }, [visibleProjects, selectedProjectId]);
+
+  // Ketika GPS baru berhasil mendeteksi koordinat user, fokuskan langsung ke proyek terdekat pertama
+  useEffect(() => {
+    if (locationSource === 'gps' && visibleProjects.length > 0) {
+      setSelectedProjectId(visibleProjects[0].id);
+    }
+  }, [locationSource, userCoords.lat, userCoords.lng]);
 
   const currentHighlight =
     visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || null;
@@ -243,14 +282,35 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="relative bg-[#EEF4EA] select-none">
               {/* Top Floating Controls */}
               <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
-                <div className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-full shadow-[0_2px_10px_rgba(15,41,66,0.08)] px-2.5 py-1 flex items-center gap-1.5 border border-white">
-                  <span className="w-4 h-4 rounded-full bg-[#E6F7F1] flex items-center justify-center shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1A9E6E]" />
+                <button
+                  type="button"
+                  onClick={detectUserLocation}
+                  title="Deteksi ulang lokasi terdekat"
+                  className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-full shadow-[0_2px_10px_rgba(15,41,66,0.08)] px-2.5 py-1 flex items-center gap-1.5 border border-white cursor-pointer hover:bg-white transition-colors"
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                      locationSource === 'gps' ? 'bg-[#E6F7F1]' : 'bg-[#EBF4FB]'
+                    }`}
+                  >
+                    <Navigation
+                      className={`w-2.5 h-2.5 ${
+                        locationSource === 'gps'
+                          ? 'text-[#1A9E6E]'
+                          : locationSource === 'detecting'
+                          ? 'text-[#2980B9] animate-pulse'
+                          : 'text-[#184C78]'
+                      }`}
+                    />
                   </span>
                   <span className="text-[11px] font-bold text-[#0B2540] whitespace-nowrap">
-                    Peta Proyek
+                    {locationSource === 'gps'
+                      ? 'Terdekat (GPS)'
+                      : locationSource === 'detecting'
+                      ? 'Mendeteksi...'
+                      : 'Proyek Terdekat'}
                   </span>
-                </div>
+                </button>
 
                 <div className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-full shadow-[0_2px_10px_rgba(15,41,66,0.08)] p-0.5 flex items-center gap-0.5 border border-white">
                   {(['all', 'jalan', 'taman'] as const).map((filterKey) => (
@@ -345,8 +405,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span
                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        isCompletedStatus(currentHighlight.status)
-                          ? 'bg-[#E6F7F1] text-[#1A9E6E]'
+                        isPlannedStatus(currentHighlight.status)
+                          ? 'bg-[#EBF4FB] text-[#184C78]'
                           : 'bg-[#FEF3E7] text-[#E67E22]'
                       }`}
                     >
@@ -365,6 +425,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <span className="truncate">
                       {currentHighlight.nama_wilayah?.replace(', Kab. Lamongan', '') || 'Kab. Lamongan'}
                     </span>
+                    {Number.isFinite(currentHighlight.distanceKm) && (
+                      <span className="ml-auto shrink-0 font-semibold text-[#184C78] bg-[#EBF4FB] px-1.5 py-0.5 rounded text-[10px]">
+                        {formatDistanceLabel(currentHighlight.distanceKm)}
+                      </span>
+                    )}
                   </p>
 
                   {/* Progress Bar + Percentage */}
@@ -372,7 +437,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <div className="flex-1 h-2 bg-[#E8EEF5] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          isCompletedStatus(currentHighlight.status) ? 'bg-[#1A9E6E]' : 'bg-[#184C78]'
+                          isPlannedStatus(currentHighlight.status) ? 'bg-[#2980B9]' : 'bg-[#184C78]'
                         }`}
                         style={{ width: `${currentHighlight.progres_persen ?? 0}%` }}
                       />
@@ -393,7 +458,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </>
               ) : (
                 <div className="py-4 text-center text-xs text-[#64748B]">
-                  Belum ada proyek pada kategori ini.
+                  Belum ada proyek berjalan atau rencana pada kategori ini.
                 </div>
               )}
             </div>
@@ -420,7 +485,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E67E22]" /> Berjalan
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#1A9E6E]" /> Selesai
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2980B9]" /> Rencana
                 </span>
               </div>
             </div>

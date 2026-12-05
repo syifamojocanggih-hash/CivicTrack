@@ -263,16 +263,48 @@ export const apiService = {
       });
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
+
+      let dinasCount = typeof data.total_dinas === 'number' && data.total_dinas > 0 ? data.total_dinas : 0;
+      if (dinasCount === 0) {
+        try {
+          const dinasRes = await fetch(`${BASE_URL}/dinas`, { headers: { Accept: 'application/json' } });
+          if (dinasRes.ok) {
+            const dinasData = await dinasRes.json();
+            if (Array.isArray(dinasData)) dinasCount = dinasData.length;
+          }
+        } catch {}
+      }
+
+      const totalProyek = typeof data.total_proyek === 'number' ? data.total_proyek : 0;
+      const totalLaporan = typeof data.total_laporan === 'number' ? data.total_laporan : 0;
+      const totalWargaCount = typeof data.total_warga === 'number' ? data.total_warga : null;
+
       return {
-        totalProyek: `${data.total_proyek}+`,
-        totalProyekCount: data.total_proyek || 247,
+        totalProyek: `${totalProyek}`,
+        totalProyekCount: totalProyek,
         totalAnggaran: `Rp ${(Number(data.total_anggaran || 0) / 1000000000).toFixed(1)}M`,
-        totalWarga: `${data.total_laporan || 12} Laporan`,
-        totalDinas: 18,
+        totalWarga:
+          totalWargaCount !== null && totalWargaCount > 0
+            ? `${totalWargaCount}`
+            : `${totalLaporan} Laporan`,
+        totalDinas: dinasCount || STATS_DATA.totalDinas,
       };
     } catch (err) {
       console.warn('Backend API /stats/dashboard not reached, using fallback mock data:', err);
       return STATS_DATA;
+    }
+  },
+
+  async getDinasList(): Promise<Array<{ id: number; nama_dinas: string; wilayah_id?: number | null }>> {
+    try {
+      const res = await fetch(`${BASE_URL}/dinas`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
     }
   },
 
@@ -474,6 +506,53 @@ export const apiService = {
     }
   },
 
+  async getSubscribedProjectIds(userId?: number): Promise<number[]> {
+    const token = safeGetLocalStorage('civictrack_token');
+    let currentUserId = userId;
+    if (!currentUserId) {
+      const userStr = safeGetLocalStorage('civictrack_user');
+      if (userStr) {
+        try {
+          const u = JSON.parse(userStr);
+          if (u?.id) currentUserId = u.id;
+        } catch {}
+      }
+    }
+    const cacheKey = currentUserId ? `civictrack_subscribed_projects_${currentUserId}` : null;
+
+    if (token) {
+      try {
+        const res = await fetch(`${BASE_URL}/subscriptions`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (res.ok) {
+          const ids = await res.json();
+          const cleanIds = Array.isArray(ids) ? ids.map(Number).filter((n) => !isNaN(n)) : [];
+          if (cacheKey) {
+            safeSetLocalStorage(cacheKey, JSON.stringify(cleanIds));
+          }
+          return cleanIds;
+        }
+      } catch {
+        // Fallback to local cache when offline
+      }
+    }
+
+    if (cacheKey) {
+      try {
+        const cached = safeGetLocalStorage(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) return parsed.map(Number).filter((n) => !isNaN(n));
+        }
+      } catch {}
+    }
+    return [];
+  },
+
   async subscribeProject(projectId: number): Promise<SubscriptionStatus> {
     const token = localStorage.getItem('civictrack_token');
     if (!token) throw new Error('Harap masuk terlebih dahulu untuk berlangganan notifikasi.');
@@ -488,7 +567,27 @@ export const apiService = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Gagal berlangganan proyek.');
     }
-    return await res.json();
+    const result: SubscriptionStatus = await res.json();
+    try {
+      const userStr = safeGetLocalStorage('civictrack_user');
+      const u = userStr ? JSON.parse(userStr) : null;
+      if (u?.id) {
+        const cacheKey = `civictrack_subscribed_projects_${u.id}`;
+        const prev = safeGetLocalStorage(cacheKey);
+        const list: number[] = prev ? JSON.parse(prev) : [];
+        if (!list.includes(projectId)) {
+          safeSetLocalStorage(cacheKey, JSON.stringify([projectId, ...list]));
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('civictrack_subscription_updated', {
+            detail: { proyek_id: projectId, is_subscribed: true },
+          })
+        );
+      }
+    } catch {}
+    return result;
   },
 
   async unsubscribeProject(projectId: number): Promise<SubscriptionStatus> {
@@ -505,7 +604,25 @@ export const apiService = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Gagal berhenti berlangganan.');
     }
-    return await res.json();
+    const result: SubscriptionStatus = await res.json();
+    try {
+      const userStr = safeGetLocalStorage('civictrack_user');
+      const u = userStr ? JSON.parse(userStr) : null;
+      if (u?.id) {
+        const cacheKey = `civictrack_subscribed_projects_${u.id}`;
+        const prev = safeGetLocalStorage(cacheKey);
+        const list: number[] = prev ? JSON.parse(prev) : [];
+        safeSetLocalStorage(cacheKey, JSON.stringify(list.filter((id) => id !== projectId)));
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('civictrack_subscription_updated', {
+            detail: { proyek_id: projectId, is_subscribed: false },
+          })
+        );
+      }
+    } catch {}
+    return result;
   },
 
   async getNotifications(): Promise<ApiNotificationItem[]> {
@@ -910,11 +1027,13 @@ export const apiService = {
 
   async getAllReports(): Promise<LaporanAduan[]> {
     let backendItems: LaporanAduan[] = [];
+    let backendReachable = false;
     try {
       const res = await fetch(`${BASE_URL}/laporan`, {
         headers: { Accept: 'application/json' },
       });
       if (res.ok) {
+        backendReachable = true;
         const data: LaporanResponseItem[] = await res.json();
         backendItems = data.map((item) => {
           let judul = 'Aduan Warga';
@@ -973,10 +1092,12 @@ export const apiService = {
     const localIds = new Set(localSubmitted.map((l) => l.id));
     const uniqueBackend = backendItems.filter((b) => !localIds.has(b.id));
 
-    // Combine local + backend (newest first)
+    // Combine local + backend (newest first); fallback to MOCK only when backend is offline/unreachable
     const combined = [...localSubmitted, ...uniqueBackend];
     const combinedIds = new Set(combined.map((c) => c.id));
-    const uniqueMocks = MOCK_LAPORAN_WARGA.filter((m) => !combinedIds.has(m.id));
+    const offlineMocks = !backendReachable
+      ? MOCK_LAPORAN_WARGA.filter((m) => !combinedIds.has(m.id))
+      : [];
 
     // Retrieve persistent replies map
     let repliesMap: Record<string, any> = {};
@@ -989,7 +1110,7 @@ export const apiService = {
       // ignore
     }
 
-    const mergedReports: LaporanAduan[] = [...combined, ...uniqueMocks].map((item) => {
+    const mergedReports: LaporanAduan[] = [...combined, ...offlineMocks].map((item) => {
       const reply = repliesMap[item.id] || repliesMap[String(item.id)];
       if (!reply) return item;
       return {
@@ -1339,12 +1460,14 @@ export const apiService = {
 
   async getAllReviews(): Promise<RatingUlasanItem[]> {
     let backendItems: RatingUlasanItem[] = [];
+    let backendReachable = false;
 
     try {
       const res = await fetch(`${BASE_URL}/ulasan`, {
         headers: { Accept: 'application/json' },
       });
       if (res.ok) {
+        backendReachable = true;
         const data = await res.json();
         if (Array.isArray(data)) {
           backendItems = data.map((item: any) => ({
@@ -1377,15 +1500,17 @@ export const apiService = {
       // ignore
     }
 
-    // Merge: local first, then backend (avoid duplicates), then mock items as fallback
+    // Merge: local first, then backend (avoid duplicates); only use MOCK when backend offline
     const localIds = new Set(localSubmitted.map((l) => l.id));
     const uniqueBackend = backendItems.filter((b) => !localIds.has(b.id));
 
     const combined = [...localSubmitted, ...uniqueBackend];
     const combinedIds = new Set(combined.map((c) => c.id));
-    const uniqueMocks = MOCK_RATING_ULASAN.filter((m) => !combinedIds.has(m.id));
+    const offlineMocks = !backendReachable
+      ? MOCK_RATING_ULASAN.filter((m) => !combinedIds.has(m.id))
+      : [];
 
-    return [...combined, ...uniqueMocks];
+    return [...combined, ...offlineMocks];
   },
 
   // ── Evaluasi Cacat Pembangunan Pasca-Proyek ──
@@ -1648,6 +1773,19 @@ export const apiService = {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+  },
+
+  async getProjectDocumentation(proyekId: number): Promise<Array<{ id: number; proyek_id: number; tahapan_id?: number; tipe_media: string; url_file: string; created_at?: string }>> {
+    try {
+      const res = await fetch(`${BASE_URL}/proyek/${proyekId}/dokumentasi`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   },
 
   async uploadDokumentasi(

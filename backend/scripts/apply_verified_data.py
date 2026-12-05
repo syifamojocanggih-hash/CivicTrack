@@ -432,7 +432,6 @@ def run():
         new_sql_parts.append("(2, 'Drs. Joko Prasetyo, M.Si (Kepala Dinas PU)', 'pimpinan.pu@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'pimpinan_instansi', 1, TRUE),\n")
         new_sql_parts.append("(3, 'Budi Santoso', 'budi.santoso@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'warga', NULL, TRUE),\n")
         new_sql_parts.append("(4, 'Siti Nurhaliza', 'siti.nurhaliza@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'warga', NULL, TRUE),\n")
-        new_sql_parts.append("(5, 'Dr. Rahmat Hidayat (Pusat Studi Kebijakan Publik)', 'rahmat.peneliti@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'media_peneliti', NULL, TRUE),\n")
         new_sql_parts.append("(6, 'Bambang Suryono, S.T. (Penanggung Jawab Proyek)', 'penanggungjawab.pu@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'admin_dinas', 1, TRUE),\n")
         new_sql_parts.append("(7, 'Drs. Joko Prasetyo, M.Si (Aparatur Pemerintah Daerah)', 'aparatur.pemerintah@civictrack.demo', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'pimpinan_instansi', 1, TRUE),\n")
         new_sql_parts.append("(8, 'Admin CivicTrack', 'admin@civictrack.id', '$2b$12$HzOARqYWL3j1juLnrBy8Z.8lHThMRvICY09HSkGLVW4EyYalf7vDO', 'admin_dinas', 1, TRUE),\n")

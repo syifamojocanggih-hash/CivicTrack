@@ -66,7 +66,7 @@ CREATE TABLE users (
     nama VARCHAR(150) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('warga', 'admin_dinas', 'pimpinan_instansi', 'media_peneliti') NOT NULL,
+    role ENUM('warga', 'admin_dinas', 'pimpinan_instansi') NOT NULL,
     dinas_id BIGINT NULL,
     wilayah_id BIGINT NULL,
     desa_id BIGINT NULL,

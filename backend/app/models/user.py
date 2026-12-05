@@ -8,7 +8,6 @@ class UserRole(str, enum.Enum):
     warga = "warga"
     admin_dinas = "admin_dinas"
     pimpinan_instansi = "pimpinan_instansi"
-    media_peneliti = "media_peneliti"
 
 class WilayahLevel(str, enum.Enum):
     desa = "desa"

@@ -71,6 +71,10 @@ def test_full_civictrack_features_flow(client):
     assert sub_res.status_code == 200
     assert sub_res.json()["is_subscribed"] is True
 
+    subs_list_res = client.get("/api/v1/subscriptions", headers=warga_headers)
+    assert subs_list_res.status_code == 200
+    assert proyek_id in subs_list_res.json()
+
     # 7. Fitur 2: Tambah Tahapan Linimasa (Timeline)
     tahap_payload = {
         "nama_tahap": "Pemasangan Pipa Beton Segmen 1",
@@ -136,6 +140,8 @@ def test_full_civictrack_features_flow(client):
     stats = stat_res.json()
     assert stats["total_proyek"] >= 1
     assert stats["total_laporan"] >= 1
+    assert stats["total_dinas"] >= 1
+    assert stats["total_warga"] >= 1
 
     # 13. Selesaikan Proyek menjadi 100%
     finish_tahap = {

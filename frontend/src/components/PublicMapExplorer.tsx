@@ -363,12 +363,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     return projects;
   });
 
-  const [lastSyncTime, setLastSyncTime] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
-  });
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
-
   // Sync projects from backend on mount or fall back to 35 comprehensive projects
   useEffect(() => {
     apiService.getProjects().then((res) => {
@@ -380,10 +374,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           localStorage.setItem('civictrack_all_projects', JSON.stringify(merged));
           localStorage.setItem('civictrack_dataset_version', 'v2026_35_projects');
         } catch {}
-        const now = new Date();
-        setLastSyncTime(
-          `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-        );
       } else {
         setLiveProjects(projects);
       }
@@ -403,11 +393,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         }
         return [updated, ...prev];
       });
-
-      const now = new Date();
-      setLastSyncTime(
-        `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-      );
     };
 
     const handleLiveDelete = (e: any) => {
@@ -438,40 +423,11 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             res.projects.forEach((p) => map.set(p.id, { ...(map.get(p.id) || {}), ...p }));
             return Array.from(map.values());
           });
-          const now = new Date();
-          setLastSyncTime(
-            `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-          );
         }
       } catch {}
     }, 15000);
     return () => clearInterval(interval);
   }, []);
-
-  // Manual Live Sync Handler
-  const handleManualSync = async () => {
-    if (isSyncing) return;
-    setIsSyncing(true);
-    try {
-      const res = await apiService.getProjects();
-      if (res.isFromBackend && res.projects.length > 0) {
-        setLiveProjects(res.projects);
-        try {
-          localStorage.setItem('civictrack_all_projects', JSON.stringify(res.projects));
-          localStorage.setItem('civictrack_dataset_version', 'v2026_35_projects');
-        } catch {}
-      } else {
-        setLiveProjects(projects);
-      }
-
-      const now = new Date();
-      setLastSyncTime(
-        `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-      );
-    } finally {
-      setTimeout(() => setIsSyncing(false), 500);
-    }
-  };
 
   // Fetch cascading desa/kelurahan when kecamatan is selected (pure API-driven)
   useEffect(() => {
@@ -1650,23 +1606,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
         {/* Right: AI Route & User */}
         <div className="flex items-center gap-2.5">
-          {/* Live Sync Real-time Pill */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span>Live Sync • {lastSyncTime}</span>
-            <button
-              onClick={handleManualSync}
-              className={`p-0.5 text-emerald-700 hover:text-emerald-950 transition-transform cursor-pointer ${isSyncing ? 'animate-spin' : ''}`}
-              title="Sinkronisasi Live (Tanpa Refresh Halaman)"
-              aria-label="Sinkronisasi Live"
-            >
-              <RefreshCw className="w-3 h-3" />
-            </button>
-          </div>
-
           {/* Rute Alternatif AI Button */}
           <button
             onClick={() => onOpenAIRoute(currentProject?.nama_proyek || 'Pelebaran Jalan Veteran - Lamongan', currentProject)}
@@ -2282,7 +2221,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
               <div className="space-y-2">
                 {filteredProjects.map((p) => {
-                  const catConfig = getCategoryTheme(p.kategori);
                   const isFavorited = bookmarkedIds.includes(p.id);
 
                   return (
@@ -2297,19 +2235,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">
-                            <span
-                              className="w-2 h-2 rounded-full inline-block"
-                              style={{ backgroundColor: catConfig.hex }}
-                            />
-                            <span className="font-mono text-[9.5px] font-bold text-[#184C78] bg-[#EBF4FB] px-1.5 py-0.2 rounded border border-[#c5def2]">
-                              {getProjectEffectiveCode(p)}
-                            </span>
-                            <span>•</span>
-                            <span>{catConfig.label}</span>
-                            <span>•</span>
-                            <span className="text-[#2563EB]">{p.distanceStr}</span>
-                          </div>
                           <h4 className="font-heading text-xs font-bold text-slate-900 group-hover:text-[#184C78] line-clamp-1 transition-colors">
                             {p.nama_proyek}
                           </h4>
