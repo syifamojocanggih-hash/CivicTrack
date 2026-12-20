@@ -23,6 +23,14 @@ class UserBrief(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class PublicUserBrief(BaseModel):
+    id: int
+    nama: str
+    role: UserRole
+    dinas_id: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

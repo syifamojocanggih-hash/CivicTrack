@@ -70,3 +70,10 @@ def require_roles(allowed_roles: List[UserRole]):
             )
         return current_user
     return role_checker
+
+
+def ensure_dinas_ownership(current_user: User, target_dinas_id: Optional[int], detail: str) -> None:
+    """Memastikan akun admin_dinas terikat ke dinas_id yang cocok dengan proyek/entitas target."""
+    if current_user.role == UserRole.admin_dinas:
+        if current_user.dinas_id is None or current_user.dinas_id != target_dinas_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)

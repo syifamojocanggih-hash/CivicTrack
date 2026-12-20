@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_roles
+from app.core.dependencies import get_current_user, require_roles, ensure_dinas_ownership
 from app.core.profanity import contains_profanity, sanitize_profanity
 from app.core.limiter import limiter
 from app.models.user import User, UserRole
@@ -158,12 +158,12 @@ def reply_report(
     if not laporan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Laporan tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id:
-        if laporan.proyek and laporan.proyek.dinas_id != current_user.dinas_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Anda tidak memiliki wewenang untuk menanggapi pengaduan proyek milik dinas lain."
-            )
+    if laporan.proyek:
+        ensure_dinas_ownership(
+            current_user,
+            laporan.proyek.dinas_id,
+            "Anda tidak memiliki wewenang untuk menanggapi pengaduan proyek milik dinas lain."
+        )
 
     laporan.status_tindak_lanjut = req.status_tindak_lanjut
     laporan.tanggapan_dinas = req.tanggapan_dinas.strip()

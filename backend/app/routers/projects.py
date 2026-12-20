@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, B
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, get_optional_current_user, require_roles
+from app.core.dependencies import get_current_user, get_optional_current_user, require_roles, ensure_dinas_ownership
 from app.core.limiter import limiter, get_user_or_ip_key
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserRole, WilayahAdministratif, WilayahLevel, Dinas
@@ -372,12 +372,12 @@ def create_project(
     if not is_valid_coords:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=coord_err)
 
-    # Jika admin dinas, pastikan dinas sesuai dengan instansinya jika terikat
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != req.dinas_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin dinas hanya diperkenankan menginput proyek untuk dinas instansinya sendiri."
-        )
+    # Jika admin dinas, pastikan dinas sesuai dengan instansinya
+    ensure_dinas_ownership(
+        current_user,
+        req.dinas_id,
+        "Admin dinas hanya diperkenankan menginput proyek untuk dinas instansinya sendiri."
+    )
 
     # Verifikasi desa (jika diisi): harus terdaftar, level='desa', dan child dari wilayah_id (kecamatan)
     if req.desa_id is not None:
@@ -485,11 +485,11 @@ def update_project(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != proyek.dinas_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Anda tidak memiliki wewenang untuk mengedit proyek milik dinas lain."
-        )
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Anda tidak memiliki wewenang untuk mengedit proyek milik dinas lain."
+    )
 
     old_progres = proyek.progres_persen
     old_status = proyek.status
@@ -665,11 +665,11 @@ def add_project_stage(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != proyek.dinas_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Hanya dinas penanggung jawab yang berwenang menambahkan tahapan progres proyek ini."
-        )
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Hanya dinas penanggung jawab yang berwenang menambahkan tahapan progres proyek ini."
+    )
 
     # Validasi aturan PRD 10.1: Penurunan progres wajib memiliki catatan memadai (>= 10 karakter)
     if req.progres_persen < proyek.progres_persen:
@@ -738,11 +738,11 @@ def delete_project(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != proyek.dinas_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Anda tidak memiliki wewenang untuk menghapus proyek milik dinas lain."
-        )
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Anda tidak memiliki wewenang untuk menghapus proyek milik dinas lain."
+    )
 
     nama_proyek = proyek.nama_proyek
     db.delete(proyek)

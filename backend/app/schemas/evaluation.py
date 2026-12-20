@@ -3,7 +3,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, ConfigDict
 from app.models.evaluation import EvaluasiStatus
 from app.models.project import MediaType
-from app.schemas.auth import UserBrief
+from app.schemas.auth import PublicUserBrief
 
 class EvaluasiCreate(BaseModel):
     kategori_masalah: str = Field(..., min_length=3, max_length=100, description="Kategori kerusakan/cacat proyek")
@@ -49,8 +49,8 @@ class EvaluasiResponse(BaseModel):
     ditinjau_oleh: Optional[int] = None
     created_at: datetime
     updated_at: datetime
-    pelapor: Optional[UserBrief] = None
-    peninjau: Optional[UserBrief] = None
+    pelapor: Optional[PublicUserBrief] = None
+    peninjau: Optional[PublicUserBrief] = None
     dokumentasi_list: List[DokumentasiEvaluasiResponse] = []
     status_logs: List[EvaluasiStatusLogResponse] = []
 

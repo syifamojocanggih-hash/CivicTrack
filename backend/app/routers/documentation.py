@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, s
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.dependencies import require_roles
+from app.core.dependencies import require_roles, ensure_dinas_ownership
 from app.models.user import User, UserRole
 from app.models.project import Proyek, TahapanProgres, DokumentasiProyek, MediaType
 from app.schemas.project import DokumentasiResponse
@@ -32,11 +32,11 @@ def upload_project_media(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id and current_user.dinas_id != proyek.dinas_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Anda tidak memiliki wewenang untuk mengunggah dokumentasi ke proyek milik dinas lain."
-        )
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Anda tidak memiliki wewenang untuk mengunggah dokumentasi ke proyek milik dinas lain."
+    )
 
     if tahapan_id:
         tahap = db.query(TahapanProgres).filter(

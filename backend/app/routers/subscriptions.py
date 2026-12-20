@@ -222,7 +222,11 @@ def register_push_subscription(
     """Menyimpan PushSubscription browser pengguna untuk Web Push notification."""
     existing = db.query(PushSubscription).filter(PushSubscription.endpoint == req.endpoint).first()
     if existing:
-        existing.user_id = current_user.id
+        if existing.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Endpoint push subscription sudah terdaftar untuk pengguna lain."
+            )
         existing.p256dh = req.keys.p256dh
         existing.auth = req.keys.auth
         db.commit()

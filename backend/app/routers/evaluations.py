@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, 
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_roles
+from app.core.dependencies import get_current_user, require_roles, ensure_dinas_ownership
 from app.models.user import User, UserRole
 from app.models.project import Proyek, ProyekStatus, MediaType
 from app.models.evaluation import EvaluasiPembangunan, DokumentasiEvaluasi, EvaluasiStatusLog, EvaluasiStatus
@@ -45,13 +45,6 @@ def submit_post_project_evaluation(
     proyek = db.query(Proyek).filter(Proyek.id == id).first()
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
-
-    if proyek.status not in [ProyekStatus.selesai, ProyekStatus.completed, ProyekStatus.dalam_peninjauan_ulang, ProyekStatus.ditangguhkan, ProyekStatus.suspended, ProyekStatus.tertunda]:
-        # Jika warga melaporkan cacat fisik pasca-proyek/finishing, otomatis beralih ke status dalam_peninjauan_ulang
-        proyek.status = ProyekStatus.dalam_peninjauan_ulang
-        db.add(proyek)
-        db.commit()
-        db.refresh(proyek)
 
     # Analisis otomatis dengan AI (Groq)
     ai_result = analyze_evaluation_with_ai(
@@ -208,12 +201,13 @@ def verify_evaluation(
     if not evaluasi:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evaluasi tidak ditemukan.")
 
-    if current_user.role == UserRole.admin_dinas and current_user.dinas_id:
+    if current_user.role == UserRole.admin_dinas:
         proyek_eval = db.query(Proyek).filter(Proyek.id == evaluasi.proyek_id).first()
-        if proyek_eval and proyek_eval.dinas_id != current_user.dinas_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Anda tidak memiliki wewenang untuk memverifikasi evaluasi proyek milik dinas lain."
+        if proyek_eval:
+            ensure_dinas_ownership(
+                current_user,
+                proyek_eval.dinas_id,
+                "Anda tidak memiliki wewenang untuk memverifikasi evaluasi proyek milik dinas lain."
             )
 
     status_lama = evaluasi.status.value
@@ -271,7 +265,7 @@ def upload_evaluation_proof(
     is_same_dinas_admin = False
     if current_user.role == UserRole.admin_dinas:
         proyek_eval = db.query(Proyek).filter(Proyek.id == evaluasi.proyek_id).first()
-        if proyek_eval and (not current_user.dinas_id or proyek_eval.dinas_id == current_user.dinas_id):
+        if proyek_eval and current_user.dinas_id is not None and proyek_eval.dinas_id == current_user.dinas_id:
             is_same_dinas_admin = True
 
     if not (is_owner or is_pimpinan or is_same_dinas_admin):

@@ -182,3 +182,78 @@ def test_generate_rute_official_overwrite_protected_and_personal_sim_works(clien
     )
     assert res_sim.status_code == 200
     assert len(res_sim.json()) == 1
+
+
+def test_evaluasi_does_not_prematurely_flip_berjalan_project_and_hides_pii_email(client, db_session, monkeypatch):
+    """AUD-05 & AUD-07: Evaluasi low-urgency pada proyek berjalan tidak membalik status sepihak; email tidak bocor di GET /laporan & /evaluasi."""
+    proyek = _seed_min_project(db_session, is_published=True)
+
+    warga_res = client.post("/api/v1/auth/register", json={
+        "nama": "Warga Uji PII",
+        "email": "rahasia.warga@test.id",
+        "password": "password123",
+    })
+    assert warga_res.status_code == 201
+    warga_headers = {"Authorization": f"Bearer {warga_res.json()['access_token']}"}
+
+    # Kirim laporan & cek GET /laporan tidak mengandung email pelapor
+    rep_res = client.post(
+        f"/api/v1/proyek/{proyek.id}/laporan",
+        json={"isi_laporan": "Mohon rambu jalan ditambah di area pekerjaan."},
+        headers=warga_headers,
+    )
+    assert rep_res.status_code == 201
+    all_rep = client.get("/api/v1/laporan")
+    assert all_rep.status_code == 200
+    assert "email" not in (all_rep.json()[0].get("pelapor") or {})
+
+    # Evaluasi urgensi rendah pada proyek berjalan tidak langsung membalik status ke dalam_peninjauan_ulang
+    monkeypatch.setattr(
+        "app.routers.evaluations.analyze_evaluation_with_ai",
+        lambda **kwargs: {
+            "skor_urgensi_ai": 2,
+            "ringkasan_analisis_ai": "Keluhan ringan.",
+            "raw_response_ai": {"skor": 2},
+        },
+    )
+    ev_res = client.post(
+        f"/api/v1/proyek/{proyek.id}/evaluasi",
+        json={"kategori_masalah": "Cat Marka", "deskripsi": "Cat marka agak tipis di pinggir jalan."},
+        headers=warga_headers,
+    )
+    assert ev_res.status_code == 201
+    assert "email" not in (ev_res.json().get("pelapor") or {})
+    assert client.get(f"/api/v1/proyek/{proyek.id}").json()["status"] == "berjalan"
+
+
+def test_admin_dinas_without_dinas_id_blocked_and_push_hijack_blocked(client, db_session):
+    """AUD-06 & AUD-08: admin_dinas tanpa dinas_id ditolak 403; user lain tidak bisa membajak push endpoint."""
+    proyek = _seed_min_project(db_session, is_published=True)
+
+    # Admin dinas tanpa dinas_id (None)
+    orphan_admin = User(
+        nama="Admin Orphan",
+        email="orphan.admin@test.id",
+        password_hash=get_password_hash("password123"),
+        role=UserRole.admin_dinas,
+        dinas_id=None,
+        is_active=True,
+    )
+    db_session.add(orphan_admin)
+    db_session.commit()
+    db_session.refresh(orphan_admin)
+    from app.core.security import create_access_token
+    orphan_headers = {
+        "Authorization": f"Bearer {create_access_token({'sub': orphan_admin.id, 'email': orphan_admin.email, 'role': 'admin_dinas'})}"
+    }
+    del_res = client.delete(f"/api/v1/proyek/{proyek.id}", headers=orphan_headers)
+    assert del_res.status_code == 403
+
+    # Push subscription hijack check
+    u1 = client.post("/api/v1/auth/register", json={"nama": "User Satu", "email": "u1.push@test.id", "password": "password123"}).json()
+    u2 = client.post("/api/v1/auth/register", json={"nama": "User Dua", "email": "u2.push@test.id", "password": "password123"}).json()
+    sub_payload = {"endpoint": "https://push.example.com/sub/abc", "keys": {"p256dh": "k1", "auth": "a1"}}
+    assert client.post("/api/v1/notifikasi/push-subscription", json=sub_payload, headers={"Authorization": f"Bearer {u1['access_token']}"}).status_code == 200
+    hijack = client.post("/api/v1/notifikasi/push-subscription", json=sub_payload, headers={"Authorization": f"Bearer {u2['access_token']}"})
+    assert hijack.status_code == 403
+

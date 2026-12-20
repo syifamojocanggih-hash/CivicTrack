@@ -2,7 +2,7 @@ from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from app.models.report import LaporanStatus
-from app.schemas.auth import UserBrief
+from app.schemas.auth import PublicUserBrief
 
 class LaporanCreate(BaseModel):
     isi_laporan: str = Field(..., max_length=2000, description="Isi laporan/keluhan masyarakat")
@@ -45,7 +45,7 @@ class LaporanResponse(BaseModel):
     tanggapan_dinas: Optional[str] = None
     ditanggapi_oleh: Optional[int] = None
     created_at: datetime
-    pelapor: Optional[UserBrief] = None
-    penanggap: Optional[UserBrief] = None
+    pelapor: Optional[PublicUserBrief] = None
+    penanggap: Optional[PublicUserBrief] = None
 
     model_config = ConfigDict(from_attributes=True)
