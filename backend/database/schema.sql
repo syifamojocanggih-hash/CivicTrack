@@ -70,8 +70,8 @@ CREATE TABLE users (
     dinas_id BIGINT NULL,
     wilayah_id BIGINT NULL,
     desa_id BIGINT NULL,
-    latitude DECIMAL(9, 6) NULL,
-    longitude DECIMAL(9, 6) NULL,
+    latitude DECIMAL(10, 7) NULL,
+    longitude DECIMAL(10, 7) NULL,
     push_token VARCHAR(255) NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -342,7 +342,7 @@ CREATE TABLE evaluasi_status_log (
 CREATE TABLE notification_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     proyek_id BIGINT NULL,
-    user_id BIGINT NULL,
+    user_id BIGINT NOT NULL,
     trigger_type VARCHAR(50) NOT NULL,
     channel VARCHAR(30) NOT NULL DEFAULT 'all',
     judul VARCHAR(200) NOT NULL,
@@ -387,7 +387,7 @@ CREATE TABLE saved_routes (
 -- ----------------------------------------------------------
 CREATE TABLE push_subscriptions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id BIGINT NULL,
+    user_id BIGINT NOT NULL,
     endpoint TEXT NOT NULL,
     p256dh VARCHAR(255) NOT NULL,
     auth VARCHAR(255) NOT NULL,

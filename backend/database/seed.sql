@@ -942,4 +942,7 @@ INSERT INTO evaluasi_status_log (id, evaluasi_id, status_sebelumnya, status_baru
 (7, 5, NULL, 'terjadwal', 2, 'Jadwal FHO dicatat otomatis pasca PHO (2026-08-08) untuk pelaksanaan 180 hari kemudian pada 2027-02-04.', '2026-08-08 16:00:00'),
 (8, 6, NULL, 'terjadwal', 1, 'Jadwal FHO dicatat otomatis pasca PHO (2026-06-22) untuk pelaksanaan 180 hari kemudian pada 2026-12-19.', '2026-06-22 16:00:00');
 
+-- Pastikan seluruh proyek seed berstatus terpublikasi untuk akses publik & Open Data
+UPDATE proyek SET is_published = TRUE WHERE is_published = FALSE;
+
 SET FOREIGN_KEY_CHECKS = 1;

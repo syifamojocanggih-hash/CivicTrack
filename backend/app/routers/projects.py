@@ -173,16 +173,22 @@ def get_projects(
     offset = (page - 1) * page_size
     projects = query.order_by(Proyek.updated_at.desc()).offset(offset).limit(page_size).all()
 
+    project_ids = [p.id for p in projects]
+    rating_map: Dict[int, tuple] = {}
+    if project_ids:
+        rating_rows = db.query(
+            RatingKepuasan.proyek_id,
+            func.avg(RatingKepuasan.skor),
+            func.count(RatingKepuasan.id),
+        ).filter(RatingKepuasan.proyek_id.in_(project_ids)).group_by(RatingKepuasan.proyek_id).all()
+        rating_map = {
+            row[0]: (float(row[1]) if row[1] is not None else None, int(row[2] or 0))
+            for row in rating_rows
+        }
+
     items = []
     for p in projects:
-        # Hitung rating rata-rata
-        rating_stats = db.query(
-            func.avg(RatingKepuasan.skor),
-            func.count(RatingKepuasan.id)
-        ).filter(RatingKepuasan.proyek_id == p.id).first()
-
-        avg_score = float(rating_stats[0]) if rating_stats[0] is not None else None
-        rating_count = int(rating_stats[1]) if rating_stats[1] is not None else 0
+        avg_score, rating_count = rating_map.get(p.id, (None, 0))
 
         item = ProyekListItem(
             id=p.id,

@@ -144,7 +144,8 @@ def run_seed():
                 progres_persen=p["progres_persen"],
                 tanggal_mulai=t_mulai,
                 estimasi_selesai=t_selesai,
-                dibuat_oleh=p["dibuat_oleh"]
+                dibuat_oleh=p["dibuat_oleh"],
+                is_published=True
             ))
         db.commit()
 

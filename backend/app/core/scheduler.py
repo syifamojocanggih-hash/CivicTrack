@@ -33,9 +33,11 @@ def start_scheduler():
     if not scheduler.get_job("daily_project_lifecycle_job"):
         scheduler.add_job(
             scheduled_lifecycle_job,
-            CronTrigger(hour=0, minute=1),
+            CronTrigger(hour=0, minute=1, timezone="Asia/Jakarta"),
             id="daily_project_lifecycle_job",
             name="Daily Project Early-Warning Lifecycle Check",
+            coalesce=True,
+            max_instances=1,
             replace_existing=True
         )
     if not scheduler.running:

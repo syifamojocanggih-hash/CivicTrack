@@ -4,6 +4,7 @@ import time
 import math
 import logging
 import re
+import threading
 from typing import List, Dict, Tuple, Optional, Any
 import httpx
 from app.core.config import settings
@@ -16,6 +17,7 @@ CACHE_TTL_SECONDS = 14 * 86400  # 14 days TTL
 
 # In-memory cache: {cache_key: (timestamp, [streets], {street_name: [segments]})}
 _IN_MEMORY_CACHE: Dict[str, Tuple[float, List[str], Dict[str, List[List[List[float]]]]]] = {}
+_CACHE_LOCK = threading.Lock()
 
 OVERPASS_ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
@@ -52,14 +54,15 @@ def _save_disk_cache():
     """Save in-memory cache to disk."""
     try:
         os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-        serializable = {
-            k: {
-                "timestamp": ts,
-                "streets": streets,
-                "geometries": geometries
+        with _CACHE_LOCK:
+            serializable = {
+                k: {
+                    "timestamp": ts,
+                    "streets": streets,
+                    "geometries": geometries
+                }
+                for k, (ts, streets, geometries) in _IN_MEMORY_CACHE.items()
             }
-            for k, (ts, streets, geometries) in _IN_MEMORY_CACHE.items()
-        }
         with open(CACHE_FILE_PATH, "w", encoding="utf-8") as f:
             json.dump(serializable, f, ensure_ascii=False, indent=2)
     except Exception as e:
@@ -87,8 +90,9 @@ def get_nearby_osm_data(
     now = time.time()
 
     # 1. Cek cache in-memory
-    if cache_key in _IN_MEMORY_CACHE:
-        entry = _IN_MEMORY_CACHE[cache_key]
+    with _CACHE_LOCK:
+        entry = _IN_MEMORY_CACHE.get(cache_key)
+    if entry is not None:
         ts = entry[0]
         streets = entry[1]
         geometries = entry[2] if len(entry) > 2 else {}
