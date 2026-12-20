@@ -384,7 +384,7 @@ def get_pimpinan_analytics(
 
     total_aduan = len(all_reports)
     aduan_ditangani = sum(
-        1 for r in all_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.selesai)
+        1 for r in all_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.ditanggapi)
     )
     persentase_respon_aduan = round((aduan_ditangani / total_aduan) * 100, 1) if total_aduan > 0 else 0.0
 
@@ -446,7 +446,7 @@ def get_pimpinan_analytics(
         d_reports = reports_by_dinas.get(did, [])
         d_aduan_total = len(d_reports)
         d_aduan_selesai = sum(
-            1 for r in d_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.selesai)
+            1 for r in d_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.ditanggapi)
         )
 
         d_reviews = reviews_by_dinas.get(did, [])
@@ -532,7 +532,7 @@ def get_pimpinan_analytics(
 
     # Sentimen publik nyata
     pos_count = sum(1 for r in all_reviews if (r.skor or 0) >= 4) + sum(
-        1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.selesai
+        1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.ditanggapi
     )
     neu_count = sum(1 for r in all_reviews if (r.skor or 0) == 3) + sum(
         1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.diproses
