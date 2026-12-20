@@ -232,8 +232,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <section id="hero" className="relative bg-gradient-to-b from-[#F8FAFC] to-white border-b border-[#DCE4EC] overflow-hidden">
-      <div className="relative max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-10 lg:py-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 animate-hero-in">
+    <section id="hero" className="relative flex-1 flex items-center bg-gradient-to-b from-[#F8FAFC] to-white border-b border-[#DCE4EC] overflow-hidden">
+      <div className="relative w-full max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-10 lg:py-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 animate-hero-in">
         {/* Left Column: Hero Text & Actions */}
         <div className="lg:col-span-7 flex flex-col justify-center">
           {/* Headline with typographic contrast */}

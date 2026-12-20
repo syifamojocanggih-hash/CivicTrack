@@ -10,7 +10,7 @@ engine_args = {
 }
 
 if settings.DATABASE_URL.startswith("sqlite"):
-    engine_args = {"check_same_thread": False}
+    engine_args = {"connect_args": {"check_same_thread": False}}
 
 engine = create_engine(
     settings.DATABASE_URL,

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import type { StatSummary } from '../types';
 
 interface StatStripProps {
@@ -7,7 +7,7 @@ interface StatStripProps {
 
 export const StatStrip: React.FC<StatStripProps> = ({ stats }) => {
   return (
-    <div id="stats" className="bg-[#184C78] py-6 sm:py-7 px-6 sm:px-8 text-white transition-all">
+    <div id="stats" className="bg-[#184C78] py-5 sm:py-6 px-6 sm:px-8 text-white transition-all shrink-0">
       <div className="max-w-[1180px] mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0">
         <div className="text-center px-4 md:border-r border-white/15">
           <div className="font-heading text-3xl sm:text-4xl font-extrabold tracking-[-1px] leading-none mb-1.5 text-white">

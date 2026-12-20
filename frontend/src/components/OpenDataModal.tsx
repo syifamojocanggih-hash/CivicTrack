@@ -1,4 +1,4 @@
-﻿import React, { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Code2, Download, ExternalLink, Check } from 'lucide-react';
 import type { ProyekItem } from '../types';
