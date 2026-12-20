@@ -1033,15 +1033,15 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('focus', loadReports);
 
-    // Auto-refresh interval (sinkronisasi aduan warga secara live tanpa refresh)
-    const aduanInterval = setInterval(loadReports, 5000);
+    // Auto-refresh interval hanya aktif saat tab aduan terbuka
+    const aduanInterval = activeSection === 'aduan' ? setInterval(loadReports, 5000) : null;
 
     return () => {
       window.removeEventListener('civictrack_new_aduan', handleNewAduan);
       window.removeEventListener('civictrack_replied_aduan', handleRepliedAduan);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', loadReports);
-      clearInterval(aduanInterval);
+      if (aduanInterval) clearInterval(aduanInterval);
     };
   }, [activeSection]);
 
@@ -1133,17 +1133,17 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('focus', loadEvaluations);
 
-    // Auto-refresh interval (sinkronisasi evaluasi cacat secara live)
-    const evalInterval = setInterval(loadEvaluations, 5000);
+    // Auto-refresh interval hanya aktif saat tab evaluasi terbuka
+    const evalInterval = activeSection === 'evaluasi_cacat' ? setInterval(loadEvaluations, 5000) : null;
 
     return () => {
       window.removeEventListener('civictrack_new_evaluasi', handleNewEvaluasi);
       window.removeEventListener('civictrack_evaluasi_verified', handleEvaluasiVerified);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', loadEvaluations);
-      clearInterval(evalInterval);
+      if (evalInterval) clearInterval(evalInterval);
     };
-  }, []);
+  }, [activeSection]);
 
   React.useEffect(() => {
     if (selectedEvalToVerify) {

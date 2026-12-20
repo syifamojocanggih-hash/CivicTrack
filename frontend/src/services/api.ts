@@ -243,12 +243,11 @@ export const apiService = {
       });
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
-      if (data && Array.isArray(data.items) && data.items.length > 0) {
+      if (data && Array.isArray(data.items)) {
         const backendProjects = data.items.map(mapBackendToProyekItem);
-        // Merge or return backend projects + preserve mock projects if needed
         return { projects: backendProjects, isFromBackend: true };
       }
-      return { projects: INITIAL_PROJECTS, isFromBackend: false };
+      throw new Error('Format respons proyek tidak valid.');
     } catch (err) {
       console.warn('Backend API /proyek not reached, using fallback mock data:', err);
       return { projects: INITIAL_PROJECTS, isFromBackend: false };
@@ -946,6 +945,26 @@ export const apiService = {
     return await res.json();
   },
 
+  // Generate real AI/OSRM detour routes for a project
+  async generateProjectAIRoutes(
+    projectId: number,
+    payload?: { jenis_kendaraan?: 'semua' | 'mobil' | 'motor' }
+  ): Promise<any[]> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/generate-rute`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        jenis_kendaraan: payload?.jenis_kendaraan || 'semua',
+      }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal menghitung rute alternatif dari layanan routing backend.');
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : data?.rute || [];
+  },
+
   // ── Laporan & Pengaduan Warga ──
 
   async submitLaporan(
@@ -961,27 +980,22 @@ export const apiService = {
     }
   ): Promise<LaporanResponseItem> {
     const headers = getAuthHeaders();
-    let resData: LaporanResponseItem | null = null;
-
-    if (headers['Authorization']) {
-      try {
-        const res = await fetch(`${BASE_URL}/proyek/${projectId}/laporan`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(data),
-        });
-
-        if (res.ok) {
-          resData = await res.json();
-        } else {
-          console.warn('Backend submitLaporan returned error status:', res.status);
-        }
-      } catch (err) {
-        console.warn('Backend submitLaporan network failed, using local persistence:', err);
-      }
+    if (!headers['Authorization']) {
+      throw new Error('Harap masuk terlebih dahulu untuk mengirim aduan warga.');
     }
 
-    const reportId = resData ? resData.id : Date.now();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/laporan`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal mengirim aduan ke server.');
+    }
+
+    const resData: LaporanResponseItem = await res.json();
+    const reportId = resData.id;
     let parsedJudul = extraMeta?.judul || 'Aduan Warga';
     let parsedIsi = data.isi_laporan;
     if (!extraMeta?.judul && data.isi_laporan.includes(': ')) {

@@ -764,7 +764,7 @@ export const reverseGeocodeCoords = async (
         return info;
       }
     }
-  } catch (e) {
+  } catch {
     // Abaikan error jaringan
   }
 
@@ -1076,7 +1076,7 @@ export const fetchOSRMRoute = async (
 
     osrmRouteCache.set(cacheKey, result);
     return result;
-  } catch (err) {
+  } catch {
     return null;
   } finally {
     if (timeoutId) clearTimeout(timeoutId);

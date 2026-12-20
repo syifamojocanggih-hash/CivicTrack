@@ -1,7 +1,5 @@
 // Service Worker CivicTrack Lamongan - Early-Warning Push Notifications
-const CACHE_NAME = 'civictrack-v1';
-
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -15,7 +13,7 @@ self.addEventListener('push', (event) => {
     if (event.data) {
       data = event.data.json();
     }
-  } catch (e) {
+  } catch {
     if (event.data) {
       data.body = event.data.text();
     }

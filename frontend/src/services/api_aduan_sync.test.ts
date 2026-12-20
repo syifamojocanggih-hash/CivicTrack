@@ -29,39 +29,58 @@ describe('Aduan Warga & Tanggapan Aparatur Sync & Persistence', () => {
     vi.restoreAllMocks();
   });
 
-  it('submitLaporan saves report to localStorage and dispatches event even if backend throws', async () => {
-    // Mock fetch to simulate network error or backend constraint error
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error or rate limited'));
+  it('submitLaporan rejects with error when unauthenticated or backend fails (never fakes success)', async () => {
+    window.localStorage.setItem('civictrack_token', 'fake-token');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
 
     const eventSpy = vi.fn();
     window.addEventListener('civictrack_new_aduan', eventSpy);
 
-    const res = await apiService.submitLaporan(
-      1,
-      { isi_laporan: 'Perbaikan trotoar: Akses pejalan kaki terhalang puing semen.' },
-      {
-        nama_proyek: 'Peningkatan Jalan Sukodadi - Sumberwudi (JAMULA)',
-        nama_pelapor: 'Ahmad Warga',
-        email_pelapor: 'ahmad@lamongan.go.id',
-        judul: 'Akses pejalan kaki terhalang puing semen',
-        kategori_aduan: 'Pengaduan Teknis Lapangan',
-        user_id: 25,
-      }
-    );
+    await expect(
+      apiService.submitLaporan(
+        1,
+        { isi_laporan: 'Perbaikan trotoar: Akses pejalan kaki terhalang puing semen.' },
+        {
+          nama_proyek: 'Peningkatan Jalan Sukodadi - Sumberwudi (JAMULA)',
+          nama_pelapor: 'Ahmad Warga',
+          email_pelapor: 'ahmad@lamongan.go.id',
+          judul: 'Akses pejalan kaki terhalang puing semen',
+          kategori_aduan: 'Pengaduan Teknis Lapangan',
+          user_id: 25,
+        }
+      )
+    ).rejects.toThrow();
 
-    expect(res).toBeDefined();
-    expect(res.proyek_id).toBe(1);
-    expect(eventSpy).toHaveBeenCalledTimes(1);
-
-    // Verify localStorage persistence
-    const saved = window.localStorage.getItem('civictrack_submitted_reports');
-    expect(saved).not.toBeNull();
-    const parsed = JSON.parse(saved!);
-    expect(parsed.length).toBeGreaterThanOrEqual(1);
-    expect(parsed[0].nama_pelapor).toBe('Ahmad Warga');
-    expect(parsed[0].status).toBe('menunggu');
-
+    expect(eventSpy).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('civictrack_submitted_reports')).toBeNull();
     window.removeEventListener('civictrack_new_aduan', eventSpy);
+  });
+
+  it('getProjects handles 3 scenarios: live populated, live empty (no mock leak), and offline fallback', async () => {
+    // 1. Live populated
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ items: [{ id: 99, nama_proyek: 'Proyek Live DB', kategori: 'jalan', deskripsi: 'd', latitude: -7.1, longitude: 112.4, wilayah_id: 18, dinas_id: 1, anggaran: 1000000, status: 'berjalan', progres_persen: 50 }] }),
+    } as any);
+    const liveRes = await apiService.getProjects();
+    expect(liveRes.isFromBackend).toBe(true);
+    expect(liveRes.projects).toHaveLength(1);
+    expect(liveRes.projects[0].nama_proyek).toBe('Proyek Live DB');
+
+    // 2. Live empty -> must return [] with isFromBackend: true (never mockData)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ items: [] }),
+    } as any);
+    const emptyRes = await apiService.getProjects();
+    expect(emptyRes.isFromBackend).toBe(true);
+    expect(emptyRes.projects).toEqual([]);
+
+    // 3. Offline -> fallback with isFromBackend: false
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Connection refused'));
+    const offlineRes = await apiService.getProjects();
+    expect(offlineRes.isFromBackend).toBe(false);
+    expect(offlineRes.projects.length).toBeGreaterThan(0);
   });
 
   it('replyAduan stores reply in persistent map and getAllReports reflects the tanggapan after refresh', async () => {
@@ -107,10 +126,11 @@ describe('Aduan Warga & Tanggapan Aparatur Sync & Persistence', () => {
   });
 
   it('newly submitted citizen report is visible to aparatur via getAllReports and can be replied to', async () => {
+    window.localStorage.setItem('civictrack_token', 'fake-token');
     // 1. Citizen submits report
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: async () => [],
+      json: async () => ({ id: 777, proyek_id: 4, user_id: 30, isi_laporan: 'Lampu jalan padam total di sepanjang proyek Babat - Sukorame.', status_tindak_lanjut: 'baru', created_at: new Date().toISOString() }),
     } as any);
 
     await apiService.submitLaporan(

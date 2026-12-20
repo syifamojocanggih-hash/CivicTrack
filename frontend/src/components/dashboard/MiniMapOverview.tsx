@@ -33,7 +33,8 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
     if ((mapContainerRef.current as any)._leaflet_id) {
       delete (mapContainerRef.current as any)._leaflet_id;
     }
-    mapContainerRef.current.innerHTML = '';
+    const containerEl = mapContainerRef.current;
+    containerEl.innerHTML = '';
 
     try {
       // Default center: Kabupaten Lamongan coordinates
@@ -142,8 +143,8 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
         }
         mapInstanceRef.current = null;
       }
-      if (mapContainerRef.current && (mapContainerRef.current as any)._leaflet_id) {
-        delete (mapContainerRef.current as any)._leaflet_id;
+      if (containerEl && (containerEl as any)._leaflet_id) {
+        delete (containerEl as any)._leaflet_id;
       }
     };
   }, [projects]);

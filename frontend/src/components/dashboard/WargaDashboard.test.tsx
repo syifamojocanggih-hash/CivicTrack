@@ -20,6 +20,38 @@ vi.mock('../../services/api', () => ({
     markAllNotificationsRead: vi.fn().mockResolvedValue({}),
     getSubscribedProjectIds: vi.fn().mockResolvedValue([]),
     getAllReports: vi.fn().mockResolvedValue([]),
+    generateProjectAIRoutes: vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        proyek_id: 1,
+        nama_rute: 'Via Jl. Panglima Sudirman -> Jl. Veteran',
+        prioritas: 'utama',
+        estimasi_jarak_km: 3.1,
+        estimasi_waktu_menit: 8,
+        alasan_rekomendasi: 'Menghindari area konstruksi dengan jalur arteri utama.',
+        koordinat_rute: [[-7.11, 112.41], [-7.12, 112.42]],
+      },
+      {
+        id: 2,
+        proyek_id: 1,
+        nama_rute: 'Via Jl. Basuki Rahmat -> Jl. Sunan Drajat',
+        prioritas: 'kedua',
+        estimasi_jarak_km: 4.0,
+        estimasi_waktu_menit: 11,
+        alasan_rekomendasi: 'Jalur alternatif sekunder lancar.',
+        koordinat_rute: [[-7.11, 112.41], [-7.13, 112.43]],
+      },
+      {
+        id: 3,
+        proyek_id: 1,
+        nama_rute: 'Rute Khusus Lingkungan Gang Mawar',
+        prioritas: 'tambahan',
+        estimasi_jarak_km: 2.4,
+        estimasi_waktu_menit: 6,
+        alasan_rekomendasi: 'Khusus kendaraan roda dua.',
+        koordinat_rute: [[-7.11, 112.41], [-7.115, 112.415]],
+      },
+    ]),
   },
 }));
 

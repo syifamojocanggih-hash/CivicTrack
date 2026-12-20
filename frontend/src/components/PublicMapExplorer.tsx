@@ -321,8 +321,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     address: 'Alun-Alun Lamongan, Jl. Lamongrejo',
   });
 
-  // Real-time telemetry state
-  const [liveTelemetryTick, setLiveTelemetryTick] = useState<number>(0);
   const [activeLayer, setActiveLayer] = useState<'standard' | 'satellite'>('standard');
   const [liveProjects, setLiveProjects] = useState<ProyekItem[]>(() => {
     try {
@@ -583,19 +581,18 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Projects with calculated real-time distances & enriched telemetry
+  // Projects with calculated real-time distances
   const enrichedProjects = useMemo(() => {
     return liveProjects.map((p) => {
       const dist = calculateDistanceKm(userLocation.lat, userLocation.lng, p.latitude, p.longitude);
       return {
         ...p,
-        telemetryTick: liveTelemetryTick,
         liveDistanceKm: dist,
         distanceStr: `${dist} km`,
         milestones: generateProjectMilestones(p),
       };
     });
-  }, [liveProjects, userLocation.lat, userLocation.lng, liveTelemetryTick]);
+  }, [liveProjects, userLocation.lat, userLocation.lng]);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {

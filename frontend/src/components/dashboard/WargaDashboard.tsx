@@ -44,7 +44,7 @@ import type {
 import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
-import { generateLamonganRouteConsultation, type RouteConsultationResult } from '../../utils/aiRouteConsultation';
+import { type RouteConsultationResult } from '../../utils/aiRouteConsultation';
 
 interface WargaDashboardProps {
   currentUser: UserProfile;
@@ -395,7 +395,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   const [routeAnalysisResult, setRouteAnalysisResult] = useState<RouteConsultationResult | null>(null);
   const [routeFormError, setRouteFormError] = useState<string | null>(null);
 
-  const handleConsultRoute = (
+  const handleConsultRoute = async (
     e?: React.FormEvent,
     customQuery?: string,
     overrideProjId?: number | 'all',
@@ -423,14 +423,63 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       setRouteVehicleType(overrideVehicleType);
     }
 
-    const res = generateLamonganRouteConsultation(
-      q,
-      projId,
-      vehType,
-      projects
-    );
-    setRouteAnalysisResult(res);
-    setIsAnalyzingRoute(false);
+    const targetProject =
+      projId !== 'all'
+        ? projects.find((p) => p.id === projId)
+        : projects.find((p) => p.status === 'berjalan') || projects[0];
+
+    if (!targetProject) {
+      setRouteFormError('Belum ada proyek aktif di database untuk dihitung rute alternatifnya.');
+      setIsAnalyzingRoute(false);
+      return;
+    }
+
+    try {
+      const routesFromBackend = await apiService.generateProjectAIRoutes(targetProject.id, {
+        jenis_kendaraan: vehType,
+      });
+
+      const mappedRoutes = (routesFromBackend || []).map((r: any, idx: number) => {
+        const prio = r.prioritas || (idx === 0 ? 'utama' : idx === 1 ? 'kedua' : 'tambahan');
+        const isUtama = prio === 'utama';
+        const isKedua = prio === 'kedua';
+        return {
+          id: r.id || idx + 1,
+          title: r.nama_rute || `Rute Alternatif ${idx + 1}`,
+          description: r.alasan_rekomendasi || 'Rute alternatif terverifikasi OSM/Groq AI.',
+          priorityLabel: isUtama
+            ? 'Rute Utama (Prioritas 1)'
+            : isKedua
+            ? 'Rute Kedua (Prioritas 2)'
+            : 'Rute Khusus Lingkungan (Roda 2)',
+          vehicleBadge: vehType === 'motor' ? 'Motor' : vehType === 'mobil' ? 'Mobil' : isUtama || isKedua ? 'Semua Kendaraan' : 'Roda 2',
+          timeEst: `${Number(r.estimasi_waktu_menit) || 0} Menit`,
+          distanceEst: `${Number(r.estimasi_jarak_km) || 0} km`,
+          cardBgColor: isUtama ? 'bg-emerald-50/70' : isKedua ? 'bg-blue-50/70' : 'bg-amber-50/70',
+          borderColor: isUtama ? 'border-emerald-200' : isKedua ? 'border-blue-200' : 'border-amber-200',
+          accentTextColor: isUtama ? 'text-emerald-700' : isKedua ? 'text-blue-700' : 'text-amber-700',
+          badgeBgColor: isUtama ? 'bg-emerald-600' : isKedua ? 'bg-blue-600' : 'bg-amber-600',
+        };
+      });
+
+      setRouteAnalysisResult({
+        targetProject,
+        feedback: {
+          summary: `Ditemukan ${mappedRoutes.length} rute alternatif nyata (OSRM/Groq AI) di sekitar ${targetProject.nama_proyek}.`,
+          impactAnalysis: `Proyek ${targetProject.nama_proyek} (${targetProject.nama_wilayah || 'Kab. Lamongan'}) berstatus ${targetProject.status} (${targetProject.progres_persen}%).`,
+          recommendationTips: mappedRoutes[0]?.description || 'Ikuti jalur pengalihan prioritas utama untuk menghindari kepadatan.',
+          safetyAdvice: 'Patuhi rambu lalu lintas dan batas kecepatan di sekitar area pekerjaan fisik.',
+        },
+        routes: mappedRoutes,
+      } as any);
+    } catch (err: any) {
+      setRouteAnalysisResult(null);
+      setRouteFormError(
+        err?.message || 'Gagal menghubungi layanan routing AI/OSRM backend. Silakan coba lagi.'
+      );
+    } finally {
+      setIsAnalyzingRoute(false);
+    }
   };
 
   const handleResetRouteConsultation = () => {
