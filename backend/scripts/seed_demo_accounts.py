@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from sqlalchemy import func
+from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.models.user import User, UserRole
@@ -47,6 +48,10 @@ DEMO_ACCOUNTS = [
 
 
 def seed_demo_accounts():
+    if settings.ENVIRONMENT.lower() == "production" or not settings.ENABLE_DEMO_ACCOUNTS:
+        raise RuntimeError(
+            "Seeding akun demo diblokir saat ENVIRONMENT=production atau ENABLE_DEMO_ACCOUNTS=False."
+        )
     db = SessionLocal()
     try:
         for acc in DEMO_ACCOUNTS:

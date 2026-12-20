@@ -14,6 +14,7 @@ from decimal import Decimal
 from datetime import date, datetime
 from shapely.geometry import shape, Point
 
+from app.core.config import settings
 from app.core.database import SessionLocal, Base, engine
 from app.core.security import get_password_hash
 from app.models.user import WilayahAdministratif, WilayahLevel, Dinas, User, UserRole
@@ -96,18 +97,40 @@ def run_seed():
             ))
         db.commit()
 
-        print("3. Menambahkan pengguna demo (@civictrack.demo)...")
-        for u in RAW_USERS:
-            db.add(User(
-                id=u["id"],
-                nama=u["nama"],
-                email=u["email"],
-                password_hash=u["password_hash"],
-                role=UserRole(u["role"]),
-                dinas_id=u["dinas_id"],
-                is_active=u["is_active"]
-            ))
-        db.commit()
+        if settings.ENVIRONMENT.lower() == "production" or not settings.ENABLE_DEMO_ACCOUNTS:
+            print("3. Melewati seeding akun demo (ENVIRONMENT=production atau ENABLE_DEMO_ACCOUNTS=False).")
+        else:
+            print("3. Menambahkan pengguna demo (@civictrack.demo)...")
+            seeded_emails = set()
+            for u in RAW_USERS:
+                seeded_emails.add(u["email"].lower())
+                db.add(User(
+                    id=u["id"],
+                    nama=u["nama"],
+                    email=u["email"],
+                    password_hash=u["password_hash"],
+                    role=UserRole(u["role"]),
+                    dinas_id=u["dinas_id"],
+                    is_active=u["is_active"]
+                ))
+            demo_pwd_hash = get_password_hash("password123")
+            extra_demos = [
+                ("Budi Santoso", "budi.santoso@civictrack.demo", UserRole.warga, None),
+                ("Bambang Suryono, S.T.", "admin.binamarga@civictrack.demo", UserRole.admin_dinas, 1),
+                ("Ahmad Fauzi (Penanggung Jawab Proyek)", "pj.proyek@civictrack.demo", UserRole.admin_dinas, 1),
+                ("Drs. Joko Prasetyo, M.Si.", "pimpinan.lamongan@civictrack.demo", UserRole.pimpinan_instansi, None),
+            ]
+            for d_nama, d_email, d_role, d_dinas in extra_demos:
+                if d_email.lower() not in seeded_emails:
+                    db.add(User(
+                        nama=d_nama,
+                        email=d_email,
+                        password_hash=demo_pwd_hash,
+                        role=d_role,
+                        dinas_id=d_dinas,
+                        is_active=True,
+                    ))
+            db.commit()
 
         print("4. Menambahkan 27 Proyek Infrastruktur (Dengan Validasi Ketat Point-in-Polygon)...")
         for p in RAW_PROYEK:
@@ -145,6 +168,8 @@ def run_seed():
                 tanggal_mulai=t_mulai,
                 estimasi_selesai=t_selesai,
                 dibuat_oleh=p["dibuat_oleh"],
+                kode_proyek=p.get("kode_proyek") or f"PRJ-LMG-{p['id']:03d}",
+                kode_akses=p.get("kode_akses") or f"PJ-{p['id']:05d}",
                 is_published=True
             ))
         db.commit()
