@@ -337,14 +337,11 @@ export const apiService = {
 
   // Fetch Pimpinan aggregate analytics (Matriks OPD, EWS, Sentimen, IKM, Rekomendasi)
   async getPimpinanAnalytics(): Promise<any | null> {
-    const token = safeGetStorage('civictrack_token');
-    if (!token) return null;
+    const headers = getAuthHeaders();
+    if (!headers['Authorization']) return null;
     try {
       const res = await fetch(`${BASE_URL}/stats/pimpinan-analytics`, {
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
       });
       if (!res.ok) return null;
       return await res.json();

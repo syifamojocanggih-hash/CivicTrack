@@ -560,7 +560,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           </div>
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {alertsList.map((alert) => {
+          {alertsList.map((alert: any) => {
             const isCritical = alert.level === 'critical';
             const isWarning = alert.level === 'warning';
             return (

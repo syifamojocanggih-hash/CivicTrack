@@ -573,14 +573,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     }
   }, []);
 
-  // 2. Periodic Live Real-time Telemetry Simulator
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setLiveTelemetryTick((t) => t + 1);
-    }, 12000);
-    return () => clearInterval(timer);
-  }, []);
-
   // Projects with calculated real-time distances
   const enrichedProjects = useMemo(() => {
     return liveProjects.map((p) => {
