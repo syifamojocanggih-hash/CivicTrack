@@ -1,11 +1,19 @@
+import re
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from app.models.user import UserRole
 
 class UserRegisterRequest(BaseModel):
     nama: str = Field(..., min_length=2, max_length=150)
     email: EmailStr
-    password: str = Field(..., min_length=6, max_length=100)
+    password: str = Field(..., min_length=8, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        if not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
+            raise ValueError("Kata sandi minimal 8 karakter dan harus mengandung kombinasi huruf dan angka.")
+        return v
 
 class UserLoginRequest(BaseModel):
     email: str = Field(..., description="Email atau Username pengguna")

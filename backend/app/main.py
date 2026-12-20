@@ -52,13 +52,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 # Pastikan folder uploads tersedia dan dimount sebagai static files
-upload_path = os.path.join(os.getcwd(), settings.UPLOAD_DIR)
-os.makedirs(upload_path, exist_ok=True)
+upload_path = os.path.abspath(os.path.join(os.getcwd(), settings.UPLOAD_DIR))
+os.makedirs(upload_path, mode=0o755, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=upload_path), name="uploads")
 
 # Pendaftaran Seluruh Router API v1 (12 Fitur PRD)

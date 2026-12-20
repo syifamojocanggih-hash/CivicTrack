@@ -212,7 +212,7 @@ def get_projects(
             jalur_terdampak=p.jalur_terdampak,
             lead_time_hari=p.lead_time_hari,
             kode_proyek=p.kode_proyek,
-            kode_akses=p.kode_akses if is_privileged else None,
+            kode_akses=p.kode_akses if _can_view_access_code(current_user, p.dinas_id) else None,
             pejabat_pembuat_komitmen=p.pejabat_pembuat_komitmen,
             kontraktor_pelaksana=p.kontraktor_pelaksana,
             konsultan_pengawas=p.konsultan_pengawas,
@@ -300,14 +300,35 @@ def verify_project_access(
     _verify_access_failures.pop(lock_key, None)
     _verify_access_lockouts.pop(lock_key, None)
 
-    proyek_detail = _build_project_detail(proyek.id, db, is_privileged=True)
+    proyek_detail = _build_project_detail(
+        proyek.id,
+        db,
+        is_privileged=True,
+        can_view_access_code=True,
+    )
     return ProjectVerifyAccessResponse(
         success=True,
         message="Otorisasi berhasil. Lembar kerja penanggung jawab proyek dibuka.",
         proyek=proyek_detail
     )
 
-def _build_project_detail(id: int, db: Session, is_privileged: bool = False) -> ProyekResponse:
+def _can_view_access_code(current_user: Optional[User], target_dinas_id: Optional[int]) -> bool:
+    """kode_akses hanya boleh dilihat pimpinan_instansi atau admin_dinas pemilik proyek tersebut."""
+    if not current_user:
+        return False
+    if current_user.role == UserRole.pimpinan_instansi:
+        return True
+    if current_user.role == UserRole.admin_dinas and current_user.dinas_id is not None:
+        return current_user.dinas_id == target_dinas_id
+    return False
+
+
+def _build_project_detail(
+    id: int,
+    db: Session,
+    is_privileged: bool = False,
+    can_view_access_code: bool = False,
+) -> ProyekResponse:
     proyek = db.query(Proyek).filter(Proyek.id == id).first()
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
@@ -321,7 +342,7 @@ def _build_project_detail(id: int, db: Session, is_privileged: bool = False) -> 
     ).filter(RatingKepuasan.proyek_id == proyek.id).first()
 
     response = ProyekResponse.model_validate(proyek)
-    if not is_privileged:
+    if not can_view_access_code:
         response.kode_akses = None
     response.rata_rata_rating = float(rating_stats[0]) if rating_stats[0] is not None else None
     response.jumlah_rating = int(rating_stats[1]) if rating_stats[1] is not None else 0
@@ -340,7 +361,14 @@ def get_project_detail(
     is_privileged = bool(
         current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi)
     )
-    return _build_project_detail(id, db, is_privileged=is_privileged)
+    proyek = db.query(Proyek).filter(Proyek.id == id).first()
+    can_view_code = _can_view_access_code(current_user, proyek.dinas_id if proyek else None)
+    return _build_project_detail(
+        id,
+        db,
+        is_privileged=is_privileged,
+        can_view_access_code=can_view_code,
+    )
 
 @router.post("", response_model=ProyekResponse, status_code=status.HTTP_201_CREATED)
 def create_project(

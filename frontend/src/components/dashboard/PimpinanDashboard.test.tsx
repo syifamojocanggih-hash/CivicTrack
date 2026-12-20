@@ -12,6 +12,7 @@ vi.mock('../../services/api', () => ({
     getAllReports: vi.fn().mockResolvedValue([]),
     getAllReviews: vi.fn().mockResolvedValue([]),
     getEvaluations: vi.fn().mockResolvedValue([]),
+    getPimpinanAnalytics: vi.fn().mockResolvedValue(null),
   },
 }));
 
@@ -20,6 +21,7 @@ vi.mock('../../services/api', () => ({
 describe('PimpinanDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(apiService.getPimpinanAnalytics).mockResolvedValue(null);
   });
 
   it('renders "Sebaran Wilayah" data correctly for normal data', async () => {
@@ -66,6 +68,27 @@ describe('PimpinanDashboard', () => {
       total_proyek: 10, total_anggaran: 1000000000, rasio_penyerapan_persen: 50, total_warga_terdaftar: 50, total_dinas_terlibat: 5, total_aduan: 2,
     } as any);
 
+    vi.mocked(apiService.getPimpinanAnalytics).mockResolvedValue({
+      total_pagu: 1000000000,
+      realisasi_anggaran: 500000000,
+      rasio_penyerapan_persen: 50,
+      total_aduan: 2,
+      aduan_ditangani: 2,
+      persentase_respon_aduan: 100,
+      indeks_kepuasan_masyarakat: 4.5,
+      total_ulasan: 5,
+      opd_matrix: [
+        { id: 1, kode: 'PU', nama_dinas: 'Dinas PU', kepala_dinas: 'Kepala A', total_proyek: 2, total_anggaran: 200000000, realisasi_anggaran: 150000000, proyek_on_track: 2, proyek_terlambat: 0, proyek_selesai: 1, aduan_total: 1, aduan_selesai: 1, rata_rata_rating: 4.5, skor_kinerja: 91.8 },
+        { id: 2, kode: 'CK', nama_dinas: 'Dinas CK', kepala_dinas: 'Kepala B', total_proyek: 2, total_anggaran: 200000000, realisasi_anggaran: 180000000, proyek_on_track: 2, proyek_terlambat: 0, proyek_selesai: 1, aduan_total: 1, aduan_selesai: 1, rata_rata_rating: 4.8, skor_kinerja: 96.2 },
+        { id: 3, kode: 'LH', nama_dinas: 'Dinas LH', kepala_dinas: 'Kepala C', total_proyek: 2, total_anggaran: 200000000, realisasi_anggaran: 100000000, proyek_on_track: 2, proyek_terlambat: 0, proyek_selesai: 0, aduan_total: 0, aduan_selesai: 0, rata_rata_rating: 4.2, skor_kinerja: 88.5 },
+        { id: 4, kode: 'KS', nama_dinas: 'Dinas Kes', kepala_dinas: 'Kepala D', total_proyek: 2, total_anggaran: 200000000, realisasi_anggaran: 170000000, proyek_on_track: 2, proyek_terlambat: 0, proyek_selesai: 1, aduan_total: 0, aduan_selesai: 0, rata_rata_rating: 4.6, skor_kinerja: 93.4 },
+        { id: 5, kode: 'PD', nama_dinas: 'Dinas Pend', kepala_dinas: 'Kepala E', total_proyek: 2, total_anggaran: 200000000, realisasi_anggaran: 190000000, proyek_on_track: 2, proyek_terlambat: 0, proyek_selesai: 2, aduan_total: 0, aduan_selesai: 0, rata_rata_rating: 4.7, skor_kinerja: 95 },
+      ],
+      ews_alerts: [],
+      sentiment_summary: { total_sampel: 0, positive_pct: 0, neutral_pct: 0, negative_pct: 0, positive_count: 0, neutral_count: 0, negative_count: 0 },
+      rekomendasi_kebijakan: [],
+    });
+
     render(
       <PimpinanDashboard
         currentUser={{ id: 1, role: 'pimpinan_instansi', nama: 'Bupati', email: 'test@banyuwangi.go.id' }}
@@ -75,11 +98,10 @@ describe('PimpinanDashboard', () => {
     );
 
     // Verify table header
-    expect(screen.getByText('Tabel Komparasi Efektivitas 5 Organisasi Perangkat Daerah (OPD)')).toBeInTheDocument();
-    expect(screen.getByText('Skor Kinerja')).toBeInTheDocument();
+    expect(await screen.findByText('Skor Kinerja')).toBeInTheDocument();
 
     // Verify decimal scores (e.g. 91.8, 96.2, 88.5, 93.4)
-    expect(screen.getByText('91.8')).toBeInTheDocument();
+    expect(await screen.findByText('91.8')).toBeInTheDocument();
     expect(screen.getByText('96.2')).toBeInTheDocument();
     expect(screen.getByText('88.5')).toBeInTheDocument();
     expect(screen.getByText('93.4')).toBeInTheDocument();
@@ -90,6 +112,27 @@ describe('PimpinanDashboard', () => {
     // Verify max score scale suffix
     const maxScoreBadges = screen.getAllByText('/ 100');
     expect(maxScoreBadges.length).toBe(5);
+  });
+
+  it('renders honest empty state when database has 0 projects and never leaks MOCK_DINAS_KINERJA', async () => {
+    vi.mocked(apiService.getPimpinanAnalytics).mockResolvedValue({
+      total_pagu: 0, realisasi_anggaran: 0, rasio_penyerapan_persen: 0,
+      total_aduan: 0, aduan_ditangani: 0, persentase_respon_aduan: 0,
+      indeks_kepuasan_masyarakat: 0, total_ulasan: 0,
+      opd_matrix: [], ews_alerts: [],
+      sentiment_summary: { total_sampel: 0, positive_pct: 0, neutral_pct: 0, negative_pct: 0, positive_count: 0, neutral_count: 0, negative_count: 0 },
+      rekomendasi_kebijakan: [],
+    });
+
+    render(
+      <PimpinanDashboard
+        currentUser={{ id: 1, role: 'pimpinan_instansi', nama: 'Bupati', email: 'test@banyuwangi.go.id' }}
+        projects={[]}
+        activeSection="kinerja_dinas"
+      />
+    );
+
+    expect(await screen.findByText(/Belum ada data proyek OPD di database/i)).toBeInTheDocument();
   });
 
   it('renders "Lead Time Advantage" early-warning metrics panel correctly', async () => {

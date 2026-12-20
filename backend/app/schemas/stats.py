@@ -83,3 +83,55 @@ class LeadTimeAdvantageResponse(BaseModel):
     breakdown_priority: NotificationPriorityBreakdown
     total_notifikasi_terkirim: int
     tren_lead_time_per_bulan: List[LeadTimeTrendMonth]
+
+
+class DinasKinerjaStat(BaseModel):
+    id: int
+    kode: str
+    nama_dinas: str
+    kepala_dinas: str
+    total_proyek: int
+    total_anggaran: Decimal
+    realisasi_anggaran: Decimal
+    proyek_on_track: int
+    proyek_terlambat: int
+    proyek_selesai: int
+    aduan_total: int
+    aduan_selesai: int
+    rata_rata_rating: float
+    skor_kinerja: float
+
+
+class ExecutiveAlertStat(BaseModel):
+    id: str
+    level: str
+    dinas: str
+    title: str
+    deskripsi: str
+    rekomendasi: str
+    skor_urgensi: int
+
+
+class SentimentSummaryStat(BaseModel):
+    total_sampel: int
+    positive_pct: float
+    neutral_pct: float
+    negative_pct: float
+    positive_count: int
+    neutral_count: int
+    negative_count: int
+
+
+class PimpinanAnalyticsResponse(BaseModel):
+    total_pagu: Decimal
+    realisasi_anggaran: Decimal
+    rasio_penyerapan_persen: float
+    total_aduan: int
+    aduan_ditangani: int
+    persentase_respon_aduan: float
+    indeks_kepuasan_masyarakat: float
+    total_ulasan: int
+    opd_matrix: List[DinasKinerjaStat]
+    ews_alerts: List[ExecutiveAlertStat]
+    sentiment_summary: SentimentSummaryStat
+    rekomendasi_kebijakan: List[str]

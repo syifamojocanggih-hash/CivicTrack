@@ -80,7 +80,7 @@ def test_register_duplicate_email_rejected(client):
     payload_duplikat = {
         "nama": "Hacker Impersonator",
         "email": "UNIK.PENDAFTAR@example.com",
-        "password": "new_password_attack",
+        "password": "new_password_attack1",
         "role": "pimpinan_instansi"
     }
     res2 = client.post("/api/v1/auth/register", json=payload_duplikat)

@@ -28,7 +28,6 @@ import type {
   RatingUlasanItem,
   EvaluasiResponseItem,
 } from '../../types';
-import { MOCK_DINAS_KINERJA, MOCK_EXECUTIVE_ALERTS } from '../../data/dashboardMockData';
 import { MiniMapOverview } from './MiniMapOverview';
 import { apiService } from '../../services/api';
 
@@ -64,6 +63,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   const [liveReports, setLiveReports] = useState<LaporanAduan[]>([]);
   const [liveReviews, setLiveReviews] = useState<RatingUlasanItem[]>([]);
   const [liveEvaluations, setLiveEvaluations] = useState<EvaluasiResponseItem[]>([]);
+  const [pimpinanAnalytics, setPimpinanAnalytics] = useState<any | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState<boolean>(true);
   const [searchKecamatan, setSearchKecamatan] = useState<string>('');
   const [filterHanyaAdaProyek, setFilterHanyaAdaProyek] = useState<boolean>(false);
@@ -78,8 +78,9 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       typeof apiService.getAllReports === 'function' ? apiService.getAllReports() : Promise.resolve([]),
       typeof apiService.getAllReviews === 'function' ? apiService.getAllReviews() : Promise.resolve([]),
       typeof apiService.getEvaluations === 'function' ? apiService.getEvaluations() : Promise.resolve([]),
+      typeof apiService.getPimpinanAnalytics === 'function' ? apiService.getPimpinanAnalytics() : Promise.resolve(null),
     ])
-      .then(([wStats, rStats, ltStats, reportsRes, reviewsRes, evalsRes]) => {
+      .then(([wStats, rStats, ltStats, reportsRes, reviewsRes, evalsRes, analyticsRes]) => {
         if (wStats && Array.isArray(wStats)) {
           setWilayahStats(wStats);
         }
@@ -97,6 +98,9 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         }
         if (Array.isArray(evalsRes)) {
           setLiveEvaluations(evalsRes);
+        }
+        if (analyticsRes) {
+          setPimpinanAnalytics(analyticsRes);
         }
       })
       .catch((err) => {
@@ -128,10 +132,19 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
     };
   }, [projects.length]);
 
-  // Dynamically derive OPD performance matrix from live projects, reports, and reviews
+  // Prefer backend-aggregated OPD performance matrix; no static mock fallback when empty
   const dinasList: DinasKinerjaItem[] = useMemo(() => {
+    if (pimpinanAnalytics?.opd_matrix && Array.isArray(pimpinanAnalytics.opd_matrix)) {
+      return pimpinanAnalytics.opd_matrix.map((d: any) => ({
+        ...d,
+        total_anggaran: Number(d.total_anggaran) || 0,
+        realisasi_anggaran: Number(d.realisasi_anggaran) || 0,
+        rata_rata_rating: Number(d.rata_rata_rating) || 0,
+        skor_kinerja: Number(d.skor_kinerja) || 0,
+      }));
+    }
     if (!projects || projects.length === 0) {
-      return MOCK_DINAS_KINERJA;
+      return [];
     }
 
     const grouped = new Map<string, {
@@ -222,12 +235,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         skor_kinerja: Math.min(100, Math.max(0, skorKinerja)),
       };
     });
-  }, [projects, liveReports, liveReviews]);
+  }, [pimpinanAnalytics, projects, liveReports, liveReviews]);
 
-  // Dynamically derive Early Warning alerts from projects and high-urgency evaluations
+  // Prefer backend-aggregated EWS alerts; no static mock fallback when empty
   const alertsList = useMemo(() => {
+    if (pimpinanAnalytics?.ews_alerts && Array.isArray(pimpinanAnalytics.ews_alerts)) {
+      return pimpinanAnalytics.ews_alerts;
+    }
     if ((!projects || projects.length === 0) && liveEvaluations.length === 0) {
-      return MOCK_EXECUTIVE_ALERTS;
+      return [];
     }
 
     const alerts: Array<{
@@ -279,7 +295,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       });
 
     return alerts;
-  }, [projects, liveEvaluations]);
+  }, [pimpinanAnalytics, projects, liveEvaluations]);
 
   // Filtered kecamatan for Tab Sebaran Wilayah
   const displayedKecamatan = useMemo(() => {
@@ -304,35 +320,61 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   const realisasiPersen = totalPaguDaerah > 0 ? ((totalRealisasiDaerah / totalPaguDaerah) * 100).toFixed(1) : '0.0';
 
   // Real statistics from ringkasan kabupaten
-  const displayTotalPagu = ringkasanKabupaten
+  const displayTotalPagu = pimpinanAnalytics
+    ? (Number(pimpinanAnalytics.total_pagu) / 1000000000).toFixed(1)
+    : ringkasanKabupaten
     ? (Number(ringkasanKabupaten.total_anggaran) / 1000000000).toFixed(1)
     : (totalPaguDaerah / 1000000000).toFixed(1);
 
-  const displayRealisasi = ringkasanKabupaten
+  const displayRealisasi = pimpinanAnalytics
+    ? (Number(pimpinanAnalytics.realisasi_anggaran) / 1000000000).toFixed(1)
+    : ringkasanKabupaten
     ? (Number(ringkasanKabupaten.estimasi_penyerapan_anggaran) / 1000000000).toFixed(1)
     : (totalRealisasiDaerah / 1000000000).toFixed(1);
 
-  const displayRealisasiPersen = ringkasanKabupaten
+  const displayRealisasiPersen = pimpinanAnalytics
+    ? Number(pimpinanAnalytics.rasio_penyerapan_persen).toFixed(1)
+    : ringkasanKabupaten
     ? ringkasanKabupaten.rasio_penyerapan_persen.toFixed(1)
     : realisasiPersen;
 
-  const totalAduanDaerah =
-    projects.length > 0 ? liveReports.length : dinasList.reduce((acc, d) => acc + d.aduan_total, 0);
-  const totalAduanSelesai =
-    projects.length > 0
-      ? liveReports.filter((r) => r.status === 'selesai' || r.status === 'diproses').length
-      : dinasList.reduce((acc, d) => acc + d.aduan_selesai, 0);
-  const penyelesaianAduanPersen =
-    totalAduanDaerah > 0 ? ((totalAduanSelesai / totalAduanDaerah) * 100).toFixed(1) : '0.0';
+  const totalAduanDaerah = pimpinanAnalytics
+    ? Number(pimpinanAnalytics.total_aduan)
+    : projects.length > 0
+    ? liveReports.length
+    : dinasList.reduce((acc, d) => acc + d.aduan_total, 0);
+  const totalAduanSelesai = pimpinanAnalytics
+    ? Number(pimpinanAnalytics.aduan_ditangani)
+    : projects.length > 0
+    ? liveReports.filter((r) => r.status === 'selesai' || r.status === 'diproses').length
+    : dinasList.reduce((acc, d) => acc + d.aduan_selesai, 0);
+  const penyelesaianAduanPersen = pimpinanAnalytics
+    ? Number(pimpinanAnalytics.persentase_respon_aduan).toFixed(1)
+    : totalAduanDaerah > 0
+    ? ((totalAduanSelesai / totalAduanDaerah) * 100).toFixed(1)
+    : '0.0';
 
-  const avgRatingDaerah =
-    liveReviews.length > 0
-      ? (liveReviews.reduce((acc, r) => acc + r.bintang, 0) / liveReviews.length).toFixed(2)
-      : dinasList.length > 0
-      ? (dinasList.reduce((acc, d) => acc + d.rata_rata_rating, 0) / dinasList.length).toFixed(2)
-      : '0.00';
+  const avgRatingDaerah = pimpinanAnalytics
+    ? Number(pimpinanAnalytics.indeks_kepuasan_masyarakat).toFixed(2)
+    : liveReviews.length > 0
+    ? (liveReviews.reduce((acc, r) => acc + r.bintang, 0) / liveReviews.length).toFixed(2)
+    : dinasList.length > 0
+    ? (dinasList.reduce((acc, d) => acc + d.rata_rata_rating, 0) / dinasList.length).toFixed(2)
+    : '0.00';
 
   const sentimentSummary = useMemo(() => {
+    if (pimpinanAnalytics?.sentiment_summary) {
+      const s = pimpinanAnalytics.sentiment_summary;
+      return {
+        totalSampel: Number(s.total_sampel) || 0,
+        positivePct: Number(s.positive_pct || 0).toFixed(1),
+        neutralPct: Number(s.neutral_pct || 0).toFixed(1),
+        negativePct: Number(s.negative_pct || 0).toFixed(1),
+        positiveCount: Number(s.positive_count) || 0,
+        neutralCount: Number(s.neutral_count) || 0,
+        negativeCount: Number(s.negative_count) || 0,
+      };
+    }
     const totalReviewsCount = liveReviews.length;
     const totalReportsCount = liveReports.length;
     const totalSampel = totalReviewsCount + totalReportsCount;
@@ -357,7 +399,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       neutralCount,
       negativeCount,
     };
-  }, [liveReviews, liveReports]);
+  }, [pimpinanAnalytics, liveReviews, liveReports]);
 
   const handleExportPDF = () => {
     window.print();
@@ -588,7 +630,13 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCE0E6]">
-                {dinasList.map((dinas) => {
+                {dinasList.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-6 text-center text-sm text-[#6C757D]">
+                      Belum ada data proyek OPD di database untuk ditampilkan pada Matriks Kinerja.
+                    </td>
+                  </tr>
+                ) : dinasList.map((dinas) => {
                   const serapanPersen = dinas.total_anggaran > 0 ? ((dinas.realisasi_anggaran / dinas.total_anggaran) * 100).toFixed(0) : '0';
                   const aduanPersen = dinas.aduan_total > 0 ? ((dinas.aduan_selesai / dinas.aduan_total) * 100).toFixed(0) : '100';
 

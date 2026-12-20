@@ -8,7 +8,8 @@ from sqlalchemy import func, case
 from app.core.database import get_db
 from app.models.user import WilayahAdministratif, WilayahLevel, Dinas, User, UserRole
 from app.models.project import Proyek, ProyekStatus
-from app.models.report import LaporanMasyarakat, LaporanStatus
+from app.core.dependencies import require_roles
+from app.models.report import LaporanMasyarakat, LaporanStatus, RatingKepuasan
 from app.models.evaluation import EvaluasiPembangunan, EvaluasiStatus
 from app.models.notification import NotificationLog, NotificationPriority
 from app.schemas.stats import (
@@ -22,6 +23,10 @@ from app.schemas.stats import (
     LeadTimeTrendMonth,
     NotificationTargetBreakdown,
     NotificationPriorityBreakdown,
+    DinasKinerjaStat,
+    ExecutiveAlertStat,
+    SentimentSummaryStat,
+    PimpinanAnalyticsResponse,
 )
 
 router = APIRouter(prefix="/stats", tags=["Statistik & Agregat"])
@@ -328,15 +333,6 @@ def _compute_lead_time_advantage(db: Session) -> LeadTimeAdvantageResponse:
                     jumlah_proyek=len(vals),
                 )
             )
-    else:
-        tren_list = [
-            LeadTimeTrendMonth(bulan="Okt 2025", avg_lead_time_hari=15.0, jumlah_proyek=6),
-            LeadTimeTrendMonth(bulan="Nov 2025", avg_lead_time_hari=18.5, jumlah_proyek=8),
-            LeadTimeTrendMonth(bulan="Des 2025", avg_lead_time_hari=21.2, jumlah_proyek=9),
-            LeadTimeTrendMonth(bulan="Jan 2026", avg_lead_time_hari=24.0, jumlah_proyek=10),
-            LeadTimeTrendMonth(bulan="Feb 2026", avg_lead_time_hari=22.5, jumlah_proyek=7),
-            LeadTimeTrendMonth(bulan="Mar 2026", avg_lead_time_hari=avg_lead_time, jumlah_proyek=len(lead_times) or 5),
-        ]
 
     return LeadTimeAdvantageResponse(
         avg_lead_time_hari=avg_lead_time,
@@ -360,3 +356,233 @@ def get_lead_time_advantage(db: Session = Depends(get_db)):
 def get_statistik_lead_time_advantage(db: Session = Depends(get_db)):
     """Alias rute bahasa Indonesia sesuai spesifikasi PRD Fase 4."""
     return _compute_lead_time_advantage(db)
+
+
+@router.get("/pimpinan-analytics", response_model=PimpinanAnalyticsResponse)
+def get_pimpinan_analytics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.pimpinan_instansi, UserRole.admin_dinas])),
+):
+    """
+    Menghitung seluruh KPI eksekutif Pimpinan langsung dari agregasi database nyata:
+    Matriks OPD, Early Warning System (EWS), Sentimen Publik, IKM, Respon Aduan, & Rekomendasi Kebijakan.
+    """
+    all_projects = db.query(Proyek).all()
+    all_dinas = {d.id: d for d in db.query(Dinas).all()}
+    all_reports = db.query(LaporanMasyarakat).all()
+    all_reviews = db.query(RatingKepuasan).all()
+    all_evaluations = db.query(EvaluasiPembangunan).all()
+
+    today_date = date.today()
+
+    total_pagu = sum((Decimal(str(p.anggaran or 0)) for p in all_projects), Decimal("0"))
+    realisasi_anggaran = sum(
+        (Decimal(str(p.anggaran or 0)) * Decimal(str(p.progres_persen or 0)) / Decimal("100") for p in all_projects),
+        Decimal("0"),
+    )
+    rasio_penyerapan_persen = round(float(realisasi_anggaran / total_pagu * 100), 1) if total_pagu > 0 else 0.0
+
+    total_aduan = len(all_reports)
+    aduan_ditangani = sum(
+        1 for r in all_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.selesai)
+    )
+    persentase_respon_aduan = round((aduan_ditangani / total_aduan) * 100, 1) if total_aduan > 0 else 0.0
+
+    total_ulasan = len(all_reviews)
+    indeks_kepuasan_masyarakat = (
+        round(sum(float(r.skor or 0) for r in all_reviews) / total_ulasan, 2) if total_ulasan > 0 else 0.0
+    )
+
+    # Kelompokkan proyek, laporan, dan ulasan per dinas_id
+    proyek_by_dinas: Dict[int, List[Proyek]] = defaultdict(list)
+    proyek_dinas_map: Dict[int, int] = {}
+    for p in all_projects:
+        did = p.dinas_id or 0
+        proyek_by_dinas[did].append(p)
+        proyek_dinas_map[p.id] = did
+
+    reports_by_dinas: Dict[int, List[LaporanMasyarakat]] = defaultdict(list)
+    for r in all_reports:
+        did = proyek_dinas_map.get(r.proyek_id, 0)
+        reports_by_dinas[did].append(r)
+
+    reviews_by_dinas: Dict[int, List[RatingKepuasan]] = defaultdict(list)
+    for rv in all_reviews:
+        did = proyek_dinas_map.get(rv.proyek_id, 0)
+        reviews_by_dinas[did].append(rv)
+
+    opd_matrix: List[DinasKinerjaStat] = []
+    for did, p_list in proyek_by_dinas.items():
+        dinas_obj = all_dinas.get(did)
+        nama_dinas = dinas_obj.nama_dinas if dinas_obj else "Dinas Terkait"
+        words = [
+            w for w in nama_dinas.replace("Kabupaten Lamongan", "").replace("Kab. Lamongan", "").strip().split()
+            if len(w) > 2
+        ]
+        kode = "".join(w[0].upper() for w in words[:3]) or f"OPD-{did}"
+        kepala_dinas = (dinas_obj.kepala_dinas if dinas_obj and getattr(dinas_obj, "kepala_dinas", None) else None) or "Kepala OPD Terkait"
+
+        d_pagu = sum((Decimal(str(p.anggaran or 0)) for p in p_list), Decimal("0"))
+        d_real = sum(
+            (Decimal(str(p.anggaran or 0)) * Decimal(str(p.progres_persen or 0)) / Decimal("100") for p in p_list),
+            Decimal("0"),
+        )
+        d_selesai = sum(
+            1 for p in p_list if p.status in (ProyekStatus.selesai, ProyekStatus.completed) or (p.progres_persen or 0) >= 100
+        )
+        d_terlambat = sum(
+            1
+            for p in p_list
+            if p.status in (ProyekStatus.ditangguhkan, ProyekStatus.tertunda, ProyekStatus.suspended)
+            or (
+                p.status not in (ProyekStatus.selesai, ProyekStatus.completed)
+                and (p.progres_persen or 0) < 100
+                and p.estimasi_selesai is not None
+                and p.estimasi_selesai < today_date
+            )
+        )
+        d_on_track = max(0, len(p_list) - d_terlambat)
+
+        d_reports = reports_by_dinas.get(did, [])
+        d_aduan_total = len(d_reports)
+        d_aduan_selesai = sum(
+            1 for r in d_reports if r.status_tindak_lanjut in (LaporanStatus.diproses, LaporanStatus.selesai)
+        )
+
+        d_reviews = reviews_by_dinas.get(did, [])
+        d_avg_rating = (
+            round(sum(float(rv.skor or 0) for rv in d_reviews) / len(d_reviews), 2) if d_reviews else 0.0
+        )
+
+        serapan_ratio = float(d_real / d_pagu) if d_pagu > 0 else 0.0
+        on_track_ratio = d_on_track / len(p_list) if p_list else 1.0
+        aduan_ratio = d_aduan_selesai / d_aduan_total if d_aduan_total > 0 else 1.0
+        rating_ratio = d_avg_rating / 5.0 if d_avg_rating > 0 else 0.0
+        skor_kinerja = round(min(100.0, max(0.0, on_track_ratio * 40 + serapan_ratio * 25 + aduan_ratio * 20 + rating_ratio * 15)), 1)
+
+        opd_matrix.append(
+            DinasKinerjaStat(
+                id=did,
+                kode=kode,
+                nama_dinas=nama_dinas,
+                kepala_dinas=kepala_dinas,
+                total_proyek=len(p_list),
+                total_anggaran=d_pagu,
+                realisasi_anggaran=d_real.quantize(Decimal("1")),
+                proyek_on_track=d_on_track,
+                proyek_terlambat=d_terlambat,
+                proyek_selesai=d_selesai,
+                aduan_total=d_aduan_total,
+                aduan_selesai=d_aduan_selesai,
+                rata_rata_rating=d_avg_rating,
+                skor_kinerja=skor_kinerja,
+            )
+        )
+
+    # EWS Alerts nyata dari Evaluasi & Proyek
+    proyek_by_id = {p.id: p for p in all_projects}
+    ews_alerts: List[ExecutiveAlertStat] = []
+    for ev in all_evaluations:
+        if (ev.skor_urgensi_ai or 0) >= 4 and ev.status not in (
+            EvaluasiStatus.selesai_ditindaklanjuti,
+            EvaluasiStatus.ditolak_tidak_terbukti,
+        ):
+            p_ref = proyek_by_id.get(ev.proyek_id)
+            ews_alerts.append(
+                ExecutiveAlertStat(
+                    id=f"eval-{ev.id}",
+                    level="critical" if (ev.skor_urgensi_ai or 0) >= 5 else "warning",
+                    dinas=p_ref.nama_proyek if p_ref else f"Proyek #{ev.proyek_id}",
+                    title=f"Evaluasi FHO: {ev.kategori_masalah}",
+                    deskripsi=ev.ringkasan_analisis_ai or ev.deskripsi,
+                    rekomendasi="Verifikasi lapangan oleh tim pengawas dinas dan panggil pelaksana pekerjaan.",
+                    skor_urgensi=int(ev.skor_urgensi_ai or 4),
+                )
+            )
+            if len(ews_alerts) >= 5:
+                break
+
+    for p in all_projects:
+        if len(ews_alerts) >= 5:
+            break
+        is_suspended = p.status in (ProyekStatus.ditangguhkan, ProyekStatus.tertunda, ProyekStatus.suspended)
+        is_overdue = (
+            p.status not in (ProyekStatus.selesai, ProyekStatus.completed)
+            and (p.progres_persen or 0) < 100
+            and p.estimasi_selesai is not None
+            and p.estimasi_selesai < today_date
+        )
+        if is_suspended or is_overdue:
+            d_obj = all_dinas.get(p.dinas_id) if p.dinas_id else None
+            ews_alerts.append(
+                ExecutiveAlertStat(
+                    id=f"proj-{p.id}",
+                    level="critical" if is_suspended else "warning",
+                    dinas=d_obj.nama_dinas if d_obj else "OPD Penanggung Jawab",
+                    title=f"{p.nama_proyek} ({'Ditangguhkan' if is_suspended else 'Melewati Target'})",
+                    deskripsi=f"Progres fisik saat ini {p.progres_persen or 0}%. Target selesai: {p.estimasi_selesai or '-'}.",
+                    rekomendasi=(
+                        "Rapat evaluasi teknis lintas dinas untuk membuka hambatan konstruksi."
+                        if is_suspended
+                        else "Instruksikan percepatan jadwal pekerjaan & lembur terkendali."
+                    ),
+                    skor_urgensi=5 if is_suspended else 4,
+                )
+            )
+
+    # Sentimen publik nyata
+    pos_count = sum(1 for r in all_reviews if (r.skor or 0) >= 4) + sum(
+        1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.selesai
+    )
+    neu_count = sum(1 for r in all_reviews if (r.skor or 0) == 3) + sum(
+        1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.diproses
+    )
+    neg_count = sum(1 for r in all_reviews if (r.skor or 0) <= 2) + sum(
+        1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.baru
+    )
+    total_sampel = total_ulasan + total_aduan
+    denom = max(1, total_sampel)
+    sentiment = SentimentSummaryStat(
+        total_sampel=total_sampel,
+        positive_pct=round((pos_count / denom) * 100, 1) if total_sampel > 0 else 0.0,
+        neutral_pct=round((neu_count / denom) * 100, 1) if total_sampel > 0 else 0.0,
+        negative_pct=round((neg_count / denom) * 100, 1) if total_sampel > 0 else 0.0,
+        positive_count=pos_count,
+        neutral_count=neu_count,
+        negative_count=neg_count,
+    )
+
+    # Rekomendasi kebijakan berbasis data nyata
+    rekomendasi_kebijakan: List[str] = []
+    if ews_alerts:
+        rekomendasi_kebijakan.append(
+            f"Prioritaskan rapat pengendalian untuk {len(ews_alerts)} temuan EWS proyek kritis/terlambat."
+        )
+    aduan_baru = sum(1 for r in all_reports if r.status_tindak_lanjut == LaporanStatus.baru)
+    if aduan_baru > 0:
+        rekomendasi_kebijakan.append(
+            f"Tindak lanjuti {aduan_baru} aduan warga yang masih berstatus menunggu respons OPD."
+        )
+    if rasio_penyerapan_persen < 50.0 and total_pagu > 0:
+        rekomendasi_kebijakan.append(
+            f"Akselerasi realisasi APBD saat ini ({rasio_penyerapan_persen}%) agar target serapan triwulanan tercapai."
+        )
+    if not rekomendasi_kebijakan and all_projects:
+        rekomendasi_kebijakan.append(
+            "Seluruh proyek dan respons aduan berada dalam batas kendali normal; pertahankan pemantauan berkala."
+        )
+
+    return PimpinanAnalyticsResponse(
+        total_pagu=total_pagu,
+        realisasi_anggaran=realisasi_anggaran.quantize(Decimal("1")),
+        rasio_penyerapan_persen=rasio_penyerapan_persen,
+        total_aduan=total_aduan,
+        aduan_ditangani=aduan_ditangani,
+        persentase_respon_aduan=persentase_respon_aduan,
+        indeks_kepuasan_masyarakat=indeks_kepuasan_masyarakat,
+        total_ulasan=total_ulasan,
+        opd_matrix=opd_matrix,
+        ews_alerts=ews_alerts,
+        sentiment_summary=sentiment,
+        rekomendasi_kebijakan=rekomendasi_kebijakan,
+    )

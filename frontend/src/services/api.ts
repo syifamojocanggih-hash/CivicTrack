@@ -336,6 +336,25 @@ export const apiService = {
     }
   },
 
+  // Fetch Pimpinan aggregate analytics (Matriks OPD, EWS, Sentimen, IKM, Rekomendasi)
+  async getPimpinanAnalytics(): Promise<any | null> {
+    const token = safeGetStorage('civictrack_token');
+    if (!token) return null;
+    try {
+      const res = await fetch(`${BASE_URL}/stats/pimpinan-analytics`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (err) {
+      console.warn('Backend API /stats/pimpinan-analytics not reached:', err);
+      return null;
+    }
+  },
+
   // Fetch sub-wilayah / desa by level and parent_id (API-driven with GeoJSON fallback)
   async getWilayah(level?: string, parentId?: number): Promise<WilayahOptionItem[]> {
     try {

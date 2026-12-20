@@ -1,10 +1,11 @@
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password, create_access_token, create_refresh_token, decode_token
 from app.core.dependencies import get_current_user
+from app.core.limiter import limiter
 from app.models.user import User, UserRole
 from app.schemas.auth import UserRegisterRequest, UserLoginRequest, RefreshTokenRequest, TokenResponse, UserBrief
 from app.schemas.user import UserResponse
@@ -12,7 +13,8 @@ from app.schemas.user import UserResponse
 router = APIRouter(prefix="/auth", tags=["Autentikasi"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def register(request: Request, req: UserRegisterRequest, db: Session = Depends(get_db)):
     """Registrasi pengguna publik baru (role selalu dikunci ke 'warga' oleh server)."""
     clean_email = (req.email or "").strip().lower()
     clean_nama = (req.nama or "").strip()
@@ -49,7 +51,8 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
     )
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: UserLoginRequest, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def login(request: Request, req: UserLoginRequest, db: Session = Depends(get_db)):
     """Login dengan email/username dan password untuk mendapatkan JWT token."""
     clean_identifier = (req.email or "").strip().lower()
     

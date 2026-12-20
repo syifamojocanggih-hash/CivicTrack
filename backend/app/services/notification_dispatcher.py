@@ -29,6 +29,9 @@ def send_real_web_push(subscription: PushSubscription, payload: dict) -> bool:
             "auth": subscription.auth
         }
     }
+    if not settings.VAPID_PRIVATE_KEY or not settings.VAPID_PRIVATE_KEY.strip():
+        logger.debug("VAPID_PRIVATE_KEY belum dikonfigurasi; pengiriman Web Push dilewati.")
+        return False
     try:
         webpush(
             subscription_info=sub_data,

@@ -2,6 +2,7 @@ import json
 import logging
 import math
 import re
+import time
 from typing import Dict, Any, List, Optional, Tuple
 from decimal import Decimal
 import httpx
@@ -213,6 +214,21 @@ def _call_groq_chat(prompt: str, system_message: str = "Anda adalah asisten AI t
         if resp.status_code == 200:
             data = resp.json()
             return data["choices"][0]["message"]["content"]
+
+        if resp.status_code == 429:
+            retry_after_raw = resp.headers.get("Retry-After", "0")
+            try:
+                retry_after = float(retry_after_raw)
+            except ValueError:
+                retry_after = 0.0
+            logger.warning(f"Groq API terkena rate limit HTTP 429 (Retry-After={retry_after}s).")
+            if 0 < retry_after <= 2.0:
+                time.sleep(retry_after)
+                resp_retry = client.post(url, json=payload, headers=headers)
+                if resp_retry.status_code == 200:
+                    data = resp_retry.json()
+                    return data["choices"][0]["message"]["content"]
+            raise RuntimeError("Groq API rate limit (HTTP 429): batas permintaan tercapai.")
 
         # Jika response_format gagal validasi JSON pada model tertentu, coba ulang tanpa response_format
         if resp.status_code == 400 and ("json_validate_failed" in resp.text or "response_format" in resp.text or "must contain the word" in resp.text):
@@ -428,8 +444,12 @@ def generate_ai_alternative_routes(
         detour_candidates.append(("Pintas Jl. Cendrawasih (Utara)", (-7.1142, 112.4163), "bicycle"))
         detour_candidates.append(("Pintas Roda Dua (Andanwangi)", (-7.1245, 112.4140), "bicycle"))
 
+    osrm_deadline = time.monotonic() + 10.0
     evaluated_detours = []
     for label, via_pt, prof in detour_candidates:
+        if time.monotonic() >= osrm_deadline:
+            logger.warning("OSRM detour lookup mencapai batas total waktu 10 detik; hentikan kandidat sisa.")
+            break
         r = fetch_osrm_driving_route(p_orig[0], p_orig[1], p_dest[0], p_dest[1], via_lat=via_pt[0], via_lon=via_pt[1], profile=prof, timeout_sec=2.5)
         if r and r.get("coordinates") and len(r["coordinates"]) >= 4:
             crosses = check_route_crosses_closure(r["coordinates"], latitude, longitude, radius_meters=240)
