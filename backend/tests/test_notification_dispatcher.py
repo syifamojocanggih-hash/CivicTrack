@@ -249,15 +249,21 @@ def test_api_endpoints_cron_and_logs(client, db_session, base_setup):
     db_session.add(proyek)
     db_session.commit()
 
+    from app.core.security import create_access_token
+    admin = base_setup["admin"]
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token({'sub': admin.id, 'email': admin.email, 'role': admin.role.value})}"
+    }
+
     # Panggil cron API
-    res = client.post("/api/v1/proyek/cron/lifecycle-scheduler")
+    res = client.post("/api/v1/proyek/cron/lifecycle-scheduler", headers=admin_headers)
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "success"
     assert 9904 in data["transitioned_to_scheduled"]
 
     # Panggil notification logs API
-    logs_res = client.get("/api/v1/notifikasi/logs?proyek_id=9904")
+    logs_res = client.get("/api/v1/notifikasi/logs?proyek_id=9904", headers=admin_headers)
     assert logs_res.status_code == 200
     logs_data = logs_res.json()
     assert len(logs_data) > 0

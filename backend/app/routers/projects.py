@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, B
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_roles
+from app.core.dependencies import get_current_user, get_optional_current_user, require_roles
 from app.core.limiter import limiter, get_user_or_ip_key
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserRole, WilayahAdministratif, WilayahLevel, Dinas
@@ -117,13 +117,19 @@ def get_projects(
     q: Optional[str] = Query(None, description="Pencarian kata kunci nama proyek atau deskripsi"),
     page: int = Query(1, ge=1, description="Nomor halaman"),
     page_size: int = Query(10, ge=1, le=100, description="Jumlah item per halaman"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user)
 ):
     """
     Pencarian dan Filter Proyek Berjenjang.
     Menyaring data proyek berdasarkan lokasi wilayah, kategori, status, anggaran, dan kata kunci.
     """
+    is_privileged = bool(
+        current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi)
+    )
     query = db.query(Proyek)
+    if not is_privileged:
+        query = query.filter(Proyek.is_published == True)
 
     if wilayah_id:
         # Menangani hierarki wilayah: jika wilayah adalah kecamatan/kabupaten, ambil juga sub-wilayahnya
@@ -200,7 +206,7 @@ def get_projects(
             jalur_terdampak=p.jalur_terdampak,
             lead_time_hari=p.lead_time_hari,
             kode_proyek=p.kode_proyek,
-            kode_akses=p.kode_akses,
+            kode_akses=p.kode_akses if is_privileged else None,
             pejabat_pembuat_komitmen=p.pejabat_pembuat_komitmen,
             kontraktor_pelaksana=p.kontraktor_pelaksana,
             konsultan_pengawas=p.konsultan_pengawas,
@@ -288,21 +294,19 @@ def verify_project_access(
     _verify_access_failures.pop(lock_key, None)
     _verify_access_lockouts.pop(lock_key, None)
 
-    proyek_detail = get_project_detail(proyek.id, db)
+    proyek_detail = _build_project_detail(proyek.id, db, is_privileged=True)
     return ProjectVerifyAccessResponse(
         success=True,
         message="Otorisasi berhasil. Lembar kerja penanggung jawab proyek dibuka.",
         proyek=proyek_detail
     )
 
-@router.get("/{id}", response_model=ProyekResponse)
-def get_project_detail(id: int, db: Session = Depends(get_db)):
-    """
-    Mengambil detail lengkap proyek beserta linimasa tahapan (timeline)
-    dan galeri dokumentasi foto/video secara kronologis.
-    """
+def _build_project_detail(id: int, db: Session, is_privileged: bool = False) -> ProyekResponse:
     proyek = db.query(Proyek).filter(Proyek.id == id).first()
     if not proyek:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
+
+    if not proyek.is_published and not is_privileged:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
     rating_stats = db.query(
@@ -311,9 +315,26 @@ def get_project_detail(id: int, db: Session = Depends(get_db)):
     ).filter(RatingKepuasan.proyek_id == proyek.id).first()
 
     response = ProyekResponse.model_validate(proyek)
+    if not is_privileged:
+        response.kode_akses = None
     response.rata_rata_rating = float(rating_stats[0]) if rating_stats[0] is not None else None
     response.jumlah_rating = int(rating_stats[1]) if rating_stats[1] is not None else 0
     return response
+
+@router.get("/{id}", response_model=ProyekResponse)
+def get_project_detail(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user)
+):
+    """
+    Mengambil detail lengkap proyek beserta linimasa tahapan (timeline)
+    dan galeri dokumentasi foto/video secara kronologis.
+    """
+    is_privileged = bool(
+        current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi)
+    )
+    return _build_project_detail(id, db, is_privileged=is_privileged)
 
 @router.post("", response_model=ProyekResponse, status_code=status.HTTP_201_CREATED)
 def create_project(
@@ -446,7 +467,7 @@ def create_project(
         except Exception as e:
             logger.error(f"Gagal dispatch notifikasi planned_created: {e}")
 
-    detail_resp = get_project_detail(proyek.id, db)
+    detail_resp = _build_project_detail(proyek.id, db, is_privileged=True)
     # Tampilkan kode akses asli SATU KALI saat proyek baru dibuat agar admin dapat mencatatnya
     detail_resp.kode_akses = kode_akses
     return detail_resp
@@ -625,7 +646,7 @@ def update_project(
         except Exception as e:
             logger.error(f"Gagal dispatch notification dispatcher: {e}")
 
-    return get_project_detail(proyek.id, db)
+    return _build_project_detail(proyek.id, db, is_privileged=True)
 
 @router.post("/{id}/tahapan", response_model=TahapanResponse, status_code=status.HTTP_201_CREATED)
 def add_project_stage(
@@ -736,7 +757,8 @@ def delete_project(
 @router.post("/cron/lifecycle-scheduler")
 def trigger_project_lifecycle_scheduler(
     target_date: Optional[str] = Query(None, description="Opsional tanggal pengujian YYYY-MM-DD"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.admin_dinas, UserRole.pimpinan_instansi]))
 ):
     """
     Eksekusi cron harian / scheduled job untuk transisi status 'planned' -> 'scheduled'

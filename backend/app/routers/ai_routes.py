@@ -1,11 +1,12 @@
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_optional_current_user
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.project import Proyek
 from app.models.ai_route import RekomendasiRute, PrioritasRute
 from app.schemas.route import RekomendasiRuteResponse, GenerateRuteRequest
@@ -106,8 +107,18 @@ def generate_alternative_routes(
         req.origin_name or req.dest_name
     )
 
-    # Hanya bersihkan cache rute resmi master proyek jika yang di-trigger adalah rute default proyek
+    # Hanya admin dinas / pimpinan instansi yang boleh menimpa cache rute resmi proyek
     if not is_personal_simulation:
+        if not current_user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Harap masuk sebagai aparatur/admin dinas untuk memperbarui rute resmi proyek."
+            )
+        if current_user.role not in (UserRole.admin_dinas, UserRole.pimpinan_instansi):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Hanya admin dinas atau pimpinan instansi yang dapat memperbarui rute resmi proyek."
+            )
         db.query(RekomendasiRute).filter(RekomendasiRute.proyek_id == id).delete()
         db.commit()
 
@@ -164,7 +175,7 @@ def generate_alternative_routes(
                 koordinat_rute=item.get("koordinat_rute", []),
                 raw_response_ai=item,
                 is_valid=is_valid,
-                created_at=datetime.utcnow()
+                created_at=datetime.now(timezone.utc)
             )
             created_routes.append(res_obj)
         else:

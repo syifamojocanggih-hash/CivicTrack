@@ -4,8 +4,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
-from app.models.user import User
+from app.core.dependencies import get_current_user, require_roles
+from app.models.user import User, UserRole
 from app.models.project import Proyek
 from app.models.notification import SubscriptionNotifikasi, Notifikasi, NotificationLog, PushSubscription
 
@@ -158,7 +158,8 @@ def get_notification_logs(
     proyek_id: Optional[int] = Query(None),
     trigger_type: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.admin_dinas, UserRole.pimpinan_instansi]))
 ):
     """
     Mengambil riwayat log notifikasi (tabel notification_logs) untuk audit dan metrik pimpinan.

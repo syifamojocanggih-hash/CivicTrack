@@ -215,10 +215,10 @@ def test_ai_route_validation_and_public_filtering(client, db_session):
     }, headers=admin_headers)
     proyek_id = proj_res.json()["id"]
 
-    # Generate rute via endpoint
+    # Generate rute via endpoint (overwrite rute resmi butuh auth admin/pimpinan)
     gen_res = client.post(f"/api/v1/proyek/{proyek_id}/generate-rute", json={
         "catatan_penutupan": "Jalan ditutup total 2 minggu."
-    })
+    }, headers=admin_headers)
     assert gen_res.status_code == 200
     routes = gen_res.json()
     assert len(routes) == 3
