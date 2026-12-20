@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session, joinedload
@@ -7,8 +8,8 @@ from app.core.profanity import contains_profanity, sanitize_profanity
 from app.core.limiter import limiter
 from app.models.user import User, UserRole
 from app.models.project import Proyek
-from app.models.report import LaporanMasyarakat, LaporanStatus
-from app.schemas.report import LaporanCreate, LaporanTanggapi, LaporanResponse
+from app.models.report import LaporanMasyarakat, LaporanStatus, LaporanKategori
+from app.schemas.report import LaporanCreate, LaporanTanggapi, LaporanVerifikasiRequest, LaporanResponse
 
 router = APIRouter(tags=["Laporan Masyarakat"])
 
@@ -47,6 +48,7 @@ def submit_report(
     laporan = LaporanMasyarakat(
         proyek_id=id,
         user_id=current_user.id,
+        kategori=req.kategori,
         isi_laporan=cleaned_content,
         status_tindak_lanjut=LaporanStatus.baru
     )
@@ -172,5 +174,48 @@ def reply_report(
     db.commit()
     db.refresh(laporan)
 
+    return laporan
+
+
+@router.put("/laporan/{report_id}/verifikasi", response_model=LaporanResponse)
+def verify_report(
+    report_id: int,
+    req: LaporanVerifikasiRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.admin_dinas, UserRole.pimpinan_instansi])),
+):
+    """
+    Admin dinas pemilik proyek atau pimpinan memverifikasi aduan warga (terutama aduan keterlambatan).
+    Aduan yang belum terverifikasi tidak boleh mengubah status keterlambatan proyek.
+    """
+    if req.status_tindak_lanjut not in (LaporanStatus.terverifikasi, LaporanStatus.ditindaklanjuti, LaporanStatus.ditolak):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Status verifikasi harus berupa 'terverifikasi', 'ditindaklanjuti', atau 'ditolak'.",
+        )
+
+    laporan = db.query(LaporanMasyarakat).options(
+        joinedload(LaporanMasyarakat.proyek),
+        joinedload(LaporanMasyarakat.pelapor),
+        joinedload(LaporanMasyarakat.penanggap),
+    ).filter(LaporanMasyarakat.id == report_id).first()
+    if not laporan:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Laporan tidak ditemukan.")
+
+    if laporan.proyek:
+        ensure_dinas_ownership(
+            current_user,
+            laporan.proyek.dinas_id,
+            "Anda tidak memiliki wewenang memverifikasi pengaduan proyek milik dinas lain.",
+        )
+
+    laporan.status_tindak_lanjut = req.status_tindak_lanjut
+    laporan.tanggapan_dinas = req.tanggapan_dinas.strip()
+    laporan.ditanggapi_oleh = current_user.id
+    laporan.diverifikasi_oleh = current_user.id
+    laporan.diverifikasi_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(laporan)
     return laporan
 

@@ -1,22 +1,26 @@
 import logging
 import secrets
 import time
+from collections import defaultdict
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, BackgroundTasks
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, get_optional_current_user, require_roles, ensure_dinas_ownership
 from app.core.limiter import limiter, get_user_or_ip_key
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserRole, WilayahAdministratif, WilayahLevel, Dinas
-from app.models.project import Proyek, TahapanProgres, ProyekKategori, ProyekStatus
-from app.models.report import RatingKepuasan
+from app.models.project import Proyek, TahapanProgres, ProyekKategori, ProyekStatus, RiwayatRevisiJadwal, EskalasiKontraktor
+from app.models.report import RatingKepuasan, LaporanMasyarakat, LaporanKategori
 from app.schemas.project import (
     ProyekCreate, ProyekUpdate, ProyekResponse, ProyekListItem, PaginatedProyekResponse,
-    TahapanCreate, TahapanResponse, ProjectVerifyAccessRequest, ProjectVerifyAccessResponse
+    TahapanCreate, TahapanResponse, TahapanJadwalUpdate, RiwayatRevisiJadwalResponse,
+    EskalasiPublicSummary, ProjectVerifyAccessRequest, ProjectVerifyAccessResponse
 )
+from app.services.delay_service import evaluate_project_delay
 from app.services.notification_service import notify_project_subscribers, send_project_update_notifications
 from app.core.spatial import validate_coordinates_in_wilayah
 
@@ -175,6 +179,8 @@ def get_projects(
 
     project_ids = [p.id for p in projects]
     rating_map: Dict[int, tuple] = {}
+    stages_map: Dict[int, List[TahapanProgres]] = defaultdict(list)
+    aduan_delay_map: Dict[int, int] = {}
     if project_ids:
         rating_rows = db.query(
             RatingKepuasan.proyek_id,
@@ -185,10 +191,22 @@ def get_projects(
             row[0]: (float(row[1]) if row[1] is not None else None, int(row[2] or 0))
             for row in rating_rows
         }
+        all_stages = db.query(TahapanProgres).filter(TahapanProgres.proyek_id.in_(project_ids)).all()
+        for st in all_stages:
+            stages_map[st.proyek_id].append(st)
+        aduan_rows = db.query(
+            LaporanMasyarakat.proyek_id,
+            func.count(LaporanMasyarakat.id),
+        ).filter(
+            LaporanMasyarakat.proyek_id.in_(project_ids),
+            LaporanMasyarakat.kategori == LaporanKategori.keterlambatan,
+        ).group_by(LaporanMasyarakat.proyek_id).all()
+        aduan_delay_map = {row[0]: int(row[1] or 0) for row in aduan_rows}
 
     items = []
     for p in projects:
         avg_score, rating_count = rating_map.get(p.id, (None, 0))
+        delay_eval = evaluate_project_delay(p, stages_map.get(p.id, []))
 
         item = ProyekListItem(
             id=p.id,
@@ -227,7 +245,12 @@ def get_projects(
             nama_desa=p.desa.nama_wilayah if p.desa else None,
             nama_dinas=p.dinas.nama_dinas if p.dinas else None,
             rata_rata_rating=avg_score,
-            jumlah_rating=rating_count
+            jumlah_rating=rating_count,
+            status_keterlambatan=delay_eval.status_keterlambatan,
+            progres_rencana=delay_eval.progres_rencana,
+            selisih_progres=delay_eval.selisih_progres,
+            hari_terlambat=delay_eval.hari_terlambat,
+            jumlah_aduan_keterlambatan=aduan_delay_map.get(p.id, 0),
         )
         items.append(item)
 
@@ -346,6 +369,19 @@ def _build_project_detail(
         response.kode_akses = None
     response.rata_rata_rating = float(rating_stats[0]) if rating_stats[0] is not None else None
     response.jumlah_rating = int(rating_stats[1]) if rating_stats[1] is not None else 0
+    delay_eval = evaluate_project_delay(proyek, proyek.tahapan_list)
+    response.status_keterlambatan = delay_eval.status_keterlambatan
+    response.progres_rencana = delay_eval.progres_rencana
+    response.selisih_progres = delay_eval.selisih_progres
+    response.hari_terlambat = delay_eval.hari_terlambat
+    response.jumlah_aduan_keterlambatan = db.query(LaporanMasyarakat).filter(
+        LaporanMasyarakat.proyek_id == proyek.id,
+        LaporanMasyarakat.kategori == LaporanKategori.keterlambatan,
+    ).count()
+    esc_rows = db.query(EskalasiKontraktor).filter(
+        EskalasiKontraktor.proyek_id == proyek.id
+    ).order_by(EskalasiKontraktor.created_at.desc()).limit(10).all()
+    response.eskalasi_ringkasan = [EskalasiPublicSummary.model_validate(e) for e in esc_rows]
     return response
 
 @router.get("/{id}", response_model=ProyekResponse)
@@ -718,11 +754,25 @@ def add_project_stage(
             )
 
     old_progres_stage = proyek.progres_persen
+    prev_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
+
+    # Validasi total bobot tahapan proyek <= 100%
+    existing_bobot = sum(int(t.bobot_persen or 0) for t in (proyek.tahapan_list or []))
+    if existing_bobot + int(req.bobot_persen or 0) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Total bobot seluruh tahapan tidak boleh melebihi 100% (saat ini {existing_bobot}% + {req.bobot_persen}%)."
+        )
 
     tahap = TahapanProgres(
         proyek_id=proyek.id,
         nama_tahap=req.nama_tahap,
         progres_persen=req.progres_persen,
+        bobot_persen=req.bobot_persen,
+        tanggal_rencana_mulai=req.tanggal_rencana_mulai,
+        tanggal_rencana_selesai=req.tanggal_rencana_selesai,
+        tanggal_realisasi_mulai=req.tanggal_realisasi_mulai,
+        tanggal_realisasi_selesai=req.tanggal_realisasi_selesai,
         catatan=req.catatan.strip() if req.catatan else None,
         dicatat_oleh=current_user.id
     )
@@ -737,6 +787,8 @@ def add_project_stage(
 
     db.commit()
     db.refresh(tahap)
+    db.refresh(proyek)
+    new_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
 
     # Pemicu notifikasi otomatis via BackgroundTasks & Dispatcher
     pesan_notif = f"Pembaruan Proyek: Tahap '{req.nama_tahap}' dicatat. Progres '{proyek.nama_proyek}' mencapai {req.progres_persen}%."
@@ -746,6 +798,13 @@ def add_project_stage(
         pesan=pesan_notif,
         exclude_user_id=current_user.id
     )
+    if prev_delay.status_keterlambatan != "terlambat" and new_delay.status_keterlambatan == "terlambat":
+        background_tasks.add_task(
+            send_project_update_notifications,
+            proyek_id=proyek.id,
+            pesan=f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT (selisih progres {new_delay.selisih_progres}%).",
+            exclude_user_id=current_user.id,
+        )
 
     try:
         from app.services.notification_dispatcher import NotificationDispatcher
@@ -757,6 +816,149 @@ def add_project_stage(
         logger.error(f"Gagal dispatch milestone notification di tahapan: {e}")
 
     return tahap
+
+
+@router.put("/{id}/tahapan/{tahapan_id}/jadwal", response_model=TahapanResponse)
+def update_stage_schedule(
+    id: int,
+    tahapan_id: int,
+    req: TahapanJadwalUpdate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.admin_dinas, UserRole.pimpinan_instansi])),
+):
+    """
+    Perbarui jadwal rencana, bobot, atau realisasi tahapan proyek.
+    Jika tanggal rencana diubah setelah proyek berjalan, wajib menyertakan alasan >= 10 karakter
+    dan mencatat audit trail ke tabel riwayat_revisi_jadwal.
+    """
+    proyek = db.query(Proyek).filter(Proyek.id == id).first()
+    if not proyek:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
+
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Hanya admin dinas pemilik proyek yang berwenang mengubah jadwal tahapan ini.",
+    )
+
+    tahap = db.query(TahapanProgres).filter(
+        TahapanProgres.id == tahapan_id,
+        TahapanProgres.proyek_id == proyek.id,
+    ).first()
+    if not tahap:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tahapan proyek tidak ditemukan.")
+
+    if req.bobot_persen is not None:
+        other_bobot = sum(int(t.bobot_persen or 0) for t in (proyek.tahapan_list or []) if t.id != tahap.id)
+        if other_bobot + int(req.bobot_persen) > 100:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Total bobot tahapan tidak boleh melebihi 100% (tahap lain {other_bobot}% + {req.bobot_persen}%).",
+            )
+
+    new_ren_mulai = req.tanggal_rencana_mulai if req.tanggal_rencana_mulai is not None else tahap.tanggal_rencana_mulai
+    new_ren_selesai = req.tanggal_rencana_selesai if req.tanggal_rencana_selesai is not None else tahap.tanggal_rencana_selesai
+    if new_ren_mulai and new_ren_selesai and new_ren_selesai < new_ren_mulai:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="tanggal_rencana_selesai tidak boleh lebih awal dari tanggal_rencana_mulai.",
+        )
+
+    new_real_mulai = req.tanggal_realisasi_mulai if req.tanggal_realisasi_mulai is not None else tahap.tanggal_realisasi_mulai
+    new_real_selesai = req.tanggal_realisasi_selesai if req.tanggal_realisasi_selesai is not None else tahap.tanggal_realisasi_selesai
+    if new_real_mulai and new_real_selesai and new_real_selesai < new_real_mulai:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="tanggal_realisasi_selesai tidak boleh lebih awal dari tanggal_realisasi_mulai.",
+        )
+
+    rencana_changed = (
+        (req.tanggal_rencana_mulai is not None and req.tanggal_rencana_mulai != tahap.tanggal_rencana_mulai)
+        or (req.tanggal_rencana_selesai is not None and req.tanggal_rencana_selesai != tahap.tanggal_rencana_selesai)
+    )
+    if rencana_changed and proyek.status in (ProyekStatus.berjalan, ProyekStatus.in_progress):
+        clean_alasan = (req.alasan or "").strip()
+        if len(clean_alasan) < 10:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Perubahan tanggal rencana setelah proyek berjalan wajib menyertakan alasan minimal 10 karakter.",
+            )
+        revisi = RiwayatRevisiJadwal(
+            tahapan_id=tahap.id,
+            proyek_id=proyek.id,
+            tanggal_lama=f"{tahap.tanggal_rencana_mulai or '-'} s/d {tahap.tanggal_rencana_selesai or '-'}",
+            tanggal_baru=f"{new_ren_mulai or '-'} s/d {new_ren_selesai or '-'}",
+            alasan=clean_alasan,
+            diubah_oleh=current_user.id,
+            waktu=datetime.now(timezone.utc),
+        )
+        db.add(revisi)
+
+    prev_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
+
+    if req.bobot_persen is not None:
+        tahap.bobot_persen = req.bobot_persen
+    tahap.tanggal_rencana_mulai = new_ren_mulai
+    tahap.tanggal_rencana_selesai = new_ren_selesai
+    tahap.tanggal_realisasi_mulai = new_real_mulai
+    tahap.tanggal_realisasi_selesai = new_real_selesai
+
+    db.commit()
+    db.refresh(tahap)
+    db.refresh(proyek)
+    new_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
+
+    if prev_delay.status_keterlambatan != "terlambat" and new_delay.status_keterlambatan == "terlambat":
+        background_tasks.add_task(
+            send_project_update_notifications,
+            proyek_id=proyek.id,
+            pesan=f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT setelah pembaruan jadwal.",
+            exclude_user_id=current_user.id,
+        )
+
+    return tahap
+
+
+@router.get("/{id}/revisi-jadwal", response_model=List[RiwayatRevisiJadwalResponse])
+def get_schedule_revisions(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.admin_dinas, UserRole.pimpinan_instansi])),
+):
+    """Riwayat revisi jadwal tahapan proyek (terlihat oleh pimpinan dan admin dinas pemilik)."""
+    proyek = db.query(Proyek).filter(Proyek.id == id).first()
+    if not proyek:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
+
+    ensure_dinas_ownership(
+        current_user,
+        proyek.dinas_id,
+        "Anda tidak berwenang melihat riwayat revisi jadwal proyek dinas lain.",
+    )
+
+    rows = (
+        db.query(RiwayatRevisiJadwal)
+        .options(joinedload(RiwayatRevisiJadwal.tahapan), joinedload(RiwayatRevisiJadwal.pengubah))
+        .filter(RiwayatRevisiJadwal.proyek_id == id)
+        .order_by(RiwayatRevisiJadwal.waktu.desc())
+        .all()
+    )
+    return [
+        RiwayatRevisiJadwalResponse(
+            id=r.id,
+            tahapan_id=r.tahapan_id,
+            proyek_id=r.proyek_id,
+            nama_tahap=r.tahapan.nama_tahap if r.tahapan else None,
+            tanggal_lama=r.tanggal_lama,
+            tanggal_baru=r.tanggal_baru,
+            alasan=r.alasan,
+            diubah_oleh=r.diubah_oleh,
+            nama_pengubah=r.pengubah.nama if r.pengubah else None,
+            waktu=r.waktu,
+        )
+        for r in rows
+    ]
 
 @router.delete("/{id}", status_code=status.HTTP_200_OK)
 def delete_project(

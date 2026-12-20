@@ -1,10 +1,11 @@
 from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, ConfigDict
-from app.models.report import LaporanStatus
+from app.models.report import LaporanStatus, LaporanKategori
 from app.schemas.auth import PublicUserBrief
 
 class LaporanCreate(BaseModel):
+    kategori: LaporanKategori = LaporanKategori.umum
     isi_laporan: str = Field(..., max_length=2000, description="Isi laporan/keluhan masyarakat")
 
     @field_validator("isi_laporan")
@@ -35,15 +36,22 @@ class LaporanTanggapi(BaseModel):
             raise ValueError("Tanggapan dinas tidak boleh melebihi batas maksimum 2000 karakter.")
         return clean_text
 
+class LaporanVerifikasiRequest(BaseModel):
+    status_tindak_lanjut: LaporanStatus
+    tanggapan_dinas: str = Field(..., min_length=5, max_length=2000)
+
 class LaporanResponse(BaseModel):
     id: int
     proyek_id: int
     nama_proyek: Optional[str] = None
     user_id: int
+    kategori: LaporanKategori = LaporanKategori.umum
     isi_laporan: str
     status_tindak_lanjut: LaporanStatus
     tanggapan_dinas: Optional[str] = None
     ditanggapi_oleh: Optional[int] = None
+    diverifikasi_oleh: Optional[int] = None
+    diverifikasi_at: Optional[datetime] = None
     created_at: datetime
     pelapor: Optional[PublicUserBrief] = None
     penanggap: Optional[PublicUserBrief] = None

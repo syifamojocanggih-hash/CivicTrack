@@ -1,24 +1,148 @@
 from typing import Optional, List
 from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field, field_validator, ConfigDict
-from app.models.project import ProyekKategori, ProyekStatus, MediaType
+from app.core.config import settings
+from app.models.project import ProyekKategori, ProyekStatus, MediaType, JenisEskalasi, StatusEskalasi
 from app.schemas.wilayah import WilayahBrief
 from app.schemas.dinas import DinasResponse
+
+def _today_wib() -> date:
+    return datetime.now(ZoneInfo(settings.APP_TIMEZONE)).date()
 
 class TahapanBase(BaseModel):
     nama_tahap: str = Field(..., min_length=3, max_length=150)
     progres_persen: int = Field(..., ge=0, le=100)
+    bobot_persen: int = Field(0, ge=0, le=100)
+    tanggal_rencana_mulai: Optional[date] = None
+    tanggal_rencana_selesai: Optional[date] = None
+    tanggal_realisasi_mulai: Optional[date] = None
+    tanggal_realisasi_selesai: Optional[date] = None
     catatan: Optional[str] = None
+
+    @field_validator("tanggal_rencana_selesai")
+    @classmethod
+    def validate_rencana_dates(cls, v: Optional[date], info):
+        start = info.data.get("tanggal_rencana_mulai")
+        if v is not None and start is not None and v < start:
+            raise ValueError("tanggal_rencana_selesai tidak boleh lebih awal dari tanggal_rencana_mulai")
+        return v
+
+    @field_validator("tanggal_realisasi_mulai")
+    @classmethod
+    def validate_realisasi_mulai_not_future(cls, v: Optional[date]):
+        if v is not None and v > _today_wib():
+            raise ValueError("tanggal_realisasi_mulai tidak boleh berada di masa depan")
+        return v
+
+    @field_validator("tanggal_realisasi_selesai")
+    @classmethod
+    def validate_realisasi_selesai(cls, v: Optional[date], info):
+        if v is not None and v > _today_wib():
+            raise ValueError("tanggal_realisasi_selesai tidak boleh berada di masa depan")
+        start = info.data.get("tanggal_realisasi_mulai")
+        if v is not None and start is not None and v < start:
+            raise ValueError("tanggal_realisasi_selesai tidak boleh lebih awal dari tanggal_realisasi_mulai")
+        return v
 
 class TahapanCreate(TahapanBase):
     pass
+
+class TahapanJadwalUpdate(BaseModel):
+    bobot_persen: Optional[int] = Field(None, ge=0, le=100)
+    tanggal_rencana_mulai: Optional[date] = None
+    tanggal_rencana_selesai: Optional[date] = None
+    tanggal_realisasi_mulai: Optional[date] = None
+    tanggal_realisasi_selesai: Optional[date] = None
+    alasan: Optional[str] = None
+
+    @field_validator("tanggal_rencana_selesai")
+    @classmethod
+    def validate_upd_rencana(cls, v: Optional[date], info):
+        start = info.data.get("tanggal_rencana_mulai")
+        if v is not None and start is not None and v < start:
+            raise ValueError("tanggal_rencana_selesai tidak boleh lebih awal dari tanggal_rencana_mulai")
+        return v
+
+    @field_validator("tanggal_realisasi_mulai")
+    @classmethod
+    def validate_upd_real_mulai(cls, v: Optional[date]):
+        if v is not None and v > _today_wib():
+            raise ValueError("tanggal_realisasi_mulai tidak boleh berada di masa depan")
+        return v
+
+    @field_validator("tanggal_realisasi_selesai")
+    @classmethod
+    def validate_upd_real_selesai(cls, v: Optional[date], info):
+        if v is not None and v > _today_wib():
+            raise ValueError("tanggal_realisasi_selesai tidak boleh berada di masa depan")
+        start = info.data.get("tanggal_realisasi_mulai")
+        if v is not None and start is not None and v < start:
+            raise ValueError("tanggal_realisasi_selesai tidak boleh lebih awal dari tanggal_realisasi_mulai")
+        return v
 
 class TahapanResponse(TahapanBase):
     id: int
     proyek_id: int
     dicatat_oleh: int
     tanggal_pencatatan: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class RiwayatRevisiJadwalResponse(BaseModel):
+    id: int
+    tahapan_id: int
+    proyek_id: int
+    nama_tahap: Optional[str] = None
+    tanggal_lama: str
+    tanggal_baru: str
+    alasan: str
+    diubah_oleh: int
+    nama_pengubah: Optional[str] = None
+    waktu: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class EskalasiCreate(BaseModel):
+    aduan_id: Optional[int] = Field(None, gt=0)
+    tanggal: Optional[date] = None
+    jenis: JenisEskalasi = JenisEskalasi.teguran_lisan
+    catatan: str = Field(..., min_length=10, max_length=2000)
+    tenggat_respon: Optional[date] = None
+
+class EskalasiUpdate(BaseModel):
+    status: StatusEskalasi
+    respon_kontraktor: Optional[str] = Field(None, max_length=2000)
+    tanggal_respon: Optional[datetime] = None
+
+class EskalasiPublicSummary(BaseModel):
+    id: int
+    proyek_id: int
+    tanggal: date
+    jenis: JenisEskalasi
+    status: StatusEskalasi
+    tenggat_respon: Optional[date] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class EskalasiResponse(BaseModel):
+    id: int
+    proyek_id: int
+    nama_proyek: Optional[str] = None
+    kontraktor_pelaksana: Optional[str] = None
+    aduan_id: Optional[int] = None
+    dibuat_oleh: int
+    nama_pembuat: Optional[str] = None
+    tanggal: date
+    jenis: JenisEskalasi
+    catatan: str
+    tenggat_respon: Optional[date] = None
+    status: StatusEskalasi
+    respon_kontraktor: Optional[str] = None
+    tanggal_respon: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -206,6 +330,12 @@ class ProyekResponse(ProyekBase):
     dokumentasi_list: List[DokumentasiResponse] = []
     rata_rata_rating: Optional[float] = None
     jumlah_rating: int = 0
+    status_keterlambatan: str = "data_jadwal_belum_lengkap"
+    progres_rencana: Optional[float] = None
+    selisih_progres: Optional[float] = None
+    hari_terlambat: int = 0
+    jumlah_aduan_keterlambatan: int = 0
+    eskalasi_ringkasan: List[EskalasiPublicSummary] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -247,6 +377,11 @@ class ProyekListItem(BaseModel):
     nama_dinas: Optional[str] = None
     rata_rata_rating: Optional[float] = None
     jumlah_rating: int = 0
+    status_keterlambatan: str = "data_jadwal_belum_lengkap"
+    progres_rencana: Optional[float] = None
+    selisih_progres: Optional[float] = None
+    hari_terlambat: int = 0
+    jumlah_aduan_keterlambatan: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

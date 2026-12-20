@@ -135,3 +135,22 @@ class PimpinanAnalyticsResponse(BaseModel):
     ews_alerts: List[ExecutiveAlertStat]
     sentiment_summary: SentimentSummaryStat
     rekomendasi_kebijakan: List[str]
+
+
+class KeterlambatanGroupStat(BaseModel):
+    id: int
+    nama: str
+    total_proyek: int = 0
+    tepat_waktu: int = 0
+    berisiko: int = 0
+    terlambat: int = 0
+    selesai_tepat_waktu: int = 0
+    selesai_terlambat: int = 0
+    data_jadwal_belum_lengkap: int = 0
+
+
+class KeterlambatanStatsResponse(BaseModel):
+    total_proyek: int = 0
+    per_status: Dict[str, int]
+    per_dinas: List[KeterlambatanGroupStat]
+    per_kecamatan: List[KeterlambatanGroupStat]

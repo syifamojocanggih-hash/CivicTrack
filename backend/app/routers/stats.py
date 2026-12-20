@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, case
 from app.core.database import get_db
 from app.models.user import WilayahAdministratif, WilayahLevel, Dinas, User, UserRole
-from app.models.project import Proyek, ProyekStatus
+from app.models.project import Proyek, ProyekStatus, TahapanProgres
+from app.services.delay_service import evaluate_project_delay
 from app.core.dependencies import require_roles
 from app.models.report import LaporanMasyarakat, LaporanStatus, RatingKepuasan
 from app.models.evaluation import EvaluasiPembangunan, EvaluasiStatus
@@ -27,6 +28,8 @@ from app.schemas.stats import (
     ExecutiveAlertStat,
     SentimentSummaryStat,
     PimpinanAnalyticsResponse,
+    KeterlambatanGroupStat,
+    KeterlambatanStatsResponse,
 )
 
 router = APIRouter(prefix="/stats", tags=["Statistik & Agregat"])
@@ -502,31 +505,46 @@ def get_pimpinan_analytics(
             if len(ews_alerts) >= 5:
                 break
 
+    all_stages = db.query(TahapanProgres).all()
+    stages_by_proyek: Dict[int, List[TahapanProgres]] = defaultdict(list)
+    for st in all_stages:
+        stages_by_proyek[st.proyek_id].append(st)
+
     for p in all_projects:
         if len(ews_alerts) >= 5:
             break
         is_suspended = p.status in (ProyekStatus.ditangguhkan, ProyekStatus.tertunda, ProyekStatus.suspended)
-        is_overdue = (
-            p.status not in (ProyekStatus.selesai, ProyekStatus.completed)
-            and (p.progres_persen or 0) < 100
-            and p.estimasi_selesai is not None
-            and p.estimasi_selesai < today_date
-        )
-        if is_suspended or is_overdue:
+        delay_eval = evaluate_project_delay(p, stages_by_proyek.get(p.id, []))
+        is_delayed = delay_eval.status_keterlambatan in ("terlambat", "berisiko")
+        if is_suspended or is_delayed:
             d_obj = all_dinas.get(p.dinas_id) if p.dinas_id else None
+            is_crit = is_suspended or delay_eval.status_keterlambatan == "terlambat"
+            status_label = (
+                "Ditangguhkan"
+                if is_suspended
+                else ("Terlambat" if delay_eval.status_keterlambatan == "terlambat" else "Berisiko")
+            )
             ews_alerts.append(
                 ExecutiveAlertStat(
                     id=f"proj-{p.id}",
-                    level="critical" if is_suspended else "warning",
+                    level="critical" if is_crit else "warning",
                     dinas=d_obj.nama_dinas if d_obj else "OPD Penanggung Jawab",
-                    title=f"{p.nama_proyek} ({'Ditangguhkan' if is_suspended else 'Melewati Target'})",
-                    deskripsi=f"Progres fisik saat ini {p.progres_persen or 0}%. Target selesai: {p.estimasi_selesai or '-'}.",
+                    title=f"{p.nama_proyek} ({status_label})",
+                    deskripsi=(
+                        f"Progres aktual {p.progres_persen or 0}%"
+                        + (f" vs rencana {delay_eval.progres_rencana}% (selisih {delay_eval.selisih_progres}%)." if delay_eval.progres_rencana is not None else ".")
+                        + (f" Terlambat {delay_eval.hari_terlambat} hari." if delay_eval.hari_terlambat > 0 else "")
+                    ),
                     rekomendasi=(
                         "Rapat evaluasi teknis lintas dinas untuk membuka hambatan konstruksi."
                         if is_suspended
-                        else "Instruksikan percepatan jadwal pekerjaan & lembur terkendali."
+                        else (
+                            "Terbitkan eskalasi teguran ke kontraktor pelaksana & audit jadwal lapangan."
+                            if delay_eval.status_keterlambatan == "terlambat"
+                            else "Tingkatkan pengawasan mingguan agar selisih progres tidak melebar."
+                        )
                     ),
-                    skor_urgensi=5 if is_suspended else 4,
+                    skor_urgensi=5 if is_crit else 4,
                 )
             )
 
@@ -585,4 +603,80 @@ def get_pimpinan_analytics(
         ews_alerts=ews_alerts,
         sentiment_summary=sentiment,
         rekomendasi_kebijakan=rekomendasi_kebijakan,
+    )
+
+
+@router.get("/keterlambatan", response_model=KeterlambatanStatsResponse)
+def get_keterlambatan_statistics(db: Session = Depends(get_db)):
+    """
+    Agregasi statistik pemantauan keterlambatan proyek di backend:
+    jumlah per status keterlambatan, per dinas, dan per kecamatan.
+    """
+    all_projects = db.query(Proyek).filter(Proyek.is_published == True).all()
+    all_dinas = {d.id: d.nama_dinas for d in db.query(Dinas).all()}
+    all_kecamatan = {
+        w.id: w.nama_wilayah
+        for w in db.query(WilayahAdministratif).filter(WilayahAdministratif.level == WilayahLevel.kecamatan).all()
+    }
+    all_stages = db.query(TahapanProgres).all()
+    stages_by_proyek: Dict[int, List[TahapanProgres]] = defaultdict(list)
+    for st in all_stages:
+        stages_by_proyek[st.proyek_id].append(st)
+
+    status_counts: Dict[str, int] = {
+        "tepat_waktu": 0,
+        "berisiko": 0,
+        "terlambat": 0,
+        "selesai_tepat_waktu": 0,
+        "selesai_terlambat": 0,
+        "data_jadwal_belum_lengkap": 0,
+        "tidak_dihitung": 0,
+    }
+    dinas_agg: Dict[int, Dict[str, int]] = {}
+    kec_agg: Dict[int, Dict[str, int]] = {}
+
+    for did, dname in all_dinas.items():
+        dinas_agg[did] = {
+            "id": did,
+            "nama": dname,
+            "total_proyek": 0,
+            "tepat_waktu": 0,
+            "berisiko": 0,
+            "terlambat": 0,
+            "selesai_tepat_waktu": 0,
+            "selesai_terlambat": 0,
+            "data_jadwal_belum_lengkap": 0,
+        }
+    for wid, wname in all_kecamatan.items():
+        kec_agg[wid] = {
+            "id": wid,
+            "nama": wname,
+            "total_proyek": 0,
+            "tepat_waktu": 0,
+            "berisiko": 0,
+            "terlambat": 0,
+            "selesai_tepat_waktu": 0,
+            "selesai_terlambat": 0,
+            "data_jadwal_belum_lengkap": 0,
+        }
+
+    for p in all_projects:
+        ev = evaluate_project_delay(p, stages_by_proyek.get(p.id, []))
+        st_code = ev.status_keterlambatan
+        status_counts[st_code] = status_counts.get(st_code, 0) + 1
+
+        if p.dinas_id in dinas_agg:
+            dinas_agg[p.dinas_id]["total_proyek"] += 1
+            if st_code in dinas_agg[p.dinas_id]:
+                dinas_agg[p.dinas_id][st_code] += 1
+        if p.wilayah_id in kec_agg:
+            kec_agg[p.wilayah_id]["total_proyek"] += 1
+            if st_code in kec_agg[p.wilayah_id]:
+                kec_agg[p.wilayah_id][st_code] += 1
+
+    return KeterlambatanStatsResponse(
+        total_proyek=len(all_projects),
+        per_status=status_counts,
+        per_dinas=[KeterlambatanGroupStat(**v) for v in dinas_agg.values() if v["total_proyek"] > 0],
+        per_kecamatan=[KeterlambatanGroupStat(**v) for v in kec_agg.values() if v["total_proyek"] > 0],
     )
