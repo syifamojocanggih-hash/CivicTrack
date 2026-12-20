@@ -32,6 +32,9 @@ export const OpenDataModal: React.FC<OpenDataModalProps> = ({
     };
   }, [isOpen, onClose]);
 
+  const originBase = typeof window !== 'undefined' ? window.location.origin : '';
+  const apiBase = `${originBase}/api/v1`;
+
   if (!isOpen) return null;
 
   const handleDownloadJSON = () => {
@@ -85,9 +88,9 @@ export const OpenDataModal: React.FC<OpenDataModalProps> = ({
                 Endpoint REST API Publik (Bebas Akses Tanpa API Key):
               </h4>
               <div className="bg-slate-900 text-slate-100 p-3 sm:p-3.5 rounded-xl text-xs font-mono overflow-x-auto space-y-1.5 scrollbar-thin">
-                <div className="text-emerald-400">GET http://localhost:8000/api/v1/open-data/proyek</div>
-                <div className="text-slate-400">GET http://localhost:8000/api/v1/open-data/proyek/geojson</div>
-                <div className="text-blue-400">GET http://localhost:8000/api/v1/stats/summary</div>
+                <div className="text-emerald-400">GET {apiBase}/open-data/proyek</div>
+                <div className="text-slate-400">GET {apiBase}/open-data/proyek?format=geojson</div>
+                <div className="text-blue-400">GET {apiBase}/stats/dashboard</div>
               </div>
             </div>
 
@@ -109,7 +112,7 @@ export const OpenDataModal: React.FC<OpenDataModalProps> = ({
                 <Download className="w-4 h-4" /> Unduh Dataset JSON ({projects.length} Proyek)
               </button>
               <a
-                href="http://localhost:8000/docs"
+                href="/docs"
                 target="_blank"
                 rel="noreferrer"
                 className="w-full sm:w-auto px-4 py-2.5 bg-[#F5F7FA] hover:bg-[#DCE0E6] text-[#184C78] font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 border border-[#DCE0E6] text-center"

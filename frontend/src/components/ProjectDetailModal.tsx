@@ -708,40 +708,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Item 1: Video Drone / CCTV Progress */}
-                    <div className="bg-slate-900 rounded-xl overflow-hidden border border-slate-700 text-white shadow-sm flex flex-col">
-                      <div className="relative h-44 bg-black flex items-center justify-center group overflow-hidden">
-                        <video
-                          controls
-                          poster="https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?w=800&auto=format&fit=crop&q=80"
-                          className="w-full h-full object-cover"
-                        >
-                          <source src="https://assets.mixkit.co/videos/preview/mixkit-heavy-machinery-paving-a-new-road-43206-large.mp4" type="video/mp4" />
-                          Browser Anda tidak mendukung pemutar video HTML5.
-                        </video>
-                        <div className="absolute top-2 left-2 bg-red-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                          <span>Video Drone 4K</span>
-                        </div>
-                        <div className="absolute bottom-2 right-2 bg-black/70 text-white text-[10px] font-mono px-1.5 py-0.5 rounded">
-                          02:15
-                        </div>
-                      </div>
-                      <div className="p-3 bg-slate-800 text-xs flex-1 flex flex-col justify-between">
-                        <div>
-                          <span className="font-bold text-cyan-300 block">Inspeksi Udara &amp; Pemadatan Lapisan</span>
-                          <p className="text-[11px] text-slate-300 mt-1">
-                            Rekaman berkala pengawas lapangan untuk validasi bobot realisasi fisik mingguan.
-                          </p>
-                        </div>
-                        <div className="mt-2 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[10px] text-slate-400">
-                          <span>Diunggah: Tim Pengawas PUPR</span>
-                          <span>Format: MP4 (H.264)</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Items 2+: Foto Progres Konstruksi & Geotagging */}
+                    {/* Foto Progres Konstruksi & Geotagging */}
                     {galleryPhotos.map((photo) => (
                       <div key={photo.id} className="bg-white rounded-xl overflow-hidden border border-[#DCE0E6] shadow-sm flex flex-col">
                         <div className="relative h-44 bg-slate-100 overflow-hidden">

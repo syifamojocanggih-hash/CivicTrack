@@ -31,9 +31,13 @@ const CIVIC_STEPS = [
   },
 ];
 
-export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ onExploreClick }) => {
+export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onExploreClick }) => {
   const [activeStep, setActiveStep] = useState<number>(0);
-  const currentStep = CIVIC_STEPS[activeStep] || CIVIC_STEPS[0];
+  const resolvedSteps =
+    steps && steps.length >= 4
+      ? steps.map((s, idx) => ({ num: idx + 1, title: s.title, desc: s.description }))
+      : CIVIC_STEPS;
+  const currentStep = resolvedSteps[activeStep] || resolvedSteps[0];
 
   const renderStepVisual = (stepIdx: number) => {
     switch (stepIdx) {
@@ -181,7 +185,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ onExploreC
             style={{ width: `${activeStep * 25}%` }}
           />
 
-          {CIVIC_STEPS.map((step, idx) => {
+          {resolvedSteps.map((step, idx) => {
             const isCurrent = idx === activeStep;
             const isPast = idx < activeStep;
             return (

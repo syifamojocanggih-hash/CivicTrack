@@ -423,16 +423,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       setRouteVehicleType(overrideVehicleType);
     }
 
-    setTimeout(() => {
-      const res = generateLamonganRouteConsultation(
-        q,
-        projId,
-        vehType,
-        projects
-      );
-      setRouteAnalysisResult(res);
-      setIsAnalyzingRoute(false);
-    }, 600);
+    const res = generateLamonganRouteConsultation(
+      q,
+      projId,
+      vehType,
+      projects
+    );
+    setRouteAnalysisResult(res);
+    setIsAnalyzingRoute(false);
   };
 
   const handleResetRouteConsultation = () => {

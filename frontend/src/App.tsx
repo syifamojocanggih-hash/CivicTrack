@@ -50,26 +50,30 @@ export function App() {
     try {
       const savedUser = localStorage.getItem('civictrack_user');
       if (savedUser) return JSON.parse(savedUser);
-    } catch {}
+    } catch { }
     return null;
   });
   const [currentView, setCurrentView] = useState<CurrentView>(getInitialView);
   const [authNotice, setAuthNotice] = useState<string>('');
   const [postLoginRedirect, setPostLoginRedirect] = useState<'dashboard' | 'map-explorer' | null>(null);
+  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
 
   const syncLiveProjects = useCallback(() => {
     apiService.getProjects().then((res) => {
+      setIsOfflineMode(!res.isFromBackend);
       if (res.isFromBackend && res.projects.length > 0) {
         setProjects(res.projects);
         try {
           localStorage.setItem('civictrack_all_projects', JSON.stringify(res.projects));
-        } catch {}
+        } catch { }
       }
-    }).catch(() => {});
+    }).catch(() => {
+      setIsOfflineMode(true);
+    });
 
     apiService.getStats().then((resStats) => {
       setStats(resStats);
-    }).catch(() => {});
+    }).catch(() => { });
   }, []);
 
   // Sync projects and stats from backend on mount, plus restore database user session
@@ -86,7 +90,7 @@ export function App() {
             setCurrentUser(user);
             try {
               localStorage.setItem('civictrack_user', JSON.stringify(user));
-            } catch {}
+            } catch { }
           } else {
             localStorage.removeItem('civictrack_token');
             localStorage.removeItem('civictrack_user');
@@ -107,7 +111,7 @@ export function App() {
         localStorage.removeItem('civictrack_all_projects');
         localStorage.setItem('civictrack_dataset_version', 'v2026_35_projects');
       }
-    } catch {}
+    } catch { }
 
     syncLiveProjects();
   }, [syncLiveProjects]);
@@ -158,10 +162,10 @@ export function App() {
       const next = prev.some((p) => p.id === newProject.id) ? prev : [newProject, ...prev];
       try {
         localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
-    apiService.getStats().then((resStats) => setStats(resStats)).catch(() => {});
+    apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
   };
 
   const handleProjectUpdated = (updatedProject: ProyekItem) => {
@@ -171,13 +175,13 @@ export function App() {
       const next = [mergedItem, ...prev.filter((p) => p.id !== updatedProject.id)];
       try {
         localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
     if (selectedProject && selectedProject.id === updatedProject.id) {
       setSelectedProject((prev) => (prev ? { ...prev, ...updatedProject } : null));
     }
-    apiService.getStats().then((resStats) => setStats(resStats)).catch(() => {});
+    apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
   };
 
   // Listener sinkronisasi live global (Live Sync)
@@ -195,13 +199,13 @@ export function App() {
         const next = prev.filter((p) => p.id !== deletedId);
         try {
           localStorage.setItem('civictrack_all_projects', JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
       if (selectedProject && selectedProject.id === deletedId) {
         setSelectedProject(null);
       }
-      apiService.getStats().then((resStats) => setStats(resStats)).catch(() => {});
+      apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
     };
 
     window.addEventListener('civictrack_project_updated', handleGlobalLiveSync as EventListener);
@@ -320,7 +324,7 @@ export function App() {
     setCurrentUser(user);
     try {
       localStorage.setItem('civictrack_user', JSON.stringify(user));
-    } catch {}
+    } catch { }
     if (postLoginRedirect === 'map-explorer') {
       navigateToView('map-explorer');
       setPostLoginRedirect(null);
@@ -366,7 +370,12 @@ export function App() {
 
   const handleOpenFeature = (featureId: string) => {
     if (featureId === 'ai') {
-      setAIRouteModal({ isOpen: true, projectName: 'Pelebaran Jalan Utama Kota' });
+      const targetProj = projects[0] || null;
+      setAIRouteModal({
+        isOpen: true,
+        projectName: targetProj ? targetProj.nama_proyek : 'Rekomendasi Rute Pembangunan',
+        project: targetProj,
+      });
     } else if (featureId === 'open') {
       setIsOpenDataModalOpen(true);
     } else if (featureId === 'map') {
@@ -379,7 +388,7 @@ export function App() {
       if (!currentUser) {
         handleOpenAuth('register');
       } else {
-        alert(`Notifikasi pembaruan aktif untuk akun ${currentUser.nama}!`);
+        navigateToView('dashboard');
       }
     }
   };
@@ -450,21 +459,33 @@ export function App() {
             onOpenAIRoute={(name, proj) => handleOpenAIRoute(name, proj)}
           />
 
-          {/* ── HERO ── */}
-          <HeroSection
-            onOpenNearbyMap={handleCekDisekitarAction}
-            onOpenDashboard={handleOpenDashboard}
-            onOpenAuth={(mode = 'login') => handleOpenAuth(mode)}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            onSearchSubmit={handleSearchSubmit}
-            onSelectChip={handleSelectChip}
-            onSelectProject={(proj) => setSelectedProject(proj)}
-            projects={projects}
-          />
+          {isOfflineMode && (
+            <div
+              role="status"
+              className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs font-medium text-center"
+            >
+              Mode Offline / Data Contoh: Server backend belum terhubung, menampilkan data cadangan lokal.
+            </div>
+          )}
 
-          {/* ── STAT STRIP ── */}
-          <StatStrip stats={stats} />
+          {/* ── ABOVE-THE-FOLD: HERO + STAT STRIP FIT 100% VIEWPORT ── */}
+          <div className="lg:min-h-[calc(100dvh-64px)] flex flex-col">
+            {/* ── HERO ── */}
+            <HeroSection
+              onOpenNearbyMap={handleCekDisekitarAction}
+              onOpenDashboard={handleOpenDashboard}
+              onOpenAuth={(mode = 'login') => handleOpenAuth(mode)}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              onSearchSubmit={handleSearchSubmit}
+              onSelectChip={handleSelectChip}
+              onSelectProject={(proj) => setSelectedProject(proj)}
+              projects={projects}
+            />
+
+            {/* ── STAT STRIP ── */}
+            <StatStrip stats={stats} />
+          </div>
 
           {/* ── FEATURES ── */}
           <FeaturesSection
