@@ -57,6 +57,7 @@ import {
   getProjectEffectiveCode,
   getProjectEffectivePin,
 } from '../utils/projectTechnicalData';
+import { calculateDistanceKm } from '../utils/spatial';
 
 // Bounding box resmi gabungan seluruh 27 Kecamatan di Kab. Lamongan (dihitung dari poligon GeoJSON BPS/BIG)
 const ALL_LAMONGAN_BOUNDS: L.LatLngBoundsExpression = [
@@ -73,19 +74,6 @@ interface PublicMapExplorerProps {
   onOpenAIRoute: (projectName: string, project?: ProyekItem) => void;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   initialProjectId?: number | null;
-}
-
-// Calculate Haversine distance in kilometers
-function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Earth radius in km
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Number((R * c).toFixed(1));
 }
 
 // Menghitung sisa hari hingga tanggal mulai rencana (Early-Warning Lead Time)
@@ -218,6 +206,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'berjalan' | 'selesai' | 'scheduled' | 'planned'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number>(initialProjectId || 1);
+  const selectedProjectIdRef = useRef<number>(selectedProjectId);
+  useEffect(() => {
+    selectedProjectIdRef.current = selectedProjectId;
+  }, [selectedProjectId]);
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(!!initialProjectId);
   const [bookmarkedIds, setBookmarkedIds] = useState<number[]>([]);
 
@@ -399,7 +391,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       const deletedId = e.detail?.projectId;
       if (!deletedId) return;
       setLiveProjects((prev) => prev.filter((p) => p.id !== deletedId));
-      if (selectedProjectId === deletedId) {
+      if (selectedProjectIdRef.current === deletedId) {
         setIsDetailPanelOpen(false);
       }
     };

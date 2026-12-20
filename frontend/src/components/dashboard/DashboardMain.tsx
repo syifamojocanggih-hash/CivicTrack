@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 import { WargaDashboard } from './WargaDashboard';
@@ -56,8 +56,11 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
     } catch {}
   }, [activeNavSection]);
 
-  // Reset section only when role switches
+  // Reset section only when role actually switches (keep persisted section across reload)
+  const prevRoleRef = useRef<UserRole>(currentUser.role);
   useEffect(() => {
+    if (prevRoleRef.current === currentUser.role) return;
+    prevRoleRef.current = currentUser.role;
     const defaultSec = getDefaultSection(currentUser.role);
     setActiveNavSection(defaultSec);
     try {
@@ -86,6 +89,8 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
         return 'Sebaran Wilayah & Rekapitulasi Agregat';
       case 'sentimen_ai':
         return 'Analisis Aspirasi Publik (Groq AI)';
+      case 'lead_time':
+        return 'Lead Time Advantage & Peringatan Dini';
       case 'laporan_eksekutif':
         return 'Pusat Unduh Laporan Eksekutif Daerah';
       case 'proyek':
