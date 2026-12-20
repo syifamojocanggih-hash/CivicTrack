@@ -45,7 +45,7 @@ CivicTrack/
 │   │   ├── seed.sql            # Data awal 27 kecamatan, 5 OPD, 35+ proyek & 31 akun demo
 │   │   └── migrations/         # Skrip migrasi SQL
 │   ├── scripts/                # Utilitas inisialisasi & reset database
-│   ├── tests/                  # 59 automated tests (Pytest)
+│   ├── backend/tests/            # Automated tests (Pytest)
 │   └── requirements.txt
 ├── frontend/                   # SPA React 19 + TypeScript + Tailwind CSS v4 + Vite 8
 │   ├── public/                 # Aset publik, logo CivicTrack, manifest PWA & service worker
@@ -76,10 +76,10 @@ docker compose up -d --build
 > **Catatan:** Di Windows, Anda juga dapat menjalankan skrip [`scripts/start_project.bat`](scripts/start_project.bat). Jika terdapat penambahan paket baru di `requirements.txt` atau `package.json`, selalu jalankan ulang dengan flag `--build`.
 
 Setelah semua container aktif, akses layanan pada alamat berikut:
-- **Frontend Web:** `http://localhost:5173`
+- **Frontend Web (Docker):** `http://localhost:5173` (untuk `npm run dev` lokal via `start.ps1`: `http://localhost:5175`)
 - **Backend API & Swagger Docs:** `http://localhost:8000/docs`
 - **phpMyAdmin (Database GUI):** `http://localhost:8081`
-- **MySQL Server:** `localhost:3307` (`civictrack_db`, user: `root`, pass: `root`)
+- **MySQL Server:** `localhost:3307` (Docker) / `localhost:3306` (Laragon/lokal) (`civictrack_db`, user: `root`)
 
 ---
 
@@ -126,7 +126,7 @@ npm install
 npm run dev
 ```
 
-Buka browser dan akses `http://localhost:5173`.
+Buka browser dan akses `http://localhost:5175` (atau `http://localhost:5173` bila port berbeda). Anda juga dapat menjalankan backend, frontend, dan MySQL sekaligus dari root repositori dengan `npm run dev`.
 
 ---
 
@@ -148,7 +148,7 @@ Seluruh akun demo standar di bawah ini menggunakan kata sandi: **`password123`**
 | **Penanggung Jawab Proyek** (`admin_dinas`) | `pj.proyek@civictrack.demo` | Penanggung jawab proyek lapangan (Verifikasi kode akses proyek) |
 | **Pimpinan Instansi** (`pimpinan_instansi`) | `pimpinan.lamongan@civictrack.demo` | Bappeda / Sekda (Matriks OPD, EWS, audit cacat fisik) |
 
-> **Catatan Keamanan:** Registrasi publik (`POST /api/v1/auth/register`) selalu menetapkan peran `warga`. Akun berprivilese (`admin_dinas`, `pimpinan_instansi`) hanya dibuat melalui skrip seed/CLI. Untuk merotasi kode akses proyek penanggung jawab menjadi hash `bcrypt` acak minimal 8 karakter, jalankan `python backend/scripts/rotate_project_access_codes.py`.
+> **Catatan Keamanan & Alias Peran:** Registrasi publik (`POST /api/v1/auth/register`) selalu menetapkan peran `warga`. Akun berprivilese (`admin_dinas`, `pimpinan_instansi`) hanya dibuat melalui skrip seed/CLI. Di UI/dokumentasi lama, istilah `penanggung_jawab` dipetakan ke peran kanonik `admin_dinas`, dan `aparatur_pemerintah` dipetakan ke `pimpinan_instansi`. Untuk merotasi kode akses proyek penanggung jawab menjadi hash `bcrypt` acak minimal 8 karakter, jalankan `python backend/scripts/rotate_project_access_codes.py`.
 
 Daftar lengkap akun pengujian tersedia di [`MASTER_AKUN_CIVICTRACK.md`](MASTER_AKUN_CIVICTRACK.md).
 
@@ -156,13 +156,13 @@ Daftar lengkap akun pengujian tersedia di [`MASTER_AKUN_CIVICTRACK.md`](MASTER_A
 
 ## Pengujian Otomatis (Automated Tests)
 
-### Frontend (Vitest — 86 Tests)
+### Frontend (Vitest — 100 Tests)
 ```bash
 npm --prefix frontend test -- --run
 npm --prefix frontend run build
 ```
 
-### Backend (Pytest — 59 Tests)
+### Backend (Pytest — 65 Tests)
 ```bash
 cd backend
 pytest tests -q
