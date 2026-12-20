@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     MAX_VIDEO_SIZE_MB: int = 30
     ALLOWED_EXTENSIONS: str = "jpg,jpeg,png,webp,mp4,mov,avi,webm"
 
+    # Ambang batas pemantauan keterlambatan proyek (persentase selisih progres rencana vs aktual)
+    DELAY_WARNING_THRESHOLD_PCT: float = 5.0
+    DELAY_CRITICAL_THRESHOLD_PCT: float = 10.0
+    APP_TIMEZONE: str = "Asia/Jakarta"
+
     # Web Push VAPID Keys (konfigurasikan via .env di produksi)
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""

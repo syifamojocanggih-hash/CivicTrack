@@ -1,6 +1,9 @@
 from app.models.user import User, Dinas, WilayahAdministratif, UserRole, WilayahLevel
-from app.models.project import Proyek, TahapanProgres, DokumentasiProyek, ProyekKategori, ProyekStatus, MediaType
-from app.models.report import LaporanMasyarakat, RatingKepuasan, LaporanStatus
+from app.models.project import (
+    Proyek, TahapanProgres, DokumentasiProyek, ProyekKategori, ProyekStatus, MediaType,
+    RiwayatRevisiJadwal, EskalasiKontraktor, JenisEskalasi, StatusEskalasi,
+)
+from app.models.report import LaporanMasyarakat, RatingKepuasan, LaporanStatus, LaporanKategori
 from app.models.notification import SubscriptionNotifikasi, Notifikasi, NotificationLog, PushSubscription, NotificationPriority
 from app.models.ai_route import RekomendasiRute, PrioritasRute, SavedRoute, ModaTransportasi
 from app.models.evaluation import EvaluasiPembangunan, DokumentasiEvaluasi, EvaluasiStatusLog, EvaluasiStatus
@@ -8,7 +11,8 @@ from app.models.evaluation import EvaluasiPembangunan, DokumentasiEvaluasi, Eval
 __all__ = [
     "User", "Dinas", "WilayahAdministratif", "UserRole", "WilayahLevel",
     "Proyek", "TahapanProgres", "DokumentasiProyek", "ProyekKategori", "ProyekStatus", "MediaType",
-    "LaporanMasyarakat", "RatingKepuasan", "LaporanStatus",
+    "RiwayatRevisiJadwal", "EskalasiKontraktor", "JenisEskalasi", "StatusEskalasi",
+    "LaporanMasyarakat", "RatingKepuasan", "LaporanStatus", "LaporanKategori",
     "SubscriptionNotifikasi", "Notifikasi",
     "RekomendasiRute", "PrioritasRute", "SavedRoute", "ModaTransportasi",
     "EvaluasiPembangunan", "DokumentasiEvaluasi", "EvaluasiStatusLog", "EvaluasiStatus",

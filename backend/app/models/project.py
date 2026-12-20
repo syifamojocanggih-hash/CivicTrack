@@ -121,12 +121,26 @@ class Proyek(Base):
     dinas = relationship("Dinas", back_populates="proyek_list")
     creator = relationship("User", foreign_keys=[dibuat_oleh])
     tahapan_list = relationship("TahapanProgres", back_populates="proyek", cascade="all, delete-orphan", order_by="TahapanProgres.tanggal_pencatatan.asc()")
+    revisi_jadwal_list = relationship("RiwayatRevisiJadwal", back_populates="proyek", cascade="all, delete-orphan", order_by="RiwayatRevisiJadwal.waktu.desc()")
+    eskalasi_list = relationship("EskalasiKontraktor", back_populates="proyek", cascade="all, delete-orphan", order_by="EskalasiKontraktor.created_at.desc()")
     dokumentasi_list = relationship("DokumentasiProyek", back_populates="proyek", cascade="all, delete-orphan", order_by="DokumentasiProyek.created_at.desc()")
     laporan_list = relationship("LaporanMasyarakat", back_populates="proyek", cascade="all, delete-orphan")
     subscription_list = relationship("SubscriptionNotifikasi", back_populates="proyek", cascade="all, delete-orphan")
     ratings = relationship("RatingKepuasan", back_populates="proyek", cascade="all, delete-orphan")
     rute_alternatif = relationship("RekomendasiRute", back_populates="proyek", cascade="all, delete-orphan")
     evaluasi_list = relationship("EvaluasiPembangunan", back_populates="proyek", cascade="all, delete-orphan")
+
+class JenisEskalasi(str, enum.Enum):
+    teguran_lisan = "teguran_lisan"
+    teguran_tertulis = "teguran_tertulis"
+    lainnya = "lainnya"
+
+
+class StatusEskalasi(str, enum.Enum):
+    terkirim = "terkirim"
+    direspon = "direspon"
+    selesai = "selesai"
+
 
 class TahapanProgres(Base):
     __tablename__ = "tahapan_progres"
@@ -135,6 +149,11 @@ class TahapanProgres(Base):
     proyek_id = Column(BigInteger, ForeignKey("proyek.id", ondelete="CASCADE"), nullable=False, index=True)
     nama_tahap = Column(String(150), nullable=False)
     progres_persen = Column(SmallInteger, nullable=False)
+    bobot_persen = Column(SmallInteger, nullable=False, default=0, server_default="0")
+    tanggal_rencana_mulai = Column(Date, nullable=True)
+    tanggal_rencana_selesai = Column(Date, nullable=True)
+    tanggal_realisasi_mulai = Column(Date, nullable=True)
+    tanggal_realisasi_selesai = Column(Date, nullable=True)
     catatan = Column(Text, nullable=True)
     dicatat_oleh = Column(BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     tanggal_pencatatan = Column(DateTime, server_default=func.now(), nullable=False)
@@ -142,6 +161,46 @@ class TahapanProgres(Base):
     proyek = relationship("Proyek", back_populates="tahapan_list")
     pencatat = relationship("User", foreign_keys=[dicatat_oleh])
     dokumentasi_list = relationship("DokumentasiProyek", back_populates="tahapan")
+    revisi_jadwal_list = relationship("RiwayatRevisiJadwal", back_populates="tahapan", cascade="all, delete-orphan")
+
+
+class RiwayatRevisiJadwal(Base):
+    __tablename__ = "riwayat_revisi_jadwal"
+
+    id = Column(PK_BIGINT, primary_key=True, autoincrement=True, index=True)
+    tahapan_id = Column(BigInteger, ForeignKey("tahapan_progres.id", ondelete="CASCADE"), nullable=False, index=True)
+    proyek_id = Column(BigInteger, ForeignKey("proyek.id", ondelete="CASCADE"), nullable=False, index=True)
+    tanggal_lama = Column(String(64), nullable=False)
+    tanggal_baru = Column(String(64), nullable=False)
+    alasan = Column(Text, nullable=False)
+    diubah_oleh = Column(BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    waktu = Column(DateTime, server_default=func.now(), nullable=False)
+
+    tahapan = relationship("TahapanProgres", back_populates="revisi_jadwal_list")
+    proyek = relationship("Proyek", back_populates="revisi_jadwal_list")
+    pengubah = relationship("User", foreign_keys=[diubah_oleh])
+
+
+class EskalasiKontraktor(Base):
+    __tablename__ = "eskalasi_kontraktor"
+
+    id = Column(PK_BIGINT, primary_key=True, autoincrement=True, index=True)
+    proyek_id = Column(BigInteger, ForeignKey("proyek.id", ondelete="CASCADE"), nullable=False, index=True)
+    aduan_id = Column(BigInteger, ForeignKey("laporan_masyarakat.id", ondelete="SET NULL"), nullable=True, index=True)
+    dibuat_oleh = Column(BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    tanggal = Column(Date, nullable=False)
+    jenis = Column(Enum(JenisEskalasi), nullable=False, default=JenisEskalasi.teguran_lisan)
+    catatan = Column(Text, nullable=False)
+    tenggat_respon = Column(Date, nullable=True)
+    status = Column(Enum(StatusEskalasi), nullable=False, default=StatusEskalasi.terkirim, index=True)
+    respon_kontraktor = Column(Text, nullable=True)
+    tanggal_respon = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    proyek = relationship("Proyek", back_populates="eskalasi_list")
+    pembuat = relationship("User", foreign_keys=[dibuat_oleh])
+    aduan = relationship("LaporanMasyarakat", foreign_keys=[aduan_id])
 
 class DokumentasiProyek(Base):
     __tablename__ = "dokumentasi_proyek"

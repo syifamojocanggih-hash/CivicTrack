@@ -141,6 +141,11 @@ CREATE TABLE tahapan_progres (
     proyek_id BIGINT NOT NULL,
     nama_tahap VARCHAR(150) NOT NULL,
     progres_persen SMALLINT NOT NULL,
+    bobot_persen SMALLINT NOT NULL DEFAULT 0,
+    tanggal_rencana_mulai DATE NULL,
+    tanggal_rencana_selesai DATE NULL,
+    tanggal_realisasi_mulai DATE NULL,
+    tanggal_realisasi_selesai DATE NULL,
     catatan TEXT NULL,
     dicatat_oleh BIGINT NOT NULL,
     tanggal_pencatatan TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -148,7 +153,22 @@ CREATE TABLE tahapan_progres (
         REFERENCES proyek (id) ON DELETE CASCADE,
     CONSTRAINT fk_tahapan_user FOREIGN KEY (dicatat_oleh) 
         REFERENCES users (id) ON DELETE RESTRICT,
-    CONSTRAINT chk_tahapan_progres CHECK (progres_persen >= 0 AND progres_persen <= 100)
+    CONSTRAINT chk_tahapan_progres CHECK (progres_persen >= 0 AND progres_persen <= 100),
+    CONSTRAINT chk_tahapan_bobot CHECK (bobot_persen >= 0 AND bobot_persen <= 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE riwayat_revisi_jadwal (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tahapan_id BIGINT NOT NULL,
+    proyek_id BIGINT NOT NULL,
+    tanggal_lama VARCHAR(64) NOT NULL,
+    tanggal_baru VARCHAR(64) NOT NULL,
+    alasan TEXT NOT NULL,
+    diubah_oleh BIGINT NOT NULL,
+    waktu TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rev_tahapan FOREIGN KEY (tahapan_id) REFERENCES tahapan_progres (id) ON DELETE CASCADE,
+    CONSTRAINT fk_rev_proyek FOREIGN KEY (proyek_id) REFERENCES proyek (id) ON DELETE CASCADE,
+    CONSTRAINT fk_rev_user FOREIGN KEY (diubah_oleh) REFERENCES users (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------
@@ -180,17 +200,41 @@ CREATE TABLE laporan_masyarakat (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     proyek_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
+    kategori ENUM('umum', 'keterlambatan', 'kualitas', 'keselamatan', 'lainnya') NOT NULL DEFAULT 'umum',
     isi_laporan TEXT NOT NULL,
-    status_tindak_lanjut ENUM('baru', 'diproses', 'ditanggapi', 'ditolak') NOT NULL DEFAULT 'baru',
+    status_tindak_lanjut ENUM('baru', 'diproses', 'ditanggapi', 'terverifikasi', 'ditindaklanjuti', 'ditolak') NOT NULL DEFAULT 'baru',
     tanggapan_dinas TEXT NULL,
     ditanggapi_oleh BIGINT NULL,
+    diverifikasi_oleh BIGINT NULL,
+    diverifikasi_at TIMESTAMP NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_laporan_proyek FOREIGN KEY (proyek_id) 
         REFERENCES proyek (id) ON DELETE CASCADE,
     CONSTRAINT fk_laporan_user FOREIGN KEY (user_id) 
         REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_laporan_admin FOREIGN KEY (ditanggapi_oleh) 
+        REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_laporan_verif FOREIGN KEY (diverifikasi_oleh)
         REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE eskalasi_kontraktor (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    proyek_id BIGINT NOT NULL,
+    aduan_id BIGINT NULL,
+    dibuat_oleh BIGINT NOT NULL,
+    tanggal DATE NOT NULL,
+    jenis ENUM('teguran_lisan', 'teguran_tertulis', 'lainnya') NOT NULL DEFAULT 'teguran_lisan',
+    catatan TEXT NOT NULL,
+    tenggat_respon DATE NULL,
+    status ENUM('terkirim', 'direspon', 'selesai') NOT NULL DEFAULT 'terkirim',
+    respon_kontraktor TEXT NULL,
+    tanggal_respon TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_eskalasi_proyek FOREIGN KEY (proyek_id) REFERENCES proyek (id) ON DELETE CASCADE,
+    CONSTRAINT fk_eskalasi_aduan FOREIGN KEY (aduan_id) REFERENCES laporan_masyarakat (id) ON DELETE SET NULL,
+    CONSTRAINT fk_eskalasi_user FOREIGN KEY (dibuat_oleh) REFERENCES users (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------
