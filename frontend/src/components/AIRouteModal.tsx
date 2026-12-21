@@ -399,7 +399,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     }
 
     setRoutes(newRoutes);
-  }, [origin, destination, customOriginCoords, customDestCoords, projectLat, projectLng, currentName, isProjectCompleted, activeSavedRouteId, initialSavedRoute]);
+  }, [origin, destination, customOriginCoords, customDestCoords, projectCoords, currentName, isProjectCompleted, activeSavedRouteId, initialSavedRoute]);
 
   // Pengambilan rute jalan riil dari OpenStreetMap (OSRM) secara asinkron
   // Menjamin polylines 100% menempel pada jaringan jalan resmi, tanpa garis potong kompas
@@ -657,7 +657,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [originCoords, destCoords, projectCoords, origin, destination, travelMode, isProjectCompleted]);
+  }, [originCoords, destCoords, projectCoords, origin, destination, travelMode, isProjectCompleted, activeSavedRouteId, initialSavedRoute?.id, initialSavedRoute?.nama_rute]);
 
   // Otomatis tutup banner notifikasi setelah beberapa detik
   useEffect(() => {
@@ -979,49 +979,52 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
   };
 
   // Helper pemetaan response rute backend ke RouteItem
-  const mapRoutesResponse = (
-    data: any[],
-    center: [number, number],
-    currentOrigin: string,
-    currentDest: string,
-    customOrig?: [number, number] | null,
-    customDest?: [number, number] | null
-  ): RouteItem[] => {
-    const origPt = customOrig || resolvePlaceCoords(currentOrigin, center, true);
-    const destPt = customDest || resolvePlaceCoords(currentDest, center, false);
+  const mapRoutesResponse = useCallback(
+    (
+      data: any[],
+      center: [number, number],
+      currentOrigin: string,
+      currentDest: string,
+      customOrig?: [number, number] | null,
+      customDest?: [number, number] | null
+    ): RouteItem[] => {
+      const origPt = customOrig || resolvePlaceCoords(currentOrigin, center, true);
+      const destPt = customDest || resolvePlaceCoords(currentDest, center, false);
 
-    return data.map((item: any, idx: number) => {
-      const rawCoords = (item.koordinat_rute || item.raw_response_ai?.koordinat_rute || []) as [number, number][];
-      const isCoordsOk = Array.isArray(rawCoords) && rawCoords.length >= 4 && isPolylineValid(rawCoords, center, origPt, destPt, 240);
+      return data.map((item: any, idx: number) => {
+        const rawCoords = (item.koordinat_rute || item.raw_response_ai?.koordinat_rute || []) as [number, number][];
+        const isCoordsOk = Array.isArray(rawCoords) && rawCoords.length >= 4 && isPolylineValid(rawCoords, center, origPt, destPt, 240);
 
-      const coords = isCoordsOk
-        ? rawCoords
-        : generateCleanDetourPath(origPt, destPt, center, idx);
+        const coords = isCoordsOk
+          ? rawCoords
+          : generateCleanDetourPath(origPt, destPt, center, idx);
 
-      const rawWaypoints = item.nama_rute ? item.nama_rute.split(/➔|->|→/).map((s: string) => s.trim()) : [];
-      const waypoints = ensureWaypointsSpan(rawWaypoints, currentOrigin, currentDest);
-      const steps = generateNavigationSteps(currentOrigin, currentDest, projectName || '', idx, origPt, destPt, center);
+        const rawWaypoints = item.nama_rute ? item.nama_rute.split(/➔|->|→/).map((s: string) => s.trim()) : [];
+        const waypoints = ensureWaypointsSpan(rawWaypoints, currentOrigin, currentDest);
+        const steps = generateNavigationSteps(currentOrigin, currentDest, projectName || '', idx, origPt, destPt, center);
 
-      return {
-        id: item.id || idx + 1,
-        nama_rute: item.nama_rute || `${currentOrigin} ➔ Jalur Alternatif ${idx + 1} ➔ ${currentDest}`,
-        prioritas: item.prioritas || (idx === 0 ? 'utama' : idx === 1 ? 'kedua' : 'tambahan'),
-        estimasi_jarak_km: Number(item.estimasi_jarak_km || (idx === 0 ? 3.5 : idx === 1 ? 4.8 : 2.6)),
-        estimasi_waktu_menit: Number(item.estimasi_waktu_menit || (idx === 0 ? 10 : idx === 1 ? 15 : 7)),
-        alasan_rekomendasi: item.alasan_rekomendasi || 'Jalur alternatif pengalihan arus lalu lintas proyek.',
-        vehicle_type:
-          idx === 2
-            ? 'Khusus Sepeda Motor & Roda Dua'
-            : idx === 1
-            ? 'Mobil Pribadi & Angkutan Ringan'
-            : 'Semua Kendaraan (Mobil, Bus, Truk, Motor)',
-        waypoints,
-        coordinates: coords,
-        geografis_terverifikasi: true,
-        petunjuk_langkah: steps,
-      };
-    });
-  };
+        return {
+          id: item.id || idx + 1,
+          nama_rute: item.nama_rute || `${currentOrigin} ➔ Jalur Alternatif ${idx + 1} ➔ ${currentDest}`,
+          prioritas: item.prioritas || (idx === 0 ? 'utama' : idx === 1 ? 'kedua' : 'tambahan'),
+          estimasi_jarak_km: Number(item.estimasi_jarak_km || (idx === 0 ? 3.5 : idx === 1 ? 4.8 : 2.6)),
+          estimasi_waktu_menit: Number(item.estimasi_waktu_menit || (idx === 0 ? 10 : idx === 1 ? 15 : 7)),
+          alasan_rekomendasi: item.alasan_rekomendasi || 'Jalur alternatif pengalihan arus lalu lintas proyek.',
+          vehicle_type:
+            idx === 2
+              ? 'Khusus Sepeda Motor & Roda Dua'
+              : idx === 1
+              ? 'Mobil Pribadi & Angkutan Ringan'
+              : 'Semua Kendaraan (Mobil, Bus, Truk, Motor)',
+          waypoints,
+          coordinates: coords,
+          geografis_terverifikasi: true,
+          petunjuk_langkah: steps,
+        };
+      });
+    },
+    [projectName]
+  );
 
   // Fetch / Generate Rute dari Backend AI (Memprioritaskan data DB/cache hanya jika titik default, kirim koordinat asli pilihan pengguna)
   const fetchLiveRoutes = useCallback(
@@ -1110,7 +1113,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         }
       }
     },
-    [origin, destination, currentName, currentProj?.id, projectCoords, customOriginCoords, customDestCoords, routeCtx, isProjectCompleted]
+    [origin, destination, currentName, currentProj?.id, project?.id, projectCoords, customOriginCoords, customDestCoords, routeCtx, isProjectCompleted, mapRoutesResponse]
   );
 
   // Handler untuk beralih fokus ke proyek konstruksi lain
@@ -1589,16 +1592,16 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     } else {
       map.setView(projectCoords, 14);
     }
-  }, [routes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, allProjects, ongoingProjects]);
+  }, [routes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, allProjects, ongoingProjects, activeSavedRouteId]);
 
-  const handleFocusRoute = () => {
+  const handleFocusRoute = useCallback(() => {
     const map = mapInstanceRef.current;
     const activeRoute = routes[selectedRouteIndex];
     if (!map || !activeRoute?.coordinates) return;
     const latLngs = activeRoute.coordinates;
     const bounds = L.latLngBounds(latLngs);
     map.fitBounds(bounds.pad(0.12), { animate: true });
-  };
+  }, [routes, selectedRouteIndex]);
 
   const handleFocusProject = () => {
     const map = mapInstanceRef.current;
@@ -1620,7 +1623,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [shouldAutoSimulate, isOpen, routes, selectedRouteIndex]);
+  }, [shouldAutoSimulate, isOpen, routes, selectedRouteIndex, handleFocusRoute]);
 
   const handleReanalyze = (e: React.FormEvent) => {
     e.preventDefault();

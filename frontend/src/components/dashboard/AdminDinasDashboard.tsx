@@ -378,10 +378,50 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     setIsNewProjectModalOpen(true);
   };
 
+  const projectListRef = useRef(projectList);
+  useEffect(() => {
+    projectListRef.current = projectList;
+  }, [projectList]);
+
   // Muat daftar desa ketika kecamatan berubah
   useEffect(() => {
-    const kecId = KECAMATAN_ID_MAP[newProjectForm.nama_wilayah];
+    const namaWilayah = newProjectForm.nama_wilayah;
+    const kecId = KECAMATAN_ID_MAP[namaWilayah];
     if (!kecId) return;
+
+    const applyDesaList = (list: { id: number; nama_wilayah: string }[]) => {
+      setDesaOptions(list);
+      if (list.length === 0) return;
+      setNewProjectForm((prev) => {
+        if (prev.skala_proyek !== 'skala_desa') return prev;
+        const matchedDesa = list.find(
+          (d) =>
+            d.id === prev.desa_id ||
+            d.nama_wilayah.toLowerCase() === (prev.nama_desa || '').toLowerCase()
+        );
+        const selectedDesa = matchedDesa || list[0];
+        const newCode = generateProjectSerialNumber(
+          namaWilayah,
+          selectedDesa.nama_wilayah,
+          'skala_desa',
+          projectListRef.current
+        );
+        return {
+          ...prev,
+          desa_id: selectedDesa.id,
+          nama_desa: selectedDesa.nama_wilayah,
+          kode_proyek: newCode,
+        };
+      });
+    };
+
+    const getFallbackDesaList = () => {
+      const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === namaWilayah);
+      if (!matched?.desaList) return [];
+      return matched.desaList
+        .filter((d) => d !== 'Semua Desa / Kelurahan')
+        .map((d, idx) => ({ id: 9000 + idx, nama_wilayah: d }));
+    };
 
     if (typeof apiService.getWilayahList === 'function') {
       setIsLoadingDesa(true);
@@ -389,119 +429,22 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         .getWilayahList('desa', kecId)
         .then((res) => {
           if (res && res.length > 0) {
-            const mapped = res.map((d) => ({ id: d.id, nama_wilayah: d.nama_wilayah }));
-            setDesaOptions(mapped);
-            if (newProjectForm.skala_proyek === 'skala_desa') {
-              const matchedDesa = mapped.find(
-                (d) =>
-                  d.id === newProjectForm.desa_id ||
-                  d.nama_wilayah.toLowerCase() === (newProjectForm.nama_desa || '').toLowerCase()
-              );
-              const selectedDesa = matchedDesa || mapped[0];
-              const newCode = generateProjectSerialNumber(
-                newProjectForm.nama_wilayah,
-                selectedDesa.nama_wilayah,
-                'skala_desa',
-                projectList
-              );
-              setNewProjectForm((prev) => ({
-                ...prev,
-                desa_id: selectedDesa.id,
-                nama_desa: selectedDesa.nama_wilayah,
-                kode_proyek: newCode,
-              }));
-            }
+            applyDesaList(res.map((d) => ({ id: d.id, nama_wilayah: d.nama_wilayah })));
           } else {
-            // Fallback ke data geoWilayahData
-            const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === newProjectForm.nama_wilayah);
-            if (matched && matched.desaList) {
-              const fallbackList = matched.desaList
-                .filter((d) => d !== 'Semua Desa / Kelurahan')
-                .map((d, idx) => ({ id: 9000 + idx, nama_wilayah: d }));
-              setDesaOptions(fallbackList);
-              if (newProjectForm.skala_proyek === 'skala_desa' && fallbackList.length > 0) {
-                const matchedDesa = fallbackList.find(
-                  (d) =>
-                    d.id === newProjectForm.desa_id ||
-                    d.nama_wilayah.toLowerCase() === (newProjectForm.nama_desa || '').toLowerCase()
-                );
-                const selectedDesa = matchedDesa || fallbackList[0];
-                const newCode = generateProjectSerialNumber(
-                  newProjectForm.nama_wilayah,
-                  selectedDesa.nama_wilayah,
-                  'skala_desa',
-                  projectList
-                );
-                setNewProjectForm((prev) => ({
-                  ...prev,
-                  desa_id: selectedDesa.id,
-                  nama_desa: selectedDesa.nama_wilayah,
-                  kode_proyek: newCode,
-                }));
-              }
-            }
+            const fallbackList = getFallbackDesaList();
+            if (fallbackList.length > 0) applyDesaList(fallbackList);
           }
         })
         .catch(() => {
-          const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === newProjectForm.nama_wilayah);
-          if (matched && matched.desaList) {
-            const fallbackList = matched.desaList
-              .filter((d) => d !== 'Semua Desa / Kelurahan')
-              .map((d, idx) => ({ id: 9000 + idx, nama_wilayah: d }));
-            setDesaOptions(fallbackList);
-            if (newProjectForm.skala_proyek === 'skala_desa' && fallbackList.length > 0) {
-              const matchedDesa = fallbackList.find(
-                (d) =>
-                  d.id === newProjectForm.desa_id ||
-                  d.nama_wilayah.toLowerCase() === (newProjectForm.nama_desa || '').toLowerCase()
-              );
-              const selectedDesa = matchedDesa || fallbackList[0];
-              const newCode = generateProjectSerialNumber(
-                newProjectForm.nama_wilayah,
-                selectedDesa.nama_wilayah,
-                'skala_desa',
-                projectList
-              );
-              setNewProjectForm((prev) => ({
-                ...prev,
-                desa_id: selectedDesa.id,
-                nama_desa: selectedDesa.nama_wilayah,
-                kode_proyek: newCode,
-              }));
-            }
-          }
+          const fallbackList = getFallbackDesaList();
+          if (fallbackList.length > 0) applyDesaList(fallbackList);
         })
         .finally(() => {
           setIsLoadingDesa(false);
         });
     } else {
-      const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === newProjectForm.nama_wilayah);
-      if (matched && matched.desaList) {
-        const fallbackList = matched.desaList
-          .filter((d) => d !== 'Semua Desa / Kelurahan')
-          .map((d, idx) => ({ id: 9000 + idx, nama_wilayah: d }));
-        setDesaOptions(fallbackList);
-        if (newProjectForm.skala_proyek === 'skala_desa' && fallbackList.length > 0) {
-          const matchedDesa = fallbackList.find(
-            (d) =>
-              d.id === newProjectForm.desa_id ||
-              d.nama_wilayah.toLowerCase() === (newProjectForm.nama_desa || '').toLowerCase()
-          );
-          const selectedDesa = matchedDesa || fallbackList[0];
-          const newCode = generateProjectSerialNumber(
-            newProjectForm.nama_wilayah,
-            selectedDesa.nama_wilayah,
-            'skala_desa',
-            projectList
-          );
-          setNewProjectForm((prev) => ({
-            ...prev,
-            desa_id: selectedDesa.id,
-            nama_desa: selectedDesa.nama_wilayah,
-            kode_proyek: newCode,
-          }));
-        }
-      }
+      const fallbackList = getFallbackDesaList();
+      if (fallbackList.length > 0) applyDesaList(fallbackList);
     }
   }, [newProjectForm.nama_wilayah]);
 

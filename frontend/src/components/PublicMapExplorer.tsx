@@ -646,7 +646,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       }
       return true;
     });
-  }, [enrichedProjects, selectedStatus, selectedCategory, selectedKecamatan, selectedDesaId, desaOptions, selectedBudget, budgetMin, budgetMax, searchQuery]);
+  }, [enrichedProjects, selectedStatus, selectedCategory, selectedKecamatan, selectedDesaId, desaOptions, budgetMin, budgetMax, searchQuery]);
 
   const selectedDesaObj = useMemo(() => {
     if (selectedDesaId === 'all') return null;

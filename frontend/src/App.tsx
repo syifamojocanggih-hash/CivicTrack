@@ -168,7 +168,7 @@ export function App() {
     apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
   };
 
-  const handleProjectUpdated = (updatedProject: ProyekItem) => {
+  const handleProjectUpdated = useCallback((updatedProject: ProyekItem) => {
     setProjects((prev) => {
       const existing = prev.find((p) => p.id === updatedProject.id);
       const mergedItem = existing ? { ...existing, ...updatedProject } : updatedProject;
@@ -178,11 +178,9 @@ export function App() {
       } catch { }
       return next;
     });
-    if (selectedProject && selectedProject.id === updatedProject.id) {
-      setSelectedProject((prev) => (prev ? { ...prev, ...updatedProject } : null));
-    }
+    setSelectedProject((prev) => (prev && prev.id === updatedProject.id ? { ...prev, ...updatedProject } : prev));
     apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
-  };
+  }, []);
 
   // Listener sinkronisasi live global (Live Sync)
   useEffect(() => {
@@ -202,9 +200,7 @@ export function App() {
         } catch { }
         return next;
       });
-      if (selectedProject && selectedProject.id === deletedId) {
-        setSelectedProject(null);
-      }
+      setSelectedProject((prev) => (prev && prev.id === deletedId ? null : prev));
       apiService.getStats().then((resStats) => setStats(resStats)).catch(() => { });
     };
 
@@ -214,7 +210,7 @@ export function App() {
       window.removeEventListener('civictrack_project_updated', handleGlobalLiveSync as EventListener);
       window.removeEventListener('civictrack_project_deleted', handleGlobalLiveDelete as EventListener);
     };
-  }, [selectedProject]);
+  }, [handleProjectUpdated]);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {

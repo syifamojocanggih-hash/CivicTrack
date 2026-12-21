@@ -207,12 +207,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
   }, [visibleProjects, selectedProjectId]);
 
+  const firstVisibleProjectId = visibleProjects[0]?.id ?? null;
+
   // Ketika GPS baru berhasil mendeteksi koordinat user, fokuskan langsung ke proyek terdekat pertama
   useEffect(() => {
-    if (locationSource === 'gps' && visibleProjects.length > 0) {
-      setSelectedProjectId(visibleProjects[0].id);
+    if (locationSource === 'gps' && firstVisibleProjectId !== null) {
+      setSelectedProjectId(firstVisibleProjectId);
     }
-  }, [locationSource, userCoords.lat, userCoords.lng]);
+  }, [locationSource, userCoords.lat, userCoords.lng, firstVisibleProjectId]);
 
   const currentHighlight =
     visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || null;

@@ -110,8 +110,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   useEffect(() => {
     try {
       const savedEmail = localStorage.getItem('civictrack_remember_email');
-      if (savedEmail && !email) {
-        setEmail(savedEmail);
+      if (savedEmail) {
+        setEmail((prev) => prev || savedEmail);
       }
     } catch {
       // ignore

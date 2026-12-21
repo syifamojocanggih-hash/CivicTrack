@@ -68,9 +68,22 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
     });
   }, [getMarkerColor]);
 
-  // Initialize Map
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const initialMapConfigRef = useRef({
+    lat: currentLat,
+    lng: currentLng,
+    color: getMarkerColor(),
+    icon: createPinIcon(),
+  });
+
+  // Initialize Map (once on mount; subsequent coordinate & category updates are synced by dedicated effects below)
   useEffect(() => {
     if (!mapContainerRef.current) return;
+    const { lat: initLat, lng: initLng, color: initColor, icon: initIcon } = initialMapConfigRef.current;
 
     // Clean up if already exists
     if (mapInstanceRef.current) {
@@ -89,7 +102,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
 
     try {
       const map = L.map(mapContainerRef.current, {
-        center: [currentLat, currentLng],
+        center: [initLat, initLng],
         zoom: 14,
         zoomControl: true,
         attributionControl: false,
@@ -108,8 +121,8 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
       }).addTo(map);
 
       // Draggable Marker
-      const marker = L.marker([currentLat, currentLng], {
-        icon: createPinIcon(),
+      const marker = L.marker([initLat, initLng], {
+        icon: initIcon,
         draggable: true,
       }).addTo(map);
 
@@ -117,11 +130,11 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
 
       // Circle buffer indicating active project zone
       if (typeof L.circle === 'function') {
-        const circle = L.circle([currentLat, currentLng], {
+        const circle = L.circle([initLat, initLng], {
           radius: 120,
-          color: getMarkerColor(),
+          color: initColor,
           weight: 2,
-          fillColor: getMarkerColor(),
+          fillColor: initColor,
           fillOpacity: 0.15,
           dashArray: '4, 4',
         }).addTo(map);
@@ -134,7 +147,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
         marker.bindPopup(`
           <div style="font-family: inherit; font-size: 11px; padding: 2px;">
             <strong style="color: #184C78; display: block; font-size: 12px; margin-bottom: 2px;">Titik Lokasi Proyek</strong>
-            <span style="color: #64748B;">Lintang: ${currentLat.toFixed(6)}, Bujur: ${currentLng.toFixed(6)}</span>
+            <span style="color: #64748B;">Lintang: ${initLat.toFixed(6)}, Bujur: ${initLng.toFixed(6)}</span>
             <div style="margin-top: 4px; font-size: 10px; color: #E67E22; font-weight: 600;">Geser pin atau klik di peta untuk mengubah lokasi</div>
           </div>
         `);
@@ -156,7 +169,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
             map.panTo([newLat, newLng], { animate: true });
           }
 
-          onChange({ lat: newLat, lng: newLng });
+          onChangeRef.current({ lat: newLat, lng: newLng });
           setGeoNotice(`Lokasi berhasil dipilih dari peta: ${newLat.toFixed(5)}, ${newLng.toFixed(5)}`);
           setTimeout(() => setGeoNotice(null), 3500);
         });
@@ -173,7 +186,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
           if (circleRef.current && typeof circleRef.current.setLatLng === 'function') {
             circleRef.current.setLatLng([newLat, newLng]);
           }
-          onChange({ lat: newLat, lng: newLng });
+          onChangeRef.current({ lat: newLat, lng: newLng });
           setGeoNotice(`Pin digeser ke titik: ${newLat.toFixed(5)}, ${newLng.toFixed(5)}`);
           setTimeout(() => setGeoNotice(null), 3500);
         });
