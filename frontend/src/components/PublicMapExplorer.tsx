@@ -581,7 +581,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       return {
         ...p,
         liveDistanceKm: dist,
-        distanceStr: `${dist} km`,
+        distanceStr: dist < 1 ? `${Math.max(50, Math.round(dist * 1000))} m` : `${dist.toFixed(1)} km`,
         milestones: generateProjectMilestones(p),
       };
     });
@@ -2475,6 +2475,15 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                           <img
                             src={displayMedia}
                             alt={latestDoc?.judul || currentProject.nama_proyek}
+                            onError={(e) => {
+                              const imgEl = e.currentTarget;
+                              if (imgEl.dataset.fallbackApplied) return;
+                              imgEl.dataset.fallbackApplied = '1';
+                              const fallbackSrc = getRealProjectImage(currentProject);
+                              if (fallbackSrc) {
+                                imgEl.src = fallbackSrc;
+                              }
+                            }}
                             className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
                           />
                         )}
