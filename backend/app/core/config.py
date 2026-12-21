@@ -48,7 +48,15 @@ class Settings(BaseSettings):
     # Ambang batas pemantauan keterlambatan proyek (persentase selisih progres rencana vs aktual)
     DELAY_WARNING_THRESHOLD_PCT: float = 5.0
     DELAY_CRITICAL_THRESHOLD_PCT: float = 10.0
+    DELAY_CHECK_INTERVAL_HOURS: int = 3
     APP_TIMEZONE: str = "Asia/Jakarta"
+
+    @field_validator("DELAY_CHECK_INTERVAL_HOURS")
+    @classmethod
+    def validate_delay_check_interval(cls, v: int) -> int:
+        if v < 1 or v > 24:
+            raise ValueError("DELAY_CHECK_INTERVAL_HOURS harus antara 1 hingga 24 jam.")
+        return v
 
     # Web Push VAPID Keys (konfigurasikan via .env di produksi)
     VAPID_PUBLIC_KEY: str = ""
