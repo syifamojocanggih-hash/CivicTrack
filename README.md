@@ -181,6 +181,17 @@ python scripts/export_dataset_tahapan.py --output dataset_tahapan.csv
 
 > **Catatan:** Sistem pemantauan keterlambatan saat ini berjalan sepenuhnya berbasis aturan (*rule-based* melalui `delay_service.py`) tanpa library Machine Learning. Pelatihan model prediktif baru layak dipertimbangkan setelah data historis tahapan proyek nyata terkumpul cukup banyak dan tervalidasi.
 
+### Seed Jadwal Uji Pengembangan (Dev Only)
+
+Untuk mengisi contoh jadwal tahapan pada lingkungan **development** (menghasilkan proyek berstatus `tepat_waktu`, `berisiko`, `terlambat`, dan `selesai`), jalankan:
+
+```bash
+cd backend
+python scripts/seed_dev_jadwal.py
+```
+
+> **Peringatan:** Data yang dihasilkan adalah **data uji pengembangan**, bukan data resmi. Script ini otomatis menolak eksekusi jika `ENVIRONMENT=production`.
+
 ---
 
 ## Production Hardening Roadmap
