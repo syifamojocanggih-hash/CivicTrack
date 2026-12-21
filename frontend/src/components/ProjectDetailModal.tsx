@@ -20,6 +20,7 @@ import {
   Camera,
   Film,
 } from 'lucide-react';
+import { formatFullDateJakarta, formatTargetStatusLabel } from '../utils/dateFormat';
 import type { ProyekItem, UserProfile } from '../types';
 import { apiService } from '../services/api';
 import {
@@ -580,6 +581,36 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                 statusKeterlambatan={project.status_keterlambatan}
                 hariTerlambat={project.hari_terlambat}
               />
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="font-semibold text-[#184C78]">
+                  {formatTargetStatusLabel({
+                    estimasiSelesai: project.estimasi_selesai,
+                    status: project.status,
+                    statusKeterlambatan: project.status_keterlambatan,
+                    hariTerlambat: project.hari_terlambat,
+                  })}
+                </div>
+                <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-3">
+                  {project.target_awal && project.target_terkini ? (
+                    <>
+                      <span>
+                        Target terkini: <strong className="text-slate-800">{formatFullDateJakarta(project.target_terkini)}</strong>
+                      </span>
+                      <span>
+                        Target awal: <strong className="text-slate-700">{formatFullDateJakarta(project.target_awal)}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      Estimasi selesai:{' '}
+                      <strong className="text-slate-800">
+                        {formatFullDateJakarta(project.estimasi_selesai, 'Target belum ditetapkan')}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+              </div>
 
               {project.eskalasi_ringkasan && project.eskalasi_ringkasan.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">

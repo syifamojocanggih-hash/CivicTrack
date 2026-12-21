@@ -40,6 +40,7 @@ import {
   Camera,
   Film,
 } from 'lucide-react';
+import { formatFullDateJakarta, getJakartaYear } from '../utils/dateFormat';
 import type { ProyekItem, ProyekKategori, UserProfile, WilayahOptionItem, DokumentasiProyek } from '../types';
 import { apiService } from '../services/api';
 import { CivicTrackLogo } from './CivicTrackLogo';
@@ -2529,7 +2530,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                           </span>
                           <span className="text-[10.5px] text-slate-500 font-medium flex items-center gap-1">
                             <Calendar className="w-3 h-3 text-slate-400" />
-                            <span>{latestDoc?.tanggal_unggah || currentProject.tanggal_mulai || '2026-11-20'}</span>
+                            <span>{formatFullDateJakarta(latestDoc?.tanggal_unggah || currentProject.tanggal_mulai, 'Belum tersedia')}</span>
                           </span>
                         </div>
 
@@ -2880,7 +2881,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
                   </h4>
                   <p className="text-slate-600 text-[11px] mb-3">
-                    Transparansi penggunaan anggaran {isAPBN ? 'APBN Kementerian PUPR & APBD Kab. Lamongan' : 'APBD Kabupaten Lamongan Tahun Anggaran 2024–2026'}.
+                    Transparansi penggunaan anggaran {isAPBN ? 'APBN Kementerian PUPR & APBD Kab. Lamongan' : `APBD Kabupaten Lamongan Tahun Anggaran ${getJakartaYear()}`}.
                   </p>
 
                 <div className="space-y-2">
@@ -2970,7 +2971,9 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Surat Perintah Mulai Kerja (SPMK)</span>
-                    <span className="text-slate-800 font-semibold">02 Januari 2024</span>
+                    <span className="text-slate-800 font-semibold">
+                      {formatFullDateJakarta(currentProject.tanggal_mulai, 'Belum ditetapkan')}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Uji Tekan Mutu Beton / Aspal</span>

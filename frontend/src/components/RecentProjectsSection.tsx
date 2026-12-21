@@ -2,6 +2,7 @@ import React from 'react';
 import { MapPin, ArrowRight, FilterX } from 'lucide-react';
 import type { ProyekItem, ProyekKategori } from '../types';
 import { DelayStatusBadge } from './DelayStatusBadge';
+import { formatTargetStatusLabel } from '../utils/dateFormat';
 
 interface RecentProjectsSectionProps {
   projects: ProyekItem[];
@@ -181,6 +182,14 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
                     {proj.status_keterlambatan && (
                       <DelayStatusBadge status={proj.status_keterlambatan} hariTerlambat={proj.hari_terlambat} compact />
                     )}
+                    <span className="text-[11px] font-medium text-slate-500">
+                      • {formatTargetStatusLabel({
+                        estimasiSelesai: proj.estimasi_selesai,
+                        status: proj.status,
+                        statusKeterlambatan: proj.status_keterlambatan,
+                        hariTerlambat: proj.hari_terlambat,
+                      })}
+                    </span>
                   </div>
                 </div>
 

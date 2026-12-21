@@ -15,6 +15,7 @@ import {
 import { CivicTrackLogo } from './CivicTrackLogo';
 import { PrivacyPolicyPage } from './PrivacyPolicyPage';
 import { apiService } from '../services/api';
+import { getJakartaYear } from '../utils/dateFormat';
 import type { UserProfile, UserRole } from '../types';
 
 type GatewayRole = 'warga' | 'penanggung_jawab' | 'aparatur_pemerintah';
@@ -658,7 +659,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         {/* Footer info */}
         <div className="text-center text-xs text-slate-400 py-2">
-          &copy; 2026 CivicTrack Kabupaten Lamongan. Transparansi &amp; Akuntabilitas Publik.
+          &copy; {getJakartaYear()} CivicTrack Kabupaten Lamongan. Transparansi &amp; Akuntabilitas Publik.
         </div>
       </main>
     </div>

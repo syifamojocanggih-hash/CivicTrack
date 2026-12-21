@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, MapPin, Camera } from 'lucide-react';
 import type { StepItem } from '../types';
 import sampleFieldPhoto from '../assets/real_projects/jalan_poros_lamongan.jpg';
+import { formatMonthYearJakarta, offsetJakartaDateISO } from '../utils/dateFormat';
 
 interface HowItWorksSectionProps {
   steps?: StepItem[];
@@ -77,7 +78,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
               </div>
               <div className="flex items-center justify-between gap-3 py-2.5">
                 <span className="text-[#5F7488]">Target selesai</span>
-                <b className="text-[#0F2A43] text-right">Okt 2024</b>
+                <b className="text-[#0F2A43] text-right">{formatMonthYearJakarta(offsetJakartaDateISO(45))}</b>
               </div>
               <div className="flex items-center justify-between gap-3 py-2.5">
                 <span className="text-[#5F7488]">Volume fisik</span>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CivicTrackLogo } from './CivicTrackLogo';
+import { getJakartaYear } from '../utils/dateFormat';
 
 interface FooterProps {
   onOpenOpenData?: () => void;
@@ -61,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOpenData, onOpenPrivacyPol
         </div>
 
         <span className="text-xs text-white/40">
-          &copy; 2024–2026 CivicTrack &middot; Platform Transparansi Pembangunan Daerah
+          &copy; {getJakartaYear()} CivicTrack &middot; Platform Transparansi Pembangunan Daerah
         </span>
       </div>
     </footer>

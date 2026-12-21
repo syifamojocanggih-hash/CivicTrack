@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { MapPin, Compass, LayoutDashboard, Navigation } from 'lucide-react';
 import type { ProyekItem, ProyekKategori, ProyekStatus } from '../types';
 import { calculateDistanceKm } from '../utils/spatial';
+import { formatTargetStatusLabel } from '../utils/dateFormat';
 
 interface HeroSectionProps {
   searchQuery?: string;
@@ -15,22 +16,7 @@ interface HeroSectionProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
 const DEFAULT_LOCATION = { lat: -7.1197, lng: 112.4150 }; // Pusat Kab. Lamongan
-
-const formatTargetDate = (dateStr?: string): string => {
-  if (!dateStr) return 'Sesuai Jadwal';
-  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
-  if (ymdMatch) {
-    const monthIdx = Number(ymdMatch[2]) - 1;
-    if (monthIdx >= 0 && monthIdx < 12) {
-      return `${SHORT_MONTHS[monthIdx]} ${ymdMatch[1]}`;
-    }
-  }
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return `${SHORT_MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
-};
 
 const formatDistanceLabel = (distKm: number): string => {
   if (!Number.isFinite(distKm)) return '';
@@ -414,8 +400,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     >
                       {getCategoryTag(currentHighlight.kategori)}
                     </span>
-                    <span className="text-[11px] font-medium text-[#64748B]">
-                      Target {formatTargetDate(currentHighlight.estimasi_selesai)}
+                    <span
+                      className={`text-[11px] font-medium ${
+                        currentHighlight.status_keterlambatan === 'terlambat' && currentHighlight.status !== 'selesai'
+                          ? 'text-red-600 font-semibold'
+                          : 'text-[#64748B]'
+                      }`}
+                    >
+                      {formatTargetStatusLabel({
+                        estimasiSelesai: currentHighlight.estimasi_selesai,
+                        status: currentHighlight.status,
+                        statusKeterlambatan: currentHighlight.status_keterlambatan,
+                        hariTerlambat: currentHighlight.hari_terlambat,
+                      })}
                     </span>
                   </div>
 

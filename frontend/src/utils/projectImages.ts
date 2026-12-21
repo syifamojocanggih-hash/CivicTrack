@@ -1,4 +1,5 @@
 import jamulaSukodadiImg from '../assets/real_projects/jamula_pengecoran_sukodadi.jpg';
+import { offsetJakartaDateISO } from './dateFormat';
 import jamulaBanjaranyarImg from '../assets/real_projects/jamula_ruas_banjaranyar.jpg';
 import jamulaAlatBeratImg from '../assets/real_projects/jamula_alat_berat_lamongan.jpg';
 import alunAlunLamonganImg from '../assets/real_projects/alun_alun_lamongan.jpg';
@@ -396,7 +397,7 @@ export function getAllProjectDocumentation(
       judul: `Dokumentasi Fisik: ${projectName || 'Proyek Lapangan'}`,
       deskripsi: 'Arsip foto dokumentasi kemajuan fisik lapangan yang diunggah oleh pihak dinas penanggung jawab.',
       foto_url: projectPhotoUrl.trim(),
-      tanggal_unggah: '2026-11-20',
+      tanggal_unggah: offsetJakartaDateISO(-7),
       diunggah_oleh: 'Aparatur Dinas & Tim Teknis Lapangan',
       tipe_file: 'foto',
     });
@@ -414,7 +415,7 @@ export function getAllProjectDocumentation(
         judul: `Dokumentasi Fisik Lapangan: ${projectName || 'Proyek Lapangan'}`,
         deskripsi: 'Arsip foto dokumentasi kemajuan fisik lapangan terverifikasi Dinas PUPR Kabupaten Lamongan.',
         foto_url: realImg.trim(),
-        tanggal_unggah: '2026-11-20',
+        tanggal_unggah: offsetJakartaDateISO(-7),
         diunggah_oleh: 'Aparatur Dinas & Tim Teknis Lapangan',
         tipe_file: 'foto',
       });

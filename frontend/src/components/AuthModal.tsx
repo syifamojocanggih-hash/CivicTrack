@@ -4,6 +4,7 @@ import { X, AlertCircle, Loader2, Check } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { apiService } from '../services/api';
 import iconMonoNavy from '../assets/civictrack-icon-mono-navy.png';
+import { getJakartaYear } from '../utils/dateFormat';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -141,7 +142,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="w-full pt-4 text-[10px] text-white/70 font-mono tracking-wider uppercase border-t border-white/10 flex items-center justify-center gap-2">
             <span>KABUPATEN LAMONGAN</span>
             <span className="text-white/40">&bull;</span>
-            <span>APBD 2026</span>
+            <span>APBD {getJakartaYear()}</span>
           </div>
 
           {/* ── MULTI-LAYERED ORGANIC CLOUD SVG BOUNDARY ── */}

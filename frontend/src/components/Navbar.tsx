@@ -3,6 +3,7 @@ import { LogOut, Menu, X, Shield, Bell, Check, AlertTriangle, Sparkles, ChevronR
 import type { UserProfile, ApiNotificationItem, CurrentView } from '../types';
 import { apiService } from '../services/api';
 import { CivicTrackLogo } from './CivicTrackLogo';
+import { formatRelativeTimeJakarta } from '../utils/dateFormat';
 
 interface NavbarProps {
   currentUser: UserProfile | null;
@@ -97,17 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   };
 
-  const formatRelativeTime = (dateStr: string) => {
-    try {
-      const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-      if (diff < 60) return 'Baru saja';
-      if (diff < 3600) return `${Math.floor(diff / 60)} mnt lalu`;
-      if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
-      return `${Math.floor(diff / 86400)} hari lalu`;
-    } catch {
-      return dateStr;
-    }
-  };
+  const formatRelativeTime = (dateStr: string) => formatRelativeTimeJakarta(dateStr);
 
   const handleNavClick = (nav: string, href: string) => {
     setActiveNav(nav);

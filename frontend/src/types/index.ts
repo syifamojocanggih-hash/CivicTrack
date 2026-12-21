@@ -52,11 +52,14 @@ export interface ProyekItem {
   jalur_terdampak?: string[] | string | any;
   lead_time_hari?: number;
   is_published?: boolean;
+  is_seed?: boolean;
   status_keterlambatan?: string;
   progres_rencana?: number | null;
   selisih_progres?: number | null;
   hari_terlambat?: number;
   jumlah_aduan_keterlambatan?: number;
+  target_awal?: string | null;
+  target_terkini?: string | null;
   eskalasi_ringkasan?: Array<{
     id: number;
     proyek_id: number;

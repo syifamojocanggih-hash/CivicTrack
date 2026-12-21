@@ -24,7 +24,7 @@ export function generateProjectMilestones(p: ProyekItem): ProjectMilestone[] {
     return [
       {
         title: 'Persiapan Lahan & Perizinan Amdal',
-        date: p.tanggal_mulai ? `Mulai ${p.tanggal_mulai}` : 'Jan 2024',
+        date: p.tanggal_mulai ? `Mulai ${p.tanggal_mulai}` : 'Tahap Awal',
         status: 'completed',
         note: 'Pembersihan area, perataan tanah, dan instalasi utilitas dasar selesai 100%.',
       },
@@ -212,7 +212,7 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
           return parsed.map((st) => ({
             ...st,
             status: 'selesai',
-            realisasi_selesai: st.realisasi_selesai || p.estimasi_selesai || '2024-05-10',
+            realisasi_selesai: st.realisasi_selesai || p.estimasi_selesai || 'Selesai',
             catatan_lapangan:
               st.catatan_lapangan || 'Tahap selesai 100% dan telah terverifikasi oleh pengawas dinas.',
           }));
@@ -233,8 +233,10 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
       nomor_tahap: idx + 1,
       nama_tahap: t.nama_tahap,
       deskripsi: t.catatan || `Pekerjaan fisik tahapan ${idx + 1}`,
-      target_mulai: p.tanggal_mulai || '2026-01-01',
-      target_selesai: p.estimasi_selesai || '2026-12-31',
+      target_mulai: t.tanggal_rencana_mulai || p.tanggal_mulai || '',
+      target_selesai: t.tanggal_rencana_selesai || p.estimasi_selesai || '',
+      realisasi_mulai: t.tanggal_realisasi_mulai || undefined,
+      realisasi_selesai: t.tanggal_realisasi_selesai || undefined,
       persentase_bobot: t.progres_persen,
       status: (t.progres_persen >= 100 ? 'selesai' : 'sedang_berjalan') as any,
       catatan_lapangan: t.catatan || '',
@@ -264,7 +266,7 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
 
     if (isDone) {
       stageStatus = 'selesai';
-      realSelesai = p.estimasi_selesai || '2024-05-10';
+      realSelesai = p.estimasi_selesai || 'Selesai';
       catatan =
         idx === template.length - 1
           ? 'Seluruh pekerjaan tuntas 100%, serah terima FHO selesai, dan infrastruktur beroperasi penuh.'

@@ -157,11 +157,14 @@ export interface BackendProjectItem {
   jalur_terdampak?: string[] | any;
   lead_time_hari?: number;
   is_published?: boolean;
+  is_seed?: boolean;
   status_keterlambatan?: string;
   progres_rencana?: number | null;
   selisih_progres?: number | null;
   hari_terlambat?: number;
   jumlah_aduan_keterlambatan?: number;
+  target_awal?: string | null;
+  target_terkini?: string | null;
   eskalasi_ringkasan?: any[];
 }
 
@@ -203,8 +206,8 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
               : 'berjalan'
     ) as ProyekStatus,
     progres_persen: p.progres_persen || 0,
-    tanggal_mulai: p.tanggal_mulai ? String(p.tanggal_mulai).split('T')[0] : '2024-01-01',
-    estimasi_selesai: p.estimasi_selesai ? String(p.estimasi_selesai).split('T')[0] : '2024-12-31',
+    tanggal_mulai: p.tanggal_mulai ? String(p.tanggal_mulai).split('T')[0] : undefined,
+    estimasi_selesai: p.estimasi_selesai ? String(p.estimasi_selesai).split('T')[0] : undefined,
     tanggal_kontrak_terbit: p.tanggal_kontrak_terbit ? String(p.tanggal_kontrak_terbit).split('T')[0] : undefined,
     tanggal_mulai_rencana: p.tanggal_mulai_rencana ? String(p.tanggal_mulai_rencana).split('T')[0] : undefined,
     tanggal_input_sistem: p.tanggal_input_sistem ? String(p.tanggal_input_sistem) : undefined,
@@ -214,10 +217,13 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
     selisih_progres: p.selisih_progres ?? null,
     hari_terlambat: p.hari_terlambat ?? 0,
     jumlah_aduan_keterlambatan: p.jumlah_aduan_keterlambatan ?? 0,
+    target_awal: p.target_awal ?? null,
+    target_terkini: p.target_terkini ?? null,
     eskalasi_ringkasan: p.eskalasi_ringkasan || [],
     jalur_terdampak: p.jalur_terdampak || undefined,
     lead_time_hari: p.lead_time_hari !== undefined ? Number(p.lead_time_hari) : undefined,
     is_published: p.is_published !== false,
+    is_seed: Boolean(p.is_seed),
     kode_proyek: resolvedCode,
     kode_akses: resolvedPin,
     nama_wilayah: p.nama_wilayah || p.wilayah?.nama_wilayah || 'Kabupaten Lamongan',
