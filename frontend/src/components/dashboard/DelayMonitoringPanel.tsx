@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Clock, FileWarning, Send, ShieldCheck, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, CalendarRange, Clock, FileWarning, Send, ShieldCheck, RefreshCw } from 'lucide-react';
 import type {
   EskalasiKontraktorItem,
   KeterlambatanStatsData,
   LaporanAduan,
   ProyekItem,
   RiwayatRevisiJadwalItem,
+  TahapanProgresItem,
 } from '../../types';
 import { apiService } from '../../services/api';
 import { DelayStatusBadge } from '../DelayStatusBadge';
@@ -40,7 +41,20 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [showActionPanels, setShowActionPanels] = useState<boolean>(mode === 'pimpinan');
 
-  const loadMonitoringData = async () => {
+  // Schedule & realization form state (Dinas)
+  const [schedProjectId, setSchedProjectId] = useState<number>(() => projects[0]?.id || 0);
+  const [schedStages, setSchedStages] = useState<TahapanProgresItem[]>([]);
+  const [schedTahapanId, setSchedTahapanId] = useState<number>(0);
+  const [schedBobot, setSchedBobot] = useState<string>('');
+  const [schedRencanaMulai, setSchedRencanaMulai] = useState<string>('');
+  const [schedRencanaSelesai, setSchedRencanaSelesai] = useState<string>('');
+  const [schedRealisasiMulai, setSchedRealisasiMulai] = useState<string>('');
+  const [schedRealisasiSelesai, setSchedRealisasiSelesai] = useState<string>('');
+  const [schedAlasan, setSchedAlasan] = useState<string>('');
+  const [isSubmittingSched, setIsSubmittingSched] = useState<boolean>(false);
+  const [schedFeedback, setSchedFeedback] = useState<string | null>(null);
+
+  const loadMonitoringData = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
@@ -55,11 +69,86 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadMonitoringData();
-  }, [projects.length]);
+    const timer = Promise.resolve().then(() => loadMonitoringData());
+    void timer;
+  }, [projects.length, loadMonitoringData]);
+
+  useEffect(() => {
+    if (mode === 'dinas' && showActionPanels && schedProjectId > 0 && typeof apiService.getProjectDetail === 'function') {
+      apiService
+        .getProjectDetail(schedProjectId)
+        .then((detail) => {
+          const stages = Array.isArray(detail?.tahapan_list) ? detail.tahapan_list : [];
+          setSchedStages(stages);
+          if (stages.length > 0) {
+            const first = stages[0];
+            setSchedTahapanId(first.id);
+            setSchedBobot(first.bobot_persen != null ? String(first.bobot_persen) : '');
+            setSchedRencanaMulai(first.tanggal_rencana_mulai || '');
+            setSchedRencanaSelesai(first.tanggal_rencana_selesai || '');
+            setSchedRealisasiMulai(first.tanggal_realisasi_mulai || '');
+            setSchedRealisasiSelesai(first.tanggal_realisasi_selesai || '');
+          } else {
+            setSchedTahapanId(0);
+          }
+        })
+        .catch(() => setSchedStages([]));
+    }
+  }, [mode, showActionPanels, schedProjectId]);
+
+  const handleSelectStage = (stageId: number) => {
+    setSchedTahapanId(stageId);
+    const stage = schedStages.find((s) => s.id === stageId);
+    if (stage) {
+      setSchedBobot(stage.bobot_persen != null ? String(stage.bobot_persen) : '');
+      setSchedRencanaMulai(stage.tanggal_rencana_mulai || '');
+      setSchedRencanaSelesai(stage.tanggal_rencana_selesai || '');
+      setSchedRealisasiMulai(stage.tanggal_realisasi_mulai || '');
+      setSchedRealisasiSelesai(stage.tanggal_realisasi_selesai || '');
+    }
+  };
+
+  const handleUpdateSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!schedProjectId || !schedTahapanId) {
+      setSchedFeedback('Pilih proyek dan tahapan terlebih dahulu.');
+      return;
+    }
+    const proj = projects.find((p) => p.id === schedProjectId);
+    const currentStage = schedStages.find((s) => s.id === schedTahapanId);
+    const planChanged =
+      (schedRencanaMulai && schedRencanaMulai !== (currentStage?.tanggal_rencana_mulai || '')) ||
+      (schedRencanaSelesai && schedRencanaSelesai !== (currentStage?.tanggal_rencana_selesai || ''));
+
+    if (proj?.status === 'berjalan' && planChanged && schedAlasan.trim().length < 10) {
+      setSchedFeedback('Perubahan jadwal rencana saat proyek berjalan wajib menyertakan alasan minimal 10 karakter.');
+      return;
+    }
+
+    setIsSubmittingSched(true);
+    setSchedFeedback(null);
+    try {
+      await apiService.updateStageSchedule(schedProjectId, schedTahapanId, {
+        bobot_persen: schedBobot !== '' ? Number(schedBobot) : undefined,
+        tanggal_rencana_mulai: schedRencanaMulai || undefined,
+        tanggal_rencana_selesai: schedRencanaSelesai || undefined,
+        tanggal_realisasi_mulai: schedRealisasiMulai || undefined,
+        tanggal_realisasi_selesai: schedRealisasiSelesai || undefined,
+        alasan: schedAlasan.trim() || undefined,
+      });
+      setSchedAlasan('');
+      setSchedFeedback('Jadwal & realisasi tahapan berhasil diperbarui.');
+      await loadMonitoringData();
+      onRefresh?.();
+    } catch (err: any) {
+      setSchedFeedback(err?.message || 'Gagal memperbarui jadwal tahapan.');
+    } finally {
+      setIsSubmittingSched(false);
+    }
+  };
 
   useEffect(() => {
     if (selectedProjForRevision > 0 && typeof apiService.getScheduleRevisions === 'function') {
@@ -306,6 +395,104 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
               className="px-3 py-1.5 rounded-lg bg-[#E67E22] hover:bg-[#cf6d17] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >
               {isSubmittingEsc ? 'Mengirim...' : 'Terbitkan Eskalasi'}
+            </button>
+          </form>
+
+          <form onSubmit={handleUpdateSchedule} className="lg:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <h4 className="text-xs font-bold text-[#184C78] flex items-center gap-1.5">
+              <CalendarRange className="w-3.5 h-3.5 text-[#184C78]" />
+              <span>Kelola Jadwal, Bobot & Realisasi Tahapan</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                aria-label="Pilih Proyek Jadwal"
+                value={schedProjectId}
+                onChange={(e) => setSchedProjectId(Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nama_proyek}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Pilih Tahapan Jadwal"
+                value={schedTahapanId}
+                onChange={(e) => handleSelectStage(Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              >
+                {schedStages.length === 0 ? (
+                  <option value={0}>Belum ada tahapan</option>
+                ) : (
+                  schedStages.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nama_tahap} ({s.progres_persen}%)
+                    </option>
+                  ))
+                )}
+              </select>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                aria-label="Bobot Tahapan (%)"
+                placeholder="Bobot (%)"
+                value={schedBobot}
+                onChange={(e) => setSchedBobot(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <label className="flex flex-col gap-1 text-slate-600">
+                <span>Rencana Mulai</span>
+                <input
+                  type="date"
+                  value={schedRencanaMulai}
+                  onChange={(e) => setSchedRencanaMulai(e.target.value)}
+                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-slate-600">
+                <span>Rencana Selesai</span>
+                <input
+                  type="date"
+                  value={schedRencanaSelesai}
+                  onChange={(e) => setSchedRencanaSelesai(e.target.value)}
+                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-slate-600">
+                <span>Realisasi Mulai</span>
+                <input
+                  type="date"
+                  value={schedRealisasiMulai}
+                  onChange={(e) => setSchedRealisasiMulai(e.target.value)}
+                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-slate-600">
+                <span>Realisasi Selesai</span>
+                <input
+                  type="date"
+                  value={schedRealisasiSelesai}
+                  onChange={(e) => setSchedRealisasiSelesai(e.target.value)}
+                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                />
+              </label>
+            </div>
+            <input
+              type="text"
+              value={schedAlasan}
+              onChange={(e) => setSchedAlasan(e.target.value)}
+              placeholder="Alasan revisi jadwal (wajib min. 10 karakter jika jadwal rencana diubah saat proyek berjalan)"
+              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+            />
+            {schedFeedback && <p className="text-[11px] font-medium text-[#184C78]">{schedFeedback}</p>}
+            <button
+              type="submit"
+              disabled={isSubmittingSched || schedTahapanId === 0}
+              className="px-3 py-1.5 rounded-lg bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {isSubmittingSched ? 'Menyimpan...' : 'Simpan Jadwal Tahapan'}
             </button>
           </form>
         </div>

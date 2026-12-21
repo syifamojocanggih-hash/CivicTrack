@@ -92,22 +92,31 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
   // Sinkronisasi status langganan, dokumentasi, dan laporan yang sudah pernah dikirim dari API / cache
   useEffect(() => {
-    if (!isOpen || !project) {
-      setIsSubscribed(false);
-      setExistingReport(null);
-      setRemoteDocs([]);
-      return;
-    }
     let isCancelled = false;
+    if (!isOpen || !project) {
+      Promise.resolve().then(() => {
+        if (!isCancelled) {
+          setIsSubscribed(false);
+          setExistingReport(null);
+          setRemoteDocs([]);
+        }
+      });
+      return () => {
+        isCancelled = true;
+      };
+    }
+
+    const projectId = project.id;
+    const projectName = project.nama_proyek;
 
     if (typeof apiService?.getProjectDocumentation === 'function') {
-      apiService.getProjectDocumentation(project.id).then((docs) => {
+      apiService.getProjectDocumentation(projectId).then((docs) => {
         if (!isCancelled && Array.isArray(docs)) {
           setRemoteDocs(
             docs.map((d) => ({
               id: d.id,
               proyek_id: d.proyek_id,
-              nama_proyek: project.nama_proyek,
+              nama_proyek: projectName,
               nama_tahap: 'Dokumentasi Lapangan',
               judul: d.tipe_media === 'video' ? 'Video Dokumentasi Lapangan' : 'Foto Dokumentasi Lapangan',
               deskripsi: '',
@@ -122,15 +131,19 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     }
 
     if (!currentUser) {
-      setIsSubscribed(false);
-      setExistingReport(null);
+      Promise.resolve().then(() => {
+        if (!isCancelled) {
+          setIsSubscribed(false);
+          setExistingReport(null);
+        }
+      });
       return () => {
         isCancelled = true;
       };
     }
 
     if (typeof apiService?.checkSubscriptionStatus === 'function') {
-      apiService.checkSubscriptionStatus(project.id).then((res) => {
+      apiService.checkSubscriptionStatus(projectId).then((res) => {
         if (!isCancelled) {
           setIsSubscribed(res.is_subscribed);
         }
@@ -138,7 +151,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     }
 
     if (typeof apiService?.getProjectReports === 'function') {
-      apiService.getProjectReports(project.id).then((reports) => {
+      apiService.getProjectReports(projectId).then((reports) => {
         if (!isCancelled && Array.isArray(reports)) {
           const own = reports.find((r) => r.user_id === currentUser.id);
           if (own) {
@@ -156,10 +169,14 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       if (saved) {
         const list = JSON.parse(saved);
         const found = list.find(
-          (item: any) => item.proyek_id === project.id && (!item.user_id || item.user_id === currentUser.id)
+          (item: any) => item.proyek_id === projectId && (!item.user_id || item.user_id === currentUser.id)
         );
         if (!isCancelled && found) {
-          setExistingReport(found);
+          Promise.resolve().then(() => {
+            if (!isCancelled) {
+              setExistingReport(found);
+            }
+          });
         }
       }
     } catch {}
@@ -167,7 +184,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [isOpen, project?.id, currentUser]);
+  }, [isOpen, project, currentUser]);
 
   const handleToggleSubscribe = async () => {
     if (!currentUser) {
