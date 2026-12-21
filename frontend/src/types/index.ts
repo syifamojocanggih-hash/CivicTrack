@@ -52,6 +52,70 @@ export interface ProyekItem {
   jalur_terdampak?: string[] | string | any;
   lead_time_hari?: number;
   is_published?: boolean;
+  status_keterlambatan?: string;
+  progres_rencana?: number | null;
+  selisih_progres?: number | null;
+  hari_terlambat?: number;
+  jumlah_aduan_keterlambatan?: number;
+  eskalasi_ringkasan?: Array<{
+    id: number;
+    proyek_id: number;
+    tanggal: string;
+    jenis: 'teguran_lisan' | 'teguran_tertulis' | 'lainnya';
+    status: 'terkirim' | 'direspon' | 'selesai';
+    tenggat_respon?: string | null;
+  }>;
+}
+
+export interface EskalasiKontraktorItem {
+  id: number;
+  proyek_id: number;
+  nama_proyek?: string;
+  kontraktor_pelaksana?: string;
+  aduan_id?: number | null;
+  dibuat_oleh: number;
+  nama_pembuat?: string;
+  tanggal: string;
+  jenis: 'teguran_lisan' | 'teguran_tertulis' | 'lainnya';
+  catatan: string;
+  tenggat_respon?: string | null;
+  status: 'terkirim' | 'direspon' | 'selesai';
+  respon_kontraktor?: string | null;
+  tanggal_respon?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RiwayatRevisiJadwalItem {
+  id: number;
+  tahapan_id: number;
+  proyek_id: number;
+  nama_tahap?: string;
+  tanggal_lama: string;
+  tanggal_baru: string;
+  alasan: string;
+  diubah_oleh: number;
+  nama_pengubah?: string;
+  waktu: string;
+}
+
+export interface KeterlambatanGroupItem {
+  id: number;
+  nama: string;
+  total_proyek: number;
+  tepat_waktu: number;
+  berisiko: number;
+  terlambat: number;
+  selesai_tepat_waktu: number;
+  selesai_terlambat: number;
+  data_jadwal_belum_lengkap: number;
+}
+
+export interface KeterlambatanStatsData {
+  total_proyek: number;
+  per_status: Record<string, number>;
+  per_dinas: KeterlambatanGroupItem[];
+  per_kecamatan: KeterlambatanGroupItem[];
 }
 
 export interface ProyekUpdatePayload {
@@ -186,11 +250,12 @@ export interface TahapanResponseItem {
 }
 
 export interface LaporanCreatePayload {
+  kategori?: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
   isi_laporan: string;
 }
 
 export interface LaporanTanggapiPayload {
-  status_tindak_lanjut: 'baru' | 'diproses' | 'ditanggapi' | 'ditolak';
+  status_tindak_lanjut: 'baru' | 'diproses' | 'ditanggapi' | 'terverifikasi' | 'ditindaklanjuti' | 'ditolak';
   tanggapan_dinas: string;
   petugas_penjawab?: string;
 }
@@ -394,6 +459,7 @@ export interface LaporanAduan {
   email_pelapor: string;
   judul: string;
   isi_laporan: string;
+  kategori?: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
   kategori_aduan: string;
   foto_url?: string;
   status: StatusAduan;

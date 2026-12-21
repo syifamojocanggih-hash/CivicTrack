@@ -170,6 +170,19 @@ pytest tests -q
 
 ---
 
+## Ekspor Dataset Tahapan (Untuk Analisis Masa Depan)
+
+CivicTrack menyediakan script ekspor dataset per tahapan ke format CSV (menggunakan data nyata dari tabel `proyek`, `tahapan_progres`, `laporan_masyarakat`, dan `riwayat_revisi_jadwal`):
+
+```bash
+cd backend
+python scripts/export_dataset_tahapan.py --output dataset_tahapan.csv
+```
+
+> **Catatan:** Sistem pemantauan keterlambatan saat ini berjalan sepenuhnya berbasis aturan (*rule-based* melalui `delay_service.py`) tanpa library Machine Learning. Pelatihan model prediktif baru layak dipertimbangkan setelah data historis tahapan proyek nyata terkumpul cukup banyak dan tervalidasi.
+
+---
+
 ## Production Hardening Roadmap
 
 Sebelum deployment skala produksi penuh di lingkungan pemerintahan, berikut daftar penguatan keamanan yang direncanakan:

@@ -157,6 +157,12 @@ export interface BackendProjectItem {
   jalur_terdampak?: string[] | any;
   lead_time_hari?: number;
   is_published?: boolean;
+  status_keterlambatan?: string;
+  progres_rencana?: number | null;
+  selisih_progres?: number | null;
+  hari_terlambat?: number;
+  jumlah_aduan_keterlambatan?: number;
+  eskalasi_ringkasan?: any[];
 }
 
 // Convert backend project schema to frontend ProyekItem
@@ -203,6 +209,12 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
     tanggal_mulai_rencana: p.tanggal_mulai_rencana ? String(p.tanggal_mulai_rencana).split('T')[0] : undefined,
     tanggal_input_sistem: p.tanggal_input_sistem ? String(p.tanggal_input_sistem) : undefined,
     radius_dampak_meter: p.radius_dampak_meter !== undefined ? Number(p.radius_dampak_meter) : 1500,
+    status_keterlambatan: p.status_keterlambatan,
+    progres_rencana: p.progres_rencana ?? null,
+    selisih_progres: p.selisih_progres ?? null,
+    hari_terlambat: p.hari_terlambat ?? 0,
+    jumlah_aduan_keterlambatan: p.jumlah_aduan_keterlambatan ?? 0,
+    eskalasi_ringkasan: p.eskalasi_ringkasan || [],
     jalur_terdampak: p.jalur_terdampak || undefined,
     lead_time_hari: p.lead_time_hari !== undefined ? Number(p.lead_time_hari) : undefined,
     is_published: p.is_published !== false,
@@ -333,6 +345,115 @@ export const apiService = {
       console.warn('Backend API /stats/ringkasan not reached:', err);
       return null;
     }
+  },
+
+  // Fetch aggregate delay statistics (per status, dinas, kecamatan)
+  async getKeterlambatanStats(): Promise<any | null> {
+    try {
+      const res = await fetch(`${BASE_URL}/stats/keterlambatan`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  async getEscalations(projectId?: number): Promise<any[]> {
+    const headers = getAuthHeaders();
+    const url = projectId ? `${BASE_URL}/proyek/${projectId}/eskalasi` : `${BASE_URL}/eskalasi`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat riwayat eskalasi kontraktor.');
+    }
+    return await res.json();
+  },
+
+  async createEscalation(
+    projectId: number,
+    payload: {
+      aduan_id?: number | null;
+      jenis: 'teguran_lisan' | 'teguran_tertulis' | 'lainnya';
+      catatan: string;
+      tenggat_respon?: string | null;
+    }
+  ): Promise<any> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/eskalasi`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal membuat eskalasi kontraktor.');
+    }
+    return await res.json();
+  },
+
+  async updateEscalation(
+    eskalasiId: number,
+    payload: { status: 'terkirim' | 'direspon' | 'selesai'; respon_kontraktor?: string }
+  ): Promise<any> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/eskalasi/${eskalasiId}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memperbarui status eskalasi.');
+    }
+    return await res.json();
+  },
+
+  async verifyReport(
+    reportId: number,
+    payload: { status_tindak_lanjut: 'terverifikasi' | 'ditindaklanjuti' | 'ditolak'; tanggapan_dinas: string }
+  ): Promise<any> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/laporan/${reportId}/verifikasi`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memverifikasi aduan warga.');
+    }
+    return await res.json();
+  },
+
+  async updateStageSchedule(
+    projectId: number,
+    tahapanId: number,
+    payload: {
+      bobot_persen?: number;
+      tanggal_rencana_mulai?: string;
+      tanggal_rencana_selesai?: string;
+      tanggal_realisasi_mulai?: string;
+      tanggal_realisasi_selesai?: string;
+      alasan?: string;
+    }
+  ): Promise<any> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/tahapan/${tahapanId}/jadwal`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memperbarui jadwal tahapan proyek.');
+    }
+    return await res.json();
+  },
+
+  async getScheduleRevisions(projectId: number): Promise<any[]> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/revisi-jadwal`, { headers });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat riwayat revisi jadwal.');
+    }
+    return await res.json();
   },
 
   // Fetch Pimpinan aggregate analytics (Matriks OPD, EWS, Sentimen, IKM, Rekomendasi)

@@ -34,6 +34,7 @@ import {
 import { getProjectTimelineStages } from '../utils/projectConsistency';
 import { ProjectLocationMiniMap } from './ProjectLocationMiniMap';
 import { ProjectStructuredDescription } from './ProjectStructuredDescription';
+import { DelayProgressComparison } from './DelayStatusBadge';
 
 interface ProjectDetailModalProps {
   project: ProyekItem | null;
@@ -192,6 +193,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   };
   
   // Citizen report state
+  const [reportCategory, setReportCategory] = useState<'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya'>('umum');
   const [reportTitle, setReportTitle] = useState('');
   const [reportDesc, setReportDesc] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
@@ -233,13 +235,13 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       const fullContent = reportTitle.trim() ? `${reportTitle.trim()}: ${content}` : content;
       await apiService.submitLaporan(
         project.id,
-        { isi_laporan: fullContent },
+        { kategori: reportCategory, isi_laporan: fullContent },
         {
           nama_proyek: project.nama_proyek,
           nama_pelapor: currentUser?.nama || 'Warga Masyarakat',
           email_pelapor: currentUser?.email || 'warga@civictrack.id',
           judul: reportTitle.trim() || 'Aduan Warga',
-          kategori_aduan: 'Pengaduan Teknis Lapangan',
+          kategori_aduan: reportCategory === 'keterlambatan' ? 'Keterlambatan Proyek' : 'Pengaduan Teknis Lapangan',
           user_id: currentUser?.id,
         }
       );
@@ -420,6 +422,18 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               <Sparkles className="w-3.5 h-3.5" />
               <span>Rute AI</span>
             </button>
+
+            <button
+              onClick={() => {
+                setReportCategory('keterlambatan');
+                setActiveTab('report');
+              }}
+              className="text-xs px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>Laporkan keterlambatan</span>
+            </button>
           </div>
         </div>
 
@@ -541,6 +555,28 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   </div>
                 );
               })()}
+
+              <DelayProgressComparison
+                progresRencana={project.progres_rencana}
+                progresAktual={project.progres_persen}
+                selisihProgres={project.selisih_progres}
+                statusKeterlambatan={project.status_keterlambatan}
+                hariTerlambat={project.hari_terlambat}
+              />
+
+              {project.eskalasi_ringkasan && project.eskalasi_ringkasan.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+                  <div className="text-xs font-bold text-amber-900">Ringkasan Tindak Lanjut ke Kontraktor</div>
+                  <div className="space-y-1.5">
+                    {project.eskalasi_ringkasan.map((esc) => (
+                      <div key={esc.id} className="text-[11px] text-amber-900 flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-100">
+                        <span className="font-semibold capitalize">{esc.jenis.replace('_', ' ')} ({esc.tanggal})</span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">{esc.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <h4 className="font-heading text-sm font-bold text-[#184C78]">Tahapan Pengerjaan Lapangan:</h4>
 
@@ -772,6 +808,21 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             <div className="space-y-4">
               <div className="bg-[#FEF3E7] border border-[#fbd7b5] rounded-xl p-4 text-xs text-[#8c4608]">
                 <strong>Kanal Pengaduan &amp; Aspirasi Warga:</strong> Laporan Anda akan langsung diteruskan ke dasbor resmi instansi teknis penanggung jawab. Dilengkapi sensor otomatis kata tidak pantas.
+                <div className="mt-2 flex items-center gap-2">
+                  <label htmlFor="report-category-select" className="font-semibold text-[11px]">Kategori Aduan:</label>
+                  <select
+                    id="report-category-select"
+                    value={reportCategory}
+                    onChange={(e) => setReportCategory(e.target.value as any)}
+                    className="px-2 py-1 rounded border border-amber-300 bg-white text-xs text-slate-800"
+                  >
+                    <option value="umum">Umum</option>
+                    <option value="keterlambatan">Keterlambatan Pekerjaan</option>
+                    <option value="kualitas">Kualitas / Mutu Fisik</option>
+                    <option value="keselamatan">Keselamatan Kerja</option>
+                    <option value="lainnya">Lainnya</option>
+                  </select>
+                </div>
               </div>
 
               {reportSubmitted ? (

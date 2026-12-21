@@ -57,6 +57,7 @@ import {
 import { apiService } from '../../services/api';
 import { ProjectStructuredDescription } from '../ProjectStructuredDescription';
 import { MiniMapOverview } from './MiniMapOverview';
+import { DelayMonitoringPanel } from './DelayMonitoringPanel';
 import { LocationPickerMap } from '../LocationPickerMap';
 import { WILAYAH_DATA } from '../../data/geoWilayahData';
 import {
@@ -4600,6 +4601,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               onOpenMapExplorer={onOpenMapExplorer}
             />
           )}
+
+          <DelayMonitoringPanel
+            mode="dinas"
+            projects={projectList}
+            reports={aduanList}
+          />
 
           {/* ── METRICS OVERVIEW - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
           {currentUser.role === 'penanggung_jawab' && unlockedProject ? (

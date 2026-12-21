@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, ArrowRight, FilterX } from 'lucide-react';
 import type { ProyekItem, ProyekKategori } from '../types';
+import { DelayStatusBadge } from './DelayStatusBadge';
 
 interface RecentProjectsSectionProps {
   projects: ProyekItem[];
@@ -172,9 +173,14 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
                       {proj.nama_proyek}
                     </h3>
                   </div>
-                  <div className="text-xs text-[#6C757D] flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#6C757D] shrink-0" />
-                    <span>{proj.nama_wilayah || 'Kab. Lamongan'}</span>
+                  <div className="text-xs text-[#6C757D] flex items-center gap-2 flex-wrap">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-[#6C757D] shrink-0" />
+                      <span>{proj.nama_wilayah || 'Kab. Lamongan'}</span>
+                    </span>
+                    {proj.status_keterlambatan && (
+                      <DelayStatusBadge status={proj.status_keterlambatan} hariTerlambat={proj.hari_terlambat} compact />
+                    )}
                   </div>
                 </div>
 

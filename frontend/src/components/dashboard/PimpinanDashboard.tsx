@@ -29,6 +29,7 @@ import type {
   EvaluasiResponseItem,
 } from '../../types';
 import { MiniMapOverview } from './MiniMapOverview';
+import { DelayMonitoringPanel } from './DelayMonitoringPanel';
 import { apiService } from '../../services/api';
 
 interface PimpinanDashboardProps {
@@ -697,6 +698,12 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
               </tbody>
             </table>
           </div>
+
+          <DelayMonitoringPanel
+            mode="pimpinan"
+            projects={projects}
+            onRefresh={fetchLiveStats}
+          />
         </div>
       )}
 
