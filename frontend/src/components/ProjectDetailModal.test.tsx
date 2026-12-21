@@ -72,4 +72,50 @@ describe('ProjectDetailModal', () => {
       expect(select.value).toBe('keterlambatan');
     });
   });
+
+  it('renders Target terlewat N hari and Target awal vs Target terkini when revised', async () => {
+    render(
+      <ProjectDetailModal
+        project={{
+          ...sampleProject,
+          status_keterlambatan: 'terlambat',
+          hari_terlambat: 12,
+          target_awal: '2026-10-01',
+          target_terkini: '2026-12-09',
+        }}
+        isOpen={true}
+        onClose={vi.fn()}
+        currentUser={null}
+        onOpenAuth={vi.fn()}
+        onOpenAIRoute={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('Target terlewat 12 hari')).toBeInTheDocument();
+    expect(screen.getByText(/Target terkini:/i)).toBeInTheDocument();
+    expect(screen.getByText(/09 Desember 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/Target awal:/i)).toBeInTheDocument();
+    expect(screen.getByText(/01 Oktober 2026/i)).toBeInTheDocument();
+  });
+
+  it('renders Target belum ditetapkan when estimasi_selesai is missing', async () => {
+    render(
+      <ProjectDetailModal
+        project={{
+          ...sampleProject,
+          estimasi_selesai: undefined,
+          status_keterlambatan: 'data_jadwal_belum_lengkap',
+          hari_terlambat: 0,
+        }}
+        isOpen={true}
+        onClose={vi.fn()}
+        currentUser={null}
+        onOpenAuth={vi.fn()}
+        onOpenAIRoute={vi.fn()}
+      />
+    );
+
+    const missingLabels = await screen.findAllByText('Target belum ditetapkan');
+    expect(missingLabels.length).toBeGreaterThanOrEqual(1);
+  });
 });
