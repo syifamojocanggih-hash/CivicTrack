@@ -13,7 +13,7 @@ from app.core.dependencies import get_current_user, get_optional_current_user, r
 from app.core.limiter import limiter, get_user_or_ip_key
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserRole, WilayahAdministratif, WilayahLevel, Dinas
-from app.models.project import Proyek, TahapanProgres, ProyekKategori, ProyekStatus, RiwayatRevisiJadwal, EskalasiKontraktor
+from app.models.project import Proyek, TahapanProgres, ProyekKategori, ProyekStatus, RiwayatRevisiJadwal, EskalasiKontraktor, StatusEskalasi
 from app.models.report import RatingKepuasan, LaporanMasyarakat, LaporanKategori
 from app.schemas.project import (
     ProyekCreate, ProyekUpdate, ProyekResponse, ProyekListItem, PaginatedProyekResponse,
@@ -379,7 +379,8 @@ def _build_project_detail(
         LaporanMasyarakat.kategori == LaporanKategori.keterlambatan,
     ).count()
     esc_rows = db.query(EskalasiKontraktor).filter(
-        EskalasiKontraktor.proyek_id == proyek.id
+        EskalasiKontraktor.proyek_id == proyek.id,
+        EskalasiKontraktor.status.in_([StatusEskalasi.terverifikasi, StatusEskalasi.direspon, StatusEskalasi.selesai]),
     ).order_by(EskalasiKontraktor.created_at.desc()).limit(10).all()
     response.eskalasi_ringkasan = [EskalasiPublicSummary.model_validate(e) for e in esc_rows]
     return response
@@ -787,10 +788,8 @@ def add_project_stage(
 
     db.commit()
     db.refresh(tahap)
-    db.refresh(proyek)
-    new_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
 
-    # Pemicu notifikasi otomatis via BackgroundTasks & Dispatcher
+    # Pemicu notifikasi pembaruan tahapan via BackgroundTasks & Dispatcher
     pesan_notif = f"Pembaruan Proyek: Tahap '{req.nama_tahap}' dicatat. Progres '{proyek.nama_proyek}' mencapai {req.progres_persen}%."
     background_tasks.add_task(
         send_project_update_notifications,
@@ -798,13 +797,6 @@ def add_project_stage(
         pesan=pesan_notif,
         exclude_user_id=current_user.id
     )
-    if prev_delay.status_keterlambatan != "terlambat" and new_delay.status_keterlambatan == "terlambat":
-        background_tasks.add_task(
-            send_project_update_notifications,
-            proyek_id=proyek.id,
-            pesan=f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT (selisih progres {new_delay.selisih_progres}%).",
-            exclude_user_id=current_user.id,
-        )
 
     try:
         from app.services.notification_dispatcher import NotificationDispatcher
@@ -906,16 +898,6 @@ def update_stage_schedule(
 
     db.commit()
     db.refresh(tahap)
-    db.refresh(proyek)
-    new_delay = evaluate_project_delay(proyek, proyek.tahapan_list)
-
-    if prev_delay.status_keterlambatan != "terlambat" and new_delay.status_keterlambatan == "terlambat":
-        background_tasks.add_task(
-            send_project_update_notifications,
-            proyek_id=proyek.id,
-            pesan=f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT setelah pembaruan jadwal.",
-            exclude_user_id=current_user.id,
-        )
 
     return tahap
 

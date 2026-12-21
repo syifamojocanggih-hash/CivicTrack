@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Iterable, Optional
+from typing import Dict, Iterable, Optional
 from zoneinfo import ZoneInfo
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.models.project import Proyek, ProyekStatus, TahapanProgres
@@ -148,3 +149,46 @@ def evaluate_project_delay(
         hari_terlambat=hari_terlambat,
         catatan_aturan="Status dihitung otomatis dari jadwal rencana vs progres aktual.",
     )
+
+
+def check_and_notify_delay_transitions(db: Session, ref_date: Optional[date] = None) -> Dict[str, int]:
+    """
+    Mendeteksi transisi status keterlambatan proyek melalui scheduler (bukan di endpoint GET).
+    Notifikasi 'terlambat' hanya dikirim satu kali per transisi ke status 'terlambat'.
+    Jika proyek kembali tepat waktu lalu terlambat lagi, notifikasi akan dikirim ulang.
+    """
+    from app.services.notification_service import send_project_update_notifications
+
+    active_projects = (
+        db.query(Proyek)
+        .options(joinedload(Proyek.tahapan_list))
+        .filter(
+            Proyek.is_published == True,
+            Proyek.status.in_([ProyekStatus.berjalan, ProyekStatus.in_progress]),
+        )
+        .all()
+    )
+
+    notified_count = 0
+    checked_count = 0
+
+    for proyek in active_projects:
+        checked_count += 1
+        ev = evaluate_project_delay(proyek, proyek.tahapan_list, ref_date=ref_date)
+        new_status = ev.status_keterlambatan
+
+        if new_status == "terlambat":
+            if proyek.last_delay_notified_status != "terlambat":
+                pesan = (
+                    f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT "
+                    f"(aktual {proyek.progres_persen or 0}% vs rencana {ev.progres_rencana or 0}%)."
+                )
+                send_project_update_notifications(proyek_id=proyek.id, pesan=pesan)
+                proyek.last_delay_notified_status = "terlambat"
+                notified_count += 1
+        else:
+            if proyek.last_delay_notified_status != new_status:
+                proyek.last_delay_notified_status = new_status
+
+    db.commit()
+    return {"checked": checked_count, "notified": notified_count}

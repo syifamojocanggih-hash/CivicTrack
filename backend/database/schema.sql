@@ -11,6 +11,11 @@ USE civictrack_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS saved_routes;
+DROP TABLE IF EXISTS push_subscriptions;
+DROP TABLE IF EXISTS notification_logs;
+DROP TABLE IF EXISTS eskalasi_kontraktor;
+DROP TABLE IF EXISTS riwayat_revisi_jadwal;
 DROP TABLE IF EXISTS evaluasi_status_log;
 DROP TABLE IF EXISTS dokumentasi_evaluasi;
 DROP TABLE IF EXISTS evaluasi_pembangunan;
@@ -119,6 +124,7 @@ CREATE TABLE proyek (
     sumber_dana VARCHAR(150) NULL COMMENT 'Sumber Pembiayaan Proyek (APBD/APBN/DAK)',
     foto_url TEXT NULL COMMENT 'URL foto utama/cover proyek',
     is_published BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Status publikasi proyek (draft vs publik)',
+    last_delay_notified_status VARCHAR(50) NULL COMMENT 'Status keterlambatan terakhir yang sudah memicu notifikasi',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_proyek_wilayah FOREIGN KEY (wilayah_id) 
@@ -227,7 +233,7 @@ CREATE TABLE eskalasi_kontraktor (
     jenis ENUM('teguran_lisan', 'teguran_tertulis', 'lainnya') NOT NULL DEFAULT 'teguran_lisan',
     catatan TEXT NOT NULL,
     tenggat_respon DATE NULL,
-    status ENUM('terkirim', 'direspon', 'selesai') NOT NULL DEFAULT 'terkirim',
+    status ENUM('terkirim', 'terverifikasi', 'direspon', 'selesai') NOT NULL DEFAULT 'terkirim',
     respon_kontraktor TEXT NULL,
     tanggal_respon TIMESTAMP NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

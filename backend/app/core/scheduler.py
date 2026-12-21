@@ -1,5 +1,6 @@
 import logging
 from app.core.database import SessionLocal
+from app.services.delay_service import check_and_notify_delay_transitions
 from app.services.notification_dispatcher import run_daily_project_lifecycle_scheduler
 
 logger = logging.getLogger(__name__)
@@ -20,7 +21,8 @@ def scheduled_lifecycle_job():
     db = SessionLocal()
     try:
         res = run_daily_project_lifecycle_scheduler(db)
-        logger.info(f"[APScheduler] Hasil eksekusi scheduler: {res}")
+        delay_res = check_and_notify_delay_transitions(db)
+        logger.info(f"[APScheduler] Hasil eksekusi scheduler: {res} | delay_transitions={delay_res}")
     except Exception as e:
         logger.error(f"[APScheduler] Gagal menjalankan lifecycle scheduler: {e}")
     finally:

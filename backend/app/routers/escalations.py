@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.dependencies import ensure_dinas_ownership, get_optional_current_user, require_roles
-from app.models.project import EskalasiKontraktor, Proyek
+from app.models.project import EskalasiKontraktor, Proyek, StatusEskalasi
 from app.models.report import LaporanMasyarakat
 from app.models.user import User, UserRole
 from app.routers.projects import send_project_update_notifications
@@ -68,7 +68,11 @@ def list_project_escalations(
     )
     if is_owner_or_pimpinan:
         return [_to_eskalasi_response(r) for r in rows]
-    return [EskalasiPublicSummary.model_validate(r) for r in rows]
+    public_rows = [
+        r for r in rows
+        if r.status in (StatusEskalasi.terverifikasi, StatusEskalasi.direspon, StatusEskalasi.selesai)
+    ]
+    return [EskalasiPublicSummary.model_validate(r) for r in public_rows]
 
 
 @router.get("/eskalasi", response_model=List[EskalasiResponse])
