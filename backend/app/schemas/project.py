@@ -335,6 +335,8 @@ class ProyekResponse(ProyekBase):
     selisih_progres: Optional[float] = None
     hari_terlambat: int = 0
     jumlah_aduan_keterlambatan: int = 0
+    target_awal: Optional[str] = None
+    target_terkini: Optional[str] = None
     eskalasi_ringkasan: List[EskalasiPublicSummary] = []
 
     model_config = ConfigDict(from_attributes=True)
@@ -372,6 +374,7 @@ class ProyekListItem(BaseModel):
     sumber_dana: Optional[str] = None
     foto_url: Optional[str] = None
     is_published: bool = True
+    is_seed: bool = False
     nama_wilayah: Optional[str] = None
     nama_desa: Optional[str] = None
     nama_dinas: Optional[str] = None
@@ -382,6 +385,8 @@ class ProyekListItem(BaseModel):
     selisih_progres: Optional[float] = None
     hari_terlambat: int = 0
     jumlah_aduan_keterlambatan: int = 0
+    target_awal: Optional[str] = None
+    target_terkini: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

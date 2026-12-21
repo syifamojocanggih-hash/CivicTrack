@@ -125,6 +125,7 @@ CREATE TABLE proyek (
     sumber_dana VARCHAR(150) NULL COMMENT 'Sumber Pembiayaan Proyek (APBD/APBN/DAK)',
     foto_url TEXT NULL COMMENT 'URL foto utama/cover proyek',
     is_published BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Status publikasi proyek (draft vs publik)',
+    is_seed BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Penanda baris hasil seed/contoh vs inputan asli',
     last_delay_notified_status VARCHAR(50) NULL COMMENT 'Status keterlambatan terakhir yang sudah memicu notifikasi',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

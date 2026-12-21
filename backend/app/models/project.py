@@ -105,6 +105,7 @@ class Proyek(Base):
     sumber_dana = Column(String(150), nullable=True)
     foto_url = Column(Text, nullable=True)
     is_published = Column(Boolean, default=False, nullable=False, server_default='0', index=True)
+    is_seed = Column(Boolean, default=False, nullable=False, server_default='0', index=True)
     last_delay_notified_status = Column(String(50), nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)

@@ -110,6 +110,28 @@ def reset_verify_access_lockouts():
 
 router = APIRouter(prefix="/proyek", tags=["Proyek Pembangunan"])
 
+def _extract_end_date_token(raw_range: Optional[str]) -> Optional[str]:
+    if not raw_range:
+        return None
+    part = str(raw_range).split(" s/d ")[-1].strip()
+    if not part or part == "-":
+        return None
+    return part[:10] if len(part) >= 10 else part
+
+
+def _extract_target_revision_dates(revisions: list, estimasi_selesai) -> tuple[Optional[str], Optional[str]]:
+    if not revisions:
+        return None, None
+    ordered = sorted(revisions, key=lambda r: (getattr(r, "waktu", None) or datetime.min, getattr(r, "id", 0)))
+    awal = _extract_end_date_token(getattr(ordered[0], "tanggal_lama", None))
+    terkini = _extract_end_date_token(getattr(ordered[-1], "tanggal_baru", None))
+    if not terkini and estimasi_selesai is not None:
+        terkini = estimasi_selesai.isoformat()
+    if not awal:
+        return None, None
+    return awal, terkini
+
+
 @router.get("", response_model=PaginatedProyekResponse)
 def get_projects(
     wilayah_id: Optional[int] = Query(None, description="Filter wilayah administratif (hierarkis)"),
@@ -202,11 +224,18 @@ def get_projects(
             LaporanMasyarakat.kategori == LaporanKategori.keterlambatan,
         ).group_by(LaporanMasyarakat.proyek_id).all()
         aduan_delay_map = {row[0]: int(row[1] or 0) for row in aduan_rows}
+        rev_rows = db.query(RiwayatRevisiJadwal).filter(RiwayatRevisiJadwal.proyek_id.in_(project_ids)).all()
+        revisi_map: dict[int, list] = defaultdict(list)
+        for rv in rev_rows:
+            revisi_map[rv.proyek_id].append(rv)
+    else:
+        revisi_map = {}
 
     items = []
     for p in projects:
         avg_score, rating_count = rating_map.get(p.id, (None, 0))
         delay_eval = evaluate_project_delay(p, stages_map.get(p.id, []))
+        target_awal, target_terkini = _extract_target_revision_dates(revisi_map.get(p.id, []), p.estimasi_selesai)
 
         item = ProyekListItem(
             id=p.id,
@@ -239,6 +268,7 @@ def get_projects(
             sumber_dana=p.sumber_dana,
             foto_url=p.foto_url,
             is_published=p.is_published,
+            is_seed=bool(getattr(p, "is_seed", False)),
             created_at=p.created_at,
             updated_at=p.updated_at,
             nama_wilayah=p.wilayah.nama_wilayah if p.wilayah else None,
@@ -251,6 +281,8 @@ def get_projects(
             selisih_progres=delay_eval.selisih_progres,
             hari_terlambat=delay_eval.hari_terlambat,
             jumlah_aduan_keterlambatan=aduan_delay_map.get(p.id, 0),
+            target_awal=target_awal,
+            target_terkini=target_terkini,
         )
         items.append(item)
 
@@ -378,6 +410,10 @@ def _build_project_detail(
         LaporanMasyarakat.proyek_id == proyek.id,
         LaporanMasyarakat.kategori == LaporanKategori.keterlambatan,
     ).count()
+    rev_rows = db.query(RiwayatRevisiJadwal).filter(RiwayatRevisiJadwal.proyek_id == proyek.id).all()
+    target_awal, target_terkini = _extract_target_revision_dates(rev_rows, proyek.estimasi_selesai)
+    response.target_awal = target_awal
+    response.target_terkini = target_terkini
     esc_rows = db.query(EskalasiKontraktor).filter(
         EskalasiKontraktor.proyek_id == proyek.id,
         EskalasiKontraktor.status.in_([StatusEskalasi.terverifikasi, StatusEskalasi.direspon, StatusEskalasi.selesai]),
