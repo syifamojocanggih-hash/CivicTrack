@@ -6,8 +6,18 @@ import type {
   LaporanAduan,
   ProyekItem,
   RiwayatRevisiJadwalItem,
-  TahapanProgresItem,
 } from '../../types';
+
+interface StageOption {
+  id: number;
+  nama_tahap: string;
+  progres_persen: number;
+  bobot_persen?: number;
+  tanggal_rencana_mulai?: string;
+  tanggal_rencana_selesai?: string;
+  tanggal_realisasi_mulai?: string;
+  tanggal_realisasi_selesai?: string;
+}
 import { apiService } from '../../services/api';
 import { DelayStatusBadge } from '../DelayStatusBadge';
 
@@ -43,7 +53,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
   // Schedule & realization form state (Dinas)
   const [schedProjectId, setSchedProjectId] = useState<number>(() => projects[0]?.id || 0);
-  const [schedStages, setSchedStages] = useState<TahapanProgresItem[]>([]);
+  const [schedStages, setSchedStages] = useState<StageOption[]>([]);
   const [schedTahapanId, setSchedTahapanId] = useState<number>(0);
   const [schedBobot, setSchedBobot] = useState<string>('');
   const [schedRencanaMulai, setSchedRencanaMulai] = useState<string>('');
@@ -81,7 +91,8 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       apiService
         .getProjectDetail(schedProjectId)
         .then((detail) => {
-          const stages = Array.isArray(detail?.tahapan_list) ? detail.tahapan_list : [];
+          const rawStages = (detail as any)?.tahapan_list;
+          const stages: StageOption[] = Array.isArray(rawStages) ? rawStages : [];
           setSchedStages(stages);
           if (stages.length > 0) {
             const first = stages[0];

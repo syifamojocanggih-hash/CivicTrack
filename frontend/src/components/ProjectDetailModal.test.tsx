@@ -23,10 +23,11 @@ const sampleProject: ProyekItem = {
   kode_proyek: 'PRJ-007',
   nama_proyek: 'Rehabilitasi Drainase Kota',
   kategori: 'drainase',
+  deskripsi: 'Rehabilitasi drainase kawasan kota.',
   latitude: -7.1167,
   longitude: 112.4167,
   wilayah_id: 1,
-  nama_kecamatan: 'Lamongan',
+  nama_wilayah: 'Lamongan',
   dinas_id: 1,
   nama_dinas: 'Dinas PU Sumber Daya Air',
   anggaran: 2500000000,
@@ -45,7 +46,7 @@ describe('ProjectDetailModal', () => {
     vi.clearAllMocks();
     vi.mocked(apiService.getProjectDocumentation).mockResolvedValue([]);
     vi.mocked(apiService.getProjectReviews).mockResolvedValue({ reviews: [], summary: { average: 0, total: 0 } } as any);
-    vi.mocked(apiService.checkSubscriptionStatus).mockResolvedValue({ is_subscribed: false });
+    vi.mocked(apiService.checkSubscriptionStatus).mockResolvedValue({ is_subscribed: false, proyek_id: 7 });
     vi.mocked(apiService.getProjectReports).mockResolvedValue([]);
     vi.mocked(apiService.getProjectDetail).mockResolvedValue(sampleProject as any);
   });
@@ -59,6 +60,7 @@ describe('ProjectDetailModal', () => {
         onClose={vi.fn()}
         currentUser={{ id: 99, nama: 'Budi', email: 'budi@test.id', role: 'warga' }}
         onOpenAuth={vi.fn()}
+        onOpenAIRoute={vi.fn()}
       />
     );
 
