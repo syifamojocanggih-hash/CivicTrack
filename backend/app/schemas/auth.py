@@ -1,3 +1,4 @@
+from datetime import datetime
 import re
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
@@ -7,6 +8,7 @@ class UserRegisterRequest(BaseModel):
     nama: str = Field(..., min_length=2, max_length=150)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=100)
+    privacy_accepted: bool = True
 
     @field_validator("password")
     @classmethod
@@ -15,9 +17,17 @@ class UserRegisterRequest(BaseModel):
             raise ValueError("Kata sandi minimal 8 karakter dan harus mengandung kombinasi huruf dan angka.")
         return v
 
+    @field_validator("privacy_accepted")
+    @classmethod
+    def validate_privacy_accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Anda wajib menyetujui Kebijakan Privasi & Ketentuan Layanan untuk mendaftar.")
+        return v
+
 class UserLoginRequest(BaseModel):
     email: str = Field(..., description="Email atau Username pengguna")
     password: str
+    expected_role: Optional[str] = Field(default=None, description="Validasi kesesuaian pintu masuk role gateway")
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
@@ -28,6 +38,7 @@ class UserBrief(BaseModel):
     email: str
     role: UserRole
     dinas_id: Optional[int] = None
+    privacy_accepted_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 

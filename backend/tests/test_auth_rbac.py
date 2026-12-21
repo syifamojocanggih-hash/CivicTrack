@@ -213,3 +213,51 @@ def test_verify_access_bcrypt_hash_and_lockout_on_6th_attempt(client, db_session
         "kode_akses": plain_kode_akses
     })
     assert sixth_res.status_code == 429
+
+
+def test_login_role_gateway_and_first_login_privacy_consent(client):
+    """Memastikan login role gateway menolak peran salah, register wajib setuju privasi, dan accept-privacy tersimpan."""
+    # Register tanpa privacy_accepted -> 422
+    denied_reg = client.post("/api/v1/auth/register", json={
+        "nama": "Warga Tanpa Privasi",
+        "email": "nopriv@example.com",
+        "password": "password123",
+        "privacy_accepted": False,
+    })
+    assert denied_reg.status_code == 422
+
+    # Register valid -> privacy_accepted_at awal masih None agar tampil persetujuan pada login pertama
+    ok_reg = client.post("/api/v1/auth/register", json={
+        "nama": "Warga Uji Gateway",
+        "email": "gateway.warga@example.com",
+        "password": "password123",
+        "privacy_accepted": True,
+    })
+    assert ok_reg.status_code == 201
+    assert ok_reg.json()["user"]["privacy_accepted_at"] is None
+
+    # Login warga tapi memilih portal aparatur_pemerintah -> ditolak 403
+    wrong_portal = client.post("/api/v1/auth/login", json={
+        "email": "gateway.warga@example.com",
+        "password": "password123",
+        "expected_role": "aparatur_pemerintah",
+    })
+    assert wrong_portal.status_code == 403
+
+    # Login warga memilih portal warga -> berhasil 200
+    right_portal = client.post("/api/v1/auth/login", json={
+        "email": "gateway.warga@example.com",
+        "password": "password123",
+        "expected_role": "warga",
+    })
+    assert right_portal.status_code == 200
+    token = right_portal.json()["access_token"]
+    assert right_portal.json()["user"]["privacy_accepted_at"] is None
+
+    # Simpan persetujuan kebijakan privasi pada login pertama -> privacy_accepted_at terisi
+    accept_res = client.post(
+        "/api/v1/auth/accept-privacy",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert accept_res.status_code == 200
+    assert accept_res.json()["privacy_accepted_at"] is not None

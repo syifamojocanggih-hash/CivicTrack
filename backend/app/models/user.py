@@ -56,6 +56,7 @@ class User(Base):
     wilayah_id = Column(BigInteger, ForeignKey("wilayah_administratif.id", ondelete="SET NULL"), nullable=True)
     desa_id = Column(BigInteger, ForeignKey("wilayah_administratif.id", ondelete="SET NULL"), nullable=True)
     push_token = Column(String(255), nullable=True)
+    privacy_accepted_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)

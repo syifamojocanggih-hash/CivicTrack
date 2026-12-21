@@ -404,6 +404,7 @@ export interface UserProfile {
   nama_dinas?: string;
   nip?: string;
   telepon?: string;
+  privacy_accepted_at?: string | null;
 }
 
 export interface NotificationItem {
@@ -604,5 +605,5 @@ export interface RingkasanKabupatenItem {
   rata_rata_progres: number;
 }
 
-export type CurrentView = 'landing' | 'dashboard' | 'map-explorer' | 'login' | 'register';
+export type CurrentView = 'landing' | 'dashboard' | 'map-explorer' | 'login' | 'register' | 'privacy-policy';
 

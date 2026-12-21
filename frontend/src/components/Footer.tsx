@@ -3,9 +3,10 @@ import { CivicTrackLogo } from './CivicTrackLogo';
 
 interface FooterProps {
   onOpenOpenData?: () => void;
+  onOpenPrivacyPolicy?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenOpenData }) => {
+export const Footer: React.FC<FooterProps> = ({ onOpenOpenData, onOpenPrivacyPolicy }) => {
   return (
     <footer className="bg-[#0f3252] py-10 px-6 sm:px-8 text-white/50 border-t border-white/5">
       <div className="max-w-[1180px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 flex-wrap">
@@ -25,9 +26,9 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOpenData }) => {
           <button
             type="button"
             onClick={() => {
-              alert(
-                'Kebijakan Privasi CivicTrack:\nSeluruh data infrastruktur disajikan secara transparan demi akuntabilitas publik sesuai UU No. 14 Tahun 2008 tentang Keterbukaan Informasi Publik. Data pribadi pelapor terlindungi.'
-              );
+              if (onOpenPrivacyPolicy) {
+                onOpenPrivacyPolicy();
+              }
             }}
             className="text-xs text-white/40 hover:text-white/80 transition-colors cursor-pointer bg-transparent border-none p-0"
           >

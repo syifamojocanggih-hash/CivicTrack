@@ -8,11 +8,55 @@ import {
   Loader2,
   AlertCircle,
   Check,
+  ChevronDown,
   HelpCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { CivicTrackLogo } from './CivicTrackLogo';
+import { PrivacyPolicyPage } from './PrivacyPolicyPage';
 import { apiService } from '../services/api';
-import type { UserProfile } from '../types';
+import type { UserProfile, UserRole } from '../types';
+
+type GatewayRole = 'warga' | 'penanggung_jawab' | 'aparatur_pemerintah';
+
+const normalizeToGatewayRole = (role?: UserRole): GatewayRole => {
+  if (role === 'aparatur_pemerintah' || role === 'pimpinan_instansi') return 'aparatur_pemerintah';
+  if (role === 'penanggung_jawab' || role === 'admin_dinas' || role === 'pemerintah') return 'penanggung_jawab';
+  return 'warga';
+};
+
+const LOGIN_GATEWAY_CONFIG: Record<
+  GatewayRole,
+  {
+    optionLabel: string;
+    portalBadge: string;
+    portalHint: string;
+    emailPlaceholder: string;
+    allowSelfRegister: boolean;
+  }
+> = {
+  warga: {
+    optionLabel: 'Warga Masyarakat (Partisipasi & Pantau Proyek)',
+    portalBadge: 'Portal Partisipasi Publik',
+    portalHint: 'It will take less than a minute.',
+    emailPlaceholder: 'Username',
+    allowSelfRegister: true,
+  },
+  penanggung_jawab: {
+    optionLabel: 'Penanggung Jawab Proyek / Admin Dinas (Kelola Proyek)',
+    portalBadge: 'Portal Operasional OPD',
+    portalHint: 'Akun OPD dikelola internal instansi. Siapkan PIN Kode Akses Proyek setelah masuk.',
+    emailPlaceholder: 'Email / Username Admin Dinas',
+    allowSelfRegister: false,
+  },
+  aparatur_pemerintah: {
+    optionLabel: 'Aparatur Pemerintah / Pimpinan (Monitoring Eksekutif)',
+    portalBadge: 'Portal Monitoring Eksekutif',
+    portalHint: 'Akses khusus evaluasi kinerja lintas OPD, peringatan dini (EWS), dan pengawasan daerah.',
+    emailPlaceholder: 'Email / Username Pimpinan Instansi',
+    allowSelfRegister: false,
+  },
+};
 
 interface LoginPageProps {
   initialMode?: 'login' | 'register';
@@ -28,12 +72,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onBackToHome,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [selectedRole, setSelectedRole] = useState<GatewayRole>('warga');
+  const [showPrivacyPage, setShowPrivacyPage] = useState<boolean>(false);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -74,7 +120,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
     try {
       if (mode === 'login') {
-        const res = await apiService.login(email.trim(), password);
+        const res = await apiService.login(email.trim(), password, selectedRole);
+        const actualGatewayRole = normalizeToGatewayRole(res.user.role);
+        if (actualGatewayRole !== selectedRole) {
+          try {
+            localStorage.removeItem('civictrack_token');
+          } catch {}
+          const actualName = LOGIN_GATEWAY_CONFIG[actualGatewayRole].optionLabel.split(' (')[0];
+          const targetName = LOGIN_GATEWAY_CONFIG[selectedRole].optionLabel.split(' (')[0];
+          setErrorMsg(`Akun Anda terdaftar sebagai ${actualName}, tidak sesuai dengan portal ${targetName} yang dipilih.`);
+          setIsLoading(false);
+          return;
+        }
         try {
           if (rememberMe) {
             localStorage.setItem('civictrack_remember_email', email.trim());
@@ -87,16 +144,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         onLoginSuccess(res.user);
       } else {
         if (!agreeTerms) {
-          setErrorMsg('Harap setujui Syarat & Ketentuan untuk melanjutkan pendaftaran.');
+          setErrorMsg('Anda wajib mencentang persetujuan Kebijakan Privasi & Ketentuan Layanan sebelum membuat akun.');
           setIsLoading(false);
           return;
         }
-        if (password.length < 6) {
-          setErrorMsg('Kata sandi minimal harus 6 karakter.');
+        if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+          setErrorMsg('Kata sandi minimal 8 karakter dan harus mengandung kombinasi huruf serta angka.');
           setIsLoading(false);
           return;
         }
-        const res = await apiService.register(name.trim(), email.trim(), password);
+        const res = await apiService.register(name.trim(), email.trim(), password, true);
         onLoginSuccess(res.user);
       }
     } catch (err: any) {
@@ -118,14 +175,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   }, []);
 
+  if (showPrivacyPage) {
+    return (
+      <PrivacyPolicyPage
+        mode="register-preview"
+        onBack={() => setShowPrivacyPage(false)}
+        onAcceptForRegister={() => {
+          setAgreeTerms(true);
+          setErrorMsg(null);
+          setShowPrivacyPage(false);
+        }}
+      />
+    );
+  }
+
+  const currentGateway = LOGIN_GATEWAY_CONFIG[selectedRole];
+
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-white selection:bg-[#184C78] selection:text-white">
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden w-full flex flex-col lg:flex-row bg-white selection:bg-[#184C78] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
           LEFT PANEL: SIGNATURE CIVIC NAVY (#184C78) MATCHING LANDING PAGE
           ───────────────────────────────────────────────────────────── */}
       <section
         aria-label="Informasi CivicTrack"
-        className="w-full lg:w-1/2 bg-[#184C78] text-white flex flex-col justify-between p-8 sm:p-12 lg:p-16 relative overflow-hidden select-none min-h-[460px] lg:min-h-screen"
+        className="w-full lg:w-1/2 bg-[#184C78] text-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 relative overflow-hidden select-none min-h-[420px] lg:min-h-0 lg:h-full"
       >
         {/* Subtle Decorative Background Radial Glows */}
         <div
@@ -160,8 +233,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
 
         {/* 2. CENTER: VECTOR ILLUSTRATION (CLIPBOARD + CHECKLIST + PEN) */}
-        <div className="relative z-10 my-8 lg:my-auto flex items-center justify-center">
-          <div className="relative w-full max-w-[340px] sm:max-w-[380px] aspect-square flex items-center justify-center">
+        <div className="relative z-10 my-6 lg:my-auto flex items-center justify-center">
+          <div className="relative w-full max-w-[300px] xl:max-w-[350px] aspect-square flex items-center justify-center">
             {/* Background layered cloud/pill bubble elements */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
@@ -281,9 +354,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
-          RIGHT PANEL: CLEAN MINIMALIST UNDERLINE FORM (MATCHES MOCKUP)
+          RIGHT PANEL: CLEAN MINIMALIST UNDERLINE FORM (ZERO OVERFLOW SCROLL ON DESKTOP)
           ───────────────────────────────────────────────────────────── */}
-      <main className="w-full lg:w-1/2 bg-white flex flex-col justify-between p-8 sm:p-12 lg:p-16 min-h-[500px]">
+      <main className="w-full lg:w-1/2 bg-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 min-h-[500px] lg:min-h-0 lg:h-full">
         {/* Top bar with Back button on desktop */}
         <div className="hidden lg:flex items-center justify-between w-full max-w-md mx-auto">
           <button
@@ -294,33 +367,63 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1 text-[#184C78]" />
             <span>Kembali ke Beranda CivicTrack</span>
           </button>
+
+          {mode === 'login' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF4FB] text-[#184C78] text-[11px] font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{currentGateway.portalBadge}</span>
+            </span>
+          )}
         </div>
 
         {/* Form Container */}
-        <div className="w-full max-w-md mx-auto my-auto py-6">
+        <div className="w-full max-w-md mx-auto my-auto py-3">
           {/* Header */}
-          <div className="mb-8">
-            <h2 className="text-3xl sm:text-4xl font-bold font-heading text-[#184C78] tracking-tight mb-2">
+          <div className="mb-5">
+            <h2 className="text-3xl sm:text-4xl font-bold font-heading text-[#184C78] tracking-tight mb-1.5">
               {mode === 'login' ? 'Log In' : 'Create an Account'}
             </h2>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-              <span>{mode === 'login' ? "Don't have an account?" : 'Sudah memiliki akun?'}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'login' ? 'register' : 'login');
-                  setErrorMsg(null);
-                  setForgotPasswordNotice(null);
-                }}
-                className="text-[#2980B9] hover:text-[#184C78] font-semibold hover:underline cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#184C78] rounded px-0.5"
-              >
-                {mode === 'login' ? 'Create an account' : 'Masuk sekarang'}
-              </button>
-            </div>
+            {mode === 'login' ? (
+              currentGateway.allowSelfRegister ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                  <span>{"Don't have an account?"}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('register');
+                      setErrorMsg(null);
+                      setForgotPasswordNotice(null);
+                    }}
+                    className="text-[#2980B9] hover:text-[#184C78] font-semibold hover:underline cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#184C78] rounded px-0.5"
+                  >
+                    Create an account
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs font-medium text-[#184C78]">
+                  {currentGateway.portalBadge} — Kredensial khusus pejabat &amp; personel terdaftar
+                </p>
+              )
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                <span>Sudah memiliki akun?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setErrorMsg(null);
+                    setForgotPasswordNotice(null);
+                  }}
+                  className="text-[#2980B9] hover:text-[#184C78] font-semibold hover:underline cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#184C78] rounded px-0.5"
+                >
+                  Masuk sekarang
+                </button>
+              </div>
+            )}
 
             <p className="text-xs text-slate-400 mt-1">
-              It will take less than a minute.
+              {mode === 'login' ? currentGateway.portalHint : 'It will take less than a minute.'}
             </p>
           </div>
 
@@ -328,7 +431,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {notice && (
             <div
               role="status"
-              className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2 mb-6 animate-fade-in"
+              className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2 mb-4 animate-fade-in"
             >
               <HelpCircle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{notice}</span>
@@ -339,7 +442,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 mb-6 animate-fade-in"
+              className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 mb-4 animate-fade-in"
             >
               <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
               <span>{errorMsg}</span>
@@ -350,7 +453,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {forgotPasswordNotice && (
             <div
               role="status"
-              className="p-3 rounded-lg bg-[#EBF4FB] border border-[#c5def2] text-[#184C78] text-xs flex items-center gap-2 mb-6 animate-fade-in"
+              className="p-2.5 rounded-lg bg-[#EBF4FB] border border-[#c5def2] text-[#184C78] text-xs flex items-center gap-2 mb-4 animate-fade-in"
             >
               <HelpCircle className="w-4 h-4 text-[#184C78] shrink-0" />
               <span>{forgotPasswordNotice}</span>
@@ -358,7 +461,36 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           )}
 
           {/* ── THE FORM ── */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Role Gateway Dropdown (Login Mode Only) */}
+            {mode === 'login' && (
+              <div>
+                <label
+                  htmlFor="select-login-role"
+                  className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1"
+                >
+                  Peran Akses Portal
+                </label>
+                <div className="relative border-b border-slate-300 focus-within:border-[#184C78] pb-1.5 transition-colors">
+                  <select
+                    id="select-login-role"
+                    aria-label="Peran Akses Portal"
+                    value={selectedRole}
+                    onChange={(e) => {
+                      setSelectedRole(e.target.value as GatewayRole);
+                      setErrorMsg(null);
+                    }}
+                    className="w-full appearance-none bg-transparent pr-7 text-[14px] font-medium text-slate-800 outline-none cursor-pointer"
+                  >
+                    <option value="warga">{LOGIN_GATEWAY_CONFIG.warga.optionLabel}</option>
+                    <option value="penanggung_jawab">{LOGIN_GATEWAY_CONFIG.penanggung_jawab.optionLabel}</option>
+                    <option value="aparatur_pemerintah">{LOGIN_GATEWAY_CONFIG.aparatur_pemerintah.optionLabel}</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-0 top-1" />
+                </div>
+              </div>
+            )}
+
             {/* Full Name (Register Mode Only) */}
             {mode === 'register' && (
               <div>
@@ -368,7 +500,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 >
                   Nama Lengkap
                 </label>
-                <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-2 transition-colors">
+                <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-1.5 transition-colors">
                   <input
                     id="input-name"
                     type="text"
@@ -392,14 +524,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               >
                 {mode === 'login' ? 'Username / Email' : 'Alamat Email'}
               </label>
-              <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-2 transition-colors">
+              <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-1.5 transition-colors">
                 <input
                   id="input-email"
                   type={mode === 'login' ? 'text' : 'email'}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={mode === 'login' ? 'Username' : 'nama@email.com'}
+                  placeholder={mode === 'login' ? currentGateway.emailPlaceholder : 'nama@email.com'}
                   autoComplete="email"
                   className="w-full bg-transparent border-none outline-none text-[15px] text-slate-800 placeholder:text-slate-400"
                 />
@@ -419,7 +551,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               >
                 Password
               </label>
-              <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-2 transition-colors">
+              <div className="border-b border-slate-300 focus-within:border-[#184C78] flex items-center justify-between pb-1.5 transition-colors">
                 <input
                   id="input-password"
                   type={showPassword ? 'text' : 'password'}
@@ -446,14 +578,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             </div>
 
-            {/* Informasi Peran Registrasi Publik */}
-            {mode === 'register' && (
-              <p className="text-xs text-slate-500 bg-[#F5F7FA] border border-[#DCE0E6] rounded-lg px-3 py-2">
-                Pendaftaran mandiri terdaftar otomatis sebagai <strong className="text-[#184C78]">Warga Masyarakat</strong>. Akun aparatur dinas dan pimpinan dikelola oleh administrator instansi.
-              </p>
-            )}
-
-            {/* Agreement for Register Mode */}
+            {/* Mandatory Privacy Policy Agreement for Register Mode (no gray role box) */}
             {mode === 'register' && (
               <div className="flex items-start gap-2.5 pt-1">
                 <input
@@ -461,24 +586,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   id="checkbox-terms"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="mt-1 w-4 h-4 rounded text-[#184C78] border-slate-300 focus:ring-[#184C78] cursor-pointer"
+                  className="mt-0.5 w-4 h-4 rounded text-[#184C78] border-slate-300 focus:ring-[#184C78] cursor-pointer"
                 />
-                <label
-                  htmlFor="checkbox-terms"
-                  className="text-xs text-slate-600 leading-normal select-none cursor-pointer"
-                >
-                  Saya menyetujui Ketentuan Layanan dan Kebijakan Privasi Keterbukaan Informasi Publik
-                  Kabupaten Lamongan.
-                </label>
+                <div className="text-xs text-slate-600 leading-normal">
+                  <label htmlFor="checkbox-terms" className="select-none cursor-pointer">
+                    Saya menyetujui{' '}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPrivacyPage(true)}
+                    className="font-semibold text-[#2980B9] hover:text-[#184C78] underline cursor-pointer"
+                  >
+                    Kebijakan Privasi &amp; Ketentuan Layanan
+                  </button>{' '}
+                  <label htmlFor="checkbox-terms" className="select-none cursor-pointer">
+                    Keterbukaan Informasi Publik Kabupaten Lamongan.
+                  </label>
+                </div>
               </div>
             )}
 
-            {/* ── ACTION ROW: SIGN IN BUTTON + REMEMBER PASSWORD (MATCHES MOCKUP) ── */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+            {/* ── ACTION ROW: SIGN IN / SIGN UP BUTTON + REMEMBER PASSWORD ── */}
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
               <button
                 type="submit"
-                disabled={isLoading}
-                className="h-11 px-8 rounded-lg bg-[#184C78] hover:bg-[#12395b] text-white font-semibold text-sm shadow-sm hover:shadow transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#184C78] focus-visible:ring-offset-2 shrink-0 min-w-[120px]"
+                disabled={isLoading || (mode === 'register' && !agreeTerms)}
+                className="h-10 px-8 rounded-lg bg-[#184C78] hover:bg-[#12395b] text-white font-semibold text-sm shadow-sm hover:shadow transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#184C78] focus-visible:ring-offset-2 shrink-0 min-w-[120px]"
               >
                 {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{mode === 'login' ? 'Sign in' : 'Sign up'}</span>

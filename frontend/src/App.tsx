@@ -9,6 +9,7 @@ import { RecentProjectsSection } from './components/RecentProjectsSection';
 import { CTASection } from './components/CTASection';
 import { Footer } from './components/Footer';
 import { LoginPage } from './components/LoginPage';
+import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { AIRouteModal } from './components/AIRouteModal';
 import { OpenDataModal } from './components/OpenDataModal';
@@ -35,9 +36,22 @@ export function App() {
     const hash = window.location.hash.toLowerCase();
     if (path === '/login' || hash === '#login' || hash === '#/login') return 'login';
     if (path === '/register' || hash === '#register' || hash === '#/register') return 'register';
+    if (path === '/privacy-policy' || path === '/kebijakan-privasi' || hash === '#privacy-policy') return 'privacy-policy';
     if (path === '/dashboard' || hash === '#dashboard' || hash === '#/dashboard') return 'dashboard';
     if (path === '/map' || path === '/peta' || hash === '#map' || hash === '#/map') return 'map-explorer';
     return 'landing';
+  };
+
+  const getPrivacyConsentStorageKey = (user: Pick<UserProfile, 'id' | 'email'>) =>
+    `civictrack_privacy_login_accepted_${user.id || user.email}`;
+
+  const hasUserAcceptedFirstLoginPrivacy = (user: UserProfile): boolean => {
+    if (user.privacy_accepted_at) return true;
+    try {
+      return localStorage.getItem(getPrivacyConsentStorageKey(user)) === 'true';
+    } catch {
+      return false;
+    }
   };
 
   // State
@@ -56,6 +70,7 @@ export function App() {
   const [currentView, setCurrentView] = useState<CurrentView>(getInitialView);
   const [authNotice, setAuthNotice] = useState<string>('');
   const [postLoginRedirect, setPostLoginRedirect] = useState<'dashboard' | 'map-explorer' | null>(null);
+  const [requiresFirstLoginConsent, setRequiresFirstLoginConsent] = useState<boolean>(false);
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
 
   const syncLiveProjects = useCallback(() => {
@@ -88,6 +103,9 @@ export function App() {
         .then((user) => {
           if (user) {
             setCurrentUser(user);
+            if (!hasUserAcceptedFirstLoginPrivacy(user)) {
+              setRequiresFirstLoginConsent(true);
+            }
             try {
               localStorage.setItem('civictrack_user', JSON.stringify(user));
             } catch { }
@@ -279,6 +297,7 @@ export function App() {
       'map-explorer': '/map',
       login: '/login',
       register: '/register',
+      'privacy-policy': '/privacy-policy',
     };
     const target = pathMap[view] || '/';
     if (typeof window !== 'undefined' && window.location.pathname !== target && window.location.pathname !== target + '/') {
@@ -295,6 +314,8 @@ export function App() {
         setCurrentView('login');
       } else if (path === '/register' || hash === '#register' || hash === '#/register') {
         setCurrentView('register');
+      } else if (path === '/privacy-policy' || path === '/kebijakan-privasi' || hash === '#privacy-policy') {
+        setCurrentView('privacy-policy');
       } else if (path === '/dashboard' || hash === '#dashboard' || hash === '#/dashboard') {
         setCurrentView('dashboard');
       } else if (path === '/map' || path === '/peta' || hash === '#map' || hash === '#/map') {
@@ -321,13 +342,50 @@ export function App() {
     try {
       localStorage.setItem('civictrack_user', JSON.stringify(user));
     } catch { }
+    setAuthNotice('');
+
+    if (!hasUserAcceptedFirstLoginPrivacy(user)) {
+      setRequiresFirstLoginConsent(true);
+      navigateToView('privacy-policy');
+      return;
+    }
+
+    setRequiresFirstLoginConsent(false);
     if (postLoginRedirect === 'map-explorer') {
       navigateToView('map-explorer');
       setPostLoginRedirect(null);
     } else {
       navigateToView('dashboard');
     }
-    setAuthNotice('');
+  };
+
+  const handleAcceptFirstLoginPrivacy = async () => {
+    if (!currentUser) return;
+    let acceptedAt = new Date().toISOString();
+    try {
+      const updated = await apiService.acceptPrivacyPolicy();
+      if (updated?.privacy_accepted_at) {
+        acceptedAt = updated.privacy_accepted_at;
+      }
+    } catch {
+      // Fallback simpan lokal jika offline / sesi lokal
+    }
+    const nextUser: UserProfile = {
+      ...currentUser,
+      privacy_accepted_at: acceptedAt,
+    };
+    setCurrentUser(nextUser);
+    try {
+      localStorage.setItem(getPrivacyConsentStorageKey(nextUser), 'true');
+      localStorage.setItem('civictrack_user', JSON.stringify(nextUser));
+    } catch { }
+    setRequiresFirstLoginConsent(false);
+    if (postLoginRedirect === 'map-explorer') {
+      navigateToView('map-explorer');
+      setPostLoginRedirect(null);
+    } else {
+      navigateToView('dashboard');
+    }
   };
 
   const handleOpenDashboard = () => {
@@ -335,6 +393,11 @@ export function App() {
       setPostLoginRedirect('dashboard');
       setAuthNotice('Silakan masuk ke akun Anda untuk mengakses Dashboard.');
       navigateToView('login');
+      return;
+    }
+    if (!hasUserAcceptedFirstLoginPrivacy(currentUser)) {
+      setRequiresFirstLoginConsent(true);
+      navigateToView('privacy-policy');
       return;
     }
     navigateToView('dashboard');
@@ -350,6 +413,7 @@ export function App() {
     sessionStorage.removeItem('civictrack_pj_unlocked_project');
     sessionStorage.removeItem('civictrack_active_nav_section');
     setCurrentUser(null);
+    setRequiresFirstLoginConsent(false);
     navigateToView('landing');
     setPostLoginRedirect(null);
     setAuthNotice('');
@@ -396,8 +460,16 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans text-[#212529]">
-      {/* ── CONDITIONAL RENDERING: LOGIN/REGISTER PAGE vs MAP EXPLORER vs DASHBOARD vs LANDING PAGE ── */}
-      {currentView === 'login' || currentView === 'register' ? (
+      {/* ── CONDITIONAL RENDERING: PRIVACY CONSENT / PAGE vs LOGIN/REGISTER vs MAP EXPLORER vs DASHBOARD vs LANDING PAGE ── */}
+      {(requiresFirstLoginConsent && currentUser) || currentView === 'privacy-policy' ? (
+        <PrivacyPolicyPage
+          mode={requiresFirstLoginConsent && currentUser ? 'first-login-consent' : 'view'}
+          user={currentUser}
+          onBack={() => navigateToView('landing')}
+          onAcceptFirstLogin={handleAcceptFirstLoginPrivacy}
+          onDeclineFirstLogin={handleLogout}
+        />
+      ) : currentView === 'login' || currentView === 'register' ? (
         <LoginPage
           initialMode={currentView === 'register' ? 'register' : 'login'}
           notice={authNotice}
@@ -525,7 +597,10 @@ export function App() {
           />
 
           {/* ── FOOTER ── */}
-          <Footer onOpenOpenData={() => setIsOpenDataModalOpen(true)} />
+          <Footer
+            onOpenOpenData={() => setIsOpenDataModalOpen(true)}
+            onOpenPrivacyPolicy={() => navigateToView('privacy-policy')}
+          />
         </>
       )}
 

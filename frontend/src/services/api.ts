@@ -508,13 +508,21 @@ export const apiService = {
   },
 
   // Login with backend
-  async login(email: string, password: string): Promise<{ user: UserProfile; token: string }> {
+  async login(
+    email: string,
+    password: string,
+    expectedRole?: UserProfile['role']
+  ): Promise<{ user: UserProfile; token: string }> {
     let res: Response;
+    const payload: Record<string, string> = { email: email.trim(), password };
+    if (expectedRole) {
+      payload.expected_role = expectedRole;
+    }
     try {
       res = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify(payload),
       });
     } catch {
       throw new Error('Tidak dapat terhubung ke server backend. Pastikan backend (FastAPI/Uvicorn) sedang aktif di port 8000.');
@@ -539,19 +547,30 @@ export const apiService = {
       role: mapServerRole(data.user?.role),
       dinas_id: data.user?.dinas_id,
       nama_dinas: data.user?.nama_dinas,
+      privacy_accepted_at: data.user?.privacy_accepted_at ?? null,
     };
 
     return { user, token };
   },
 
   // Register with backend (registrasi publik selalu ditetapkan server sebagai 'warga')
-  async register(nama: string, email: string, password: string): Promise<{ user: UserProfile; token: string }> {
+  async register(
+    nama: string,
+    email: string,
+    password: string,
+    privacyAccepted = true
+  ): Promise<{ user: UserProfile; token: string }> {
     let res: Response;
     try {
       res = await fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nama: nama.trim(), email: email.trim(), password }),
+        body: JSON.stringify({
+          nama: nama.trim(),
+          email: email.trim(),
+          password,
+          privacy_accepted: privacyAccepted,
+        }),
       });
     } catch {
       throw new Error('Tidak dapat terhubung ke server backend. Pastikan server backend sedang aktif di port 8000.');
@@ -589,6 +608,7 @@ export const apiService = {
       role: mapServerRole(data.user?.role),
       dinas_id: data.user?.dinas_id,
       nama_dinas: data.user?.nama_dinas,
+      privacy_accepted_at: data.user?.privacy_accepted_at ?? null,
     };
 
     return { user, token };
@@ -617,10 +637,36 @@ export const apiService = {
         role: mapServerRole(data.role),
         dinas_id: data.dinas_id,
         nama_dinas: data.dinas?.nama_dinas,
+        privacy_accepted_at: data.privacy_accepted_at ?? null,
       };
     } catch {
       return null;
     }
+  },
+
+  async acceptPrivacyPolicy(): Promise<UserProfile | null> {
+    const token = localStorage.getItem('civictrack_token');
+    if (!token) return null;
+    const res = await fetch(`${BASE_URL}/auth/accept-privacy`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) {
+      throw new Error('Gagal menyimpan persetujuan kebijakan privasi.');
+    }
+    const data = await res.json();
+    return {
+      id: data.id,
+      nama: data.nama,
+      email: data.email,
+      role: mapServerRole(data.role),
+      dinas_id: data.dinas_id,
+      nama_dinas: data.dinas?.nama_dinas,
+      privacy_accepted_at: data.privacy_accepted_at ?? new Date().toISOString(),
+    };
   },
 
   // ── Subscription & Notifikasi ──

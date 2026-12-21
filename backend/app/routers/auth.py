@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,6 +11,20 @@ from app.schemas.auth import UserRegisterRequest, UserLoginRequest, RefreshToken
 from app.schemas.user import UserResponse
 
 router = APIRouter(prefix="/auth", tags=["Autentikasi"])
+
+ROLE_GATEWAY_MAP = {
+    "warga": (UserRole.warga, "Warga Masyarakat"),
+    "penanggung_jawab": (UserRole.admin_dinas, "Penanggung Jawab Proyek / Admin Dinas"),
+    "admin_dinas": (UserRole.admin_dinas, "Penanggung Jawab Proyek / Admin Dinas"),
+    "aparatur_pemerintah": (UserRole.pimpinan_instansi, "Aparatur Pemerintah / Pimpinan"),
+    "pimpinan_instansi": (UserRole.pimpinan_instansi, "Aparatur Pemerintah / Pimpinan"),
+}
+
+ROLE_LABELS = {
+    UserRole.warga: "Warga Masyarakat",
+    UserRole.admin_dinas: "Penanggung Jawab Proyek / Admin Dinas",
+    UserRole.pimpinan_instansi: "Aparatur Pemerintah / Pimpinan",
+}
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("10/minute")
@@ -84,6 +98,22 @@ def login(request: Request, req: UserLoginRequest, db: Session = Depends(get_db)
             detail="Akun ini telah dinonaktifkan."
         )
 
+    if req.expected_role and req.expected_role.strip():
+        raw_expected = req.expected_role.strip().lower()
+        mapped = ROLE_GATEWAY_MAP.get(raw_expected)
+        if not mapped:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Pilihan peran portal login tidak dikenali.",
+            )
+        expected_enum, expected_label = mapped
+        if user.role != expected_enum:
+            actual_label = ROLE_LABELS.get(user.role, user.role.value)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Akun Anda terdaftar sebagai {actual_label}, tidak sesuai dengan portal {expected_label} yang dipilih.",
+            )
+
     token_data = {"sub": user.id, "email": user.email, "role": user.role.value}
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
@@ -127,4 +157,16 @@ def refresh_token(req: RefreshTokenRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def get_current_user_profile(current_user: User = Depends(get_current_user)):
     """Mengambil profil pengguna yang saat ini sedang login."""
+    return current_user
+
+@router.post("/accept-privacy", response_model=UserResponse)
+def accept_privacy_policy(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mencatat persetujuan Kebijakan Privasi & Ketentuan Layanan pada login pertama pengguna."""
+    if current_user.privacy_accepted_at is None:
+        current_user.privacy_accepted_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(current_user)
     return current_user

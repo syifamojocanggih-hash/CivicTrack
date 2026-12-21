@@ -9,6 +9,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     role: UserRole
     dinas_id: Optional[int] = None
+    privacy_accepted_at: Optional[datetime] = None
     is_active: bool
     created_at: datetime
     updated_at: datetime
