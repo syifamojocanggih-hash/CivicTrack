@@ -10,10 +10,11 @@ PERINGATAN: Script ini HANYA boleh dijalankan di lingkungan non-production
 (ENVIRONMENT != "production") dan menghasilkan DATA UJI PENGEMBANGAN.
 """
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 import logging
 from pathlib import Path
 import sys
+from zoneinfo import ZoneInfo
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -73,7 +74,7 @@ def run_seed_dev_jadwal(db=None) -> dict[str, str]:
         if not fallback_user:
             raise RuntimeError("Tidak ada user di database. Jalankan seed dasar terlebih dahulu.")
 
-        today = date.today()
+        today = datetime.now(ZoneInfo(settings.APP_TIMEZONE)).date()
         active_projects = (
             session.query(Proyek)
             .filter(Proyek.status.in_([ProyekStatus.berjalan, ProyekStatus.in_progress]))
