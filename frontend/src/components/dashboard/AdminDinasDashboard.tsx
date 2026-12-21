@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { offsetJakartaDateISO } from '../../utils/dateFormat';
 import {
   Building2,
   FolderKanban,
@@ -1251,8 +1252,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       nama_proyek: p.nama_proyek,
       kategori: (p.kategori === 'gedung_publik' ? 'fasilitas' : p.kategori) as ProyekKategori,
       anggaran: p.anggaran,
-      tanggal_mulai: p.tanggal_mulai || '2024-01-01',
-      estimasi_selesai: p.estimasi_selesai || '2024-12-31',
+      tanggal_mulai: p.tanggal_mulai || offsetJakartaDateISO(-60),
+      estimasi_selesai: p.estimasi_selesai || offsetJakartaDateISO(60),
       progres_persen: p.progres_persen,
       status: initialStatus,
       catatan_perubahan: '',

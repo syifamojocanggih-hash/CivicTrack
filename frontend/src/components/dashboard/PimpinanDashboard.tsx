@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { getJakartaYear } from '../../utils/dateFormat';
 import {
   Award,
   TrendingUp,
@@ -437,7 +438,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
               Bupati / Walikota / Kepala Bappeda: Pengawasan Makro &amp; Evaluasi Strategis Kebijakan Pembangunan
             </p>
             <div className="flex flex-wrap items-center gap-4 text-xs text-white/70 mt-3 font-mono">
-              <span>Periode Tahun Anggaran 2024 / 2025</span>
+              <span>Periode Tahun Anggaran {getJakartaYear()}</span>
               <span>•</span>
               <span>
                 Cakupan: {wilayahStats.length > 0 ? `${wilayahStats.length} Kecamatan` : '27 Kecamatan'},{' '}
