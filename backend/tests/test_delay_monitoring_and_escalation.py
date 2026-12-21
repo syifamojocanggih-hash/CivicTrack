@@ -249,11 +249,20 @@ def test_scheduler_delay_transition_notifies_once_per_transition_and_resets(db_s
     res1 = delay_mod.check_and_notify_delay_transitions(db_session, ref_date=day_late)
     assert res1["notified"] == 1
     assert len(sent_calls) == 1
+    assert db_session.query(Proyek).filter(Proyek.id == proyek.id).first().last_delay_notified_status == "terlambat"
 
     # Pemanggilan ulang di status yang sama tidak boleh mengirim notifikasi lagi
     res2 = delay_mod.check_and_notify_delay_transitions(db_session, ref_date=day_late)
     assert res2["notified"] == 0
     assert len(sent_calls) == 1
+
+    # Uji klaim bersyarat berurutan: worker kedua tak boleh mengklaim transisi yang sudah dicatat.
+    from sqlalchemy import update
+    claimed_again = db_session.execute(
+        update(Proyek).where(Proyek.id == proyek.id, Proyek.last_delay_notified_status != "terlambat")
+        .values(last_delay_notified_status="terlambat")
+    )
+    assert claimed_again.rowcount == 0
 
     # Proyek pulih ke tepat_waktu (progres 85% >= rencana ~75%) -> state notifikasi di-reset
     tahap.progres_persen = 85

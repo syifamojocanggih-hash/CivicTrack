@@ -393,7 +393,7 @@ export const apiService = {
 
   async updateEscalation(
     eskalasiId: number,
-    payload: { status: 'terkirim' | 'direspon' | 'selesai'; respon_kontraktor?: string }
+    payload: { status: 'terkirim' | 'terverifikasi' | 'direspon' | 'selesai'; respon_kontraktor?: string }
   ): Promise<any> {
     const headers = getAuthHeaders();
     const res = await fetch(`${BASE_URL}/eskalasi/${eskalasiId}`, {

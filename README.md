@@ -196,6 +196,10 @@ python scripts/seed_dev_jadwal.py
 
 ## Production Hardening Roadmap
 
+### Pemeriksaan keterlambatan dan worker
+
+Scheduler memeriksa transisi keterlambatan sekali sehari pada **00:01 WIB** (APScheduler `CronTrigger` di `backend/app/core/scheduler.py`). Untuk lingkungan multi-worker, jalankan scheduler hanya pada satu proses/worker aplikasi; worker lain boleh melayani request tanpa menjalankan scheduler. Klaim status notifikasi memakai `UPDATE` bersyarat agar hanya worker yang berhasil mengubah baris yang mengirim notifikasi. Bila deployment menjalankan beberapa replika, tetapkan satu replika scheduler khusus.
+
 Sebelum deployment skala produksi penuh di lingkungan pemerintahan, berikut daftar penguatan keamanan yang direncanakan:
 
 1. **Autentikasi & Sesi:** Memindahkan penyimpanan JWT dari `localStorage` ke cookie `HttpOnly` + `Secure` + `SameSite`, disertai *refresh token rotation* dan daftar revokasi saat logout.

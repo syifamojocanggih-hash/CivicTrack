@@ -79,7 +79,7 @@ export interface EskalasiKontraktorItem {
   jenis: 'teguran_lisan' | 'teguran_tertulis' | 'lainnya';
   catatan: string;
   tenggat_respon?: string | null;
-  status: 'terkirim' | 'direspon' | 'selesai';
+  status: 'terkirim' | 'terverifikasi' | 'direspon' | 'selesai';
   respon_kontraktor?: string | null;
   tanggal_respon?: string | null;
   created_at: string;

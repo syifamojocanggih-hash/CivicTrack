@@ -3,6 +3,7 @@ from datetime import date, datetime
 from typing import Dict, Iterable, Optional
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import or_
 
 from app.core.config import settings
 from app.models.project import Proyek, ProyekStatus, TahapanProgres
@@ -179,16 +180,24 @@ def check_and_notify_delay_transitions(db: Session, ref_date: Optional[date] = N
 
         if new_status == "terlambat":
             if proyek.last_delay_notified_status != "terlambat":
+                claimed = db.query(Proyek).filter(
+                    Proyek.id == proyek.id,
+                    or_(Proyek.last_delay_notified_status != "terlambat", Proyek.last_delay_notified_status.is_(None)),
+                ).update({Proyek.last_delay_notified_status: "terlambat"}, synchronize_session=False)
+                if not claimed:
+                    continue
+                db.commit()
                 pesan = (
                     f"Peringatan Keterlambatan: Proyek '{proyek.nama_proyek}' berstatus TERLAMBAT "
                     f"(aktual {proyek.progres_persen or 0}% vs rencana {ev.progres_rencana or 0}%)."
                 )
                 send_project_update_notifications(proyek_id=proyek.id, pesan=pesan)
-                proyek.last_delay_notified_status = "terlambat"
                 notified_count += 1
         else:
             if proyek.last_delay_notified_status != new_status:
-                proyek.last_delay_notified_status = new_status
+                db.query(Proyek).filter(Proyek.id == proyek.id, Proyek.last_delay_notified_status == proyek.last_delay_notified_status).update(
+                    {Proyek.last_delay_notified_status: new_status}, synchronize_session=False
+                )
 
     db.commit()
     return {"checked": checked_count, "notified": notified_count}

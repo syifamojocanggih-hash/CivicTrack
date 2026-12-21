@@ -522,7 +522,15 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                 <div key={esc.id} className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-800 truncate">{esc.nama_proyek || `Proyek #${esc.proyek_id}`}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">{esc.status}</span>
+                    {mode === 'dinas' ? (
+                      <select aria-label={`Status eskalasi ${esc.id}`} value={esc.status} onChange={async (event) => {
+                        const next = event.target.value as EskalasiKontraktorItem['status'];
+                        await apiService.updateEscalation(esc.id, { status: next });
+                        await loadMonitoringData();
+                      }} className="px-2 py-1 rounded border border-slate-300 bg-white text-[10px] font-bold">
+                        {(['terkirim', 'terverifikasi', 'direspon', 'selesai'] as const).map((status) => <option key={status} value={status}>{status}</option>)}
+                      </select>
+                    ) : <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">{esc.status}</span>}
                   </div>
                   <div className="text-[11px] text-slate-600">{esc.catatan}</div>
                 </div>
