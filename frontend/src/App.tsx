@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { StatStrip } from './components/StatStrip';
@@ -67,7 +67,19 @@ export function App() {
     } catch { }
     return null;
   });
-  const [currentView, setCurrentView] = useState<CurrentView>(getInitialView);
+  const currentUserRef = useRef<UserProfile | null>(currentUser);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  const [currentView, setCurrentView] = useState<CurrentView>(() => {
+    const initial = getInitialView();
+    const hasSavedUser = Boolean(localStorage.getItem('civictrack_user'));
+    if (hasSavedUser && (initial === 'landing' || initial === 'login' || initial === 'register')) {
+      return 'dashboard';
+    }
+    return initial;
+  });
   const [authNotice, setAuthNotice] = useState<string>('');
   const [postLoginRedirect, setPostLoginRedirect] = useState<'dashboard' | 'map-explorer' | null>(null);
   const [requiresFirstLoginConsent, setRequiresFirstLoginConsent] = useState<boolean>(false);
@@ -290,7 +302,11 @@ export function App() {
   };
 
   const navigateToView = (view: CurrentView) => {
-    setCurrentView(view);
+    const resolvedView: CurrentView =
+      currentUserRef.current && (view === 'landing' || view === 'login' || view === 'register')
+        ? 'dashboard'
+        : view;
+    setCurrentView(resolvedView);
     const pathMap: Record<CurrentView, string> = {
       landing: '/',
       dashboard: '/dashboard',
@@ -299,9 +315,9 @@ export function App() {
       register: '/register',
       'privacy-policy': '/privacy-policy',
     };
-    const target = pathMap[view] || '/';
+    const target = pathMap[resolvedView] || '/';
     if (typeof window !== 'undefined' && window.location.pathname !== target && window.location.pathname !== target + '/') {
-      window.history.pushState({ view }, '', target);
+      window.history.pushState({ view: resolvedView }, '', target);
     }
   };
 
@@ -310,19 +326,22 @@ export function App() {
     const handlePopState = () => {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
+      let nextView: CurrentView = 'landing';
       if (path === '/login' || hash === '#login' || hash === '#/login') {
-        setCurrentView('login');
+        nextView = 'login';
       } else if (path === '/register' || hash === '#register' || hash === '#/register') {
-        setCurrentView('register');
+        nextView = 'register';
       } else if (path === '/privacy-policy' || path === '/kebijakan-privasi' || hash === '#privacy-policy') {
-        setCurrentView('privacy-policy');
+        nextView = 'privacy-policy';
       } else if (path === '/dashboard' || hash === '#dashboard' || hash === '#/dashboard') {
-        setCurrentView('dashboard');
+        nextView = 'dashboard';
       } else if (path === '/map' || path === '/peta' || hash === '#map' || hash === '#/map') {
-        setCurrentView('map-explorer');
-      } else {
-        setCurrentView('landing');
+        nextView = 'map-explorer';
       }
+      if (currentUserRef.current && (nextView === 'landing' || nextView === 'login' || nextView === 'register')) {
+        nextView = 'dashboard';
+      }
+      setCurrentView(nextView);
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -338,6 +357,7 @@ export function App() {
   };
 
   const handleLoginSuccess = (user: UserProfile) => {
+    currentUserRef.current = user;
     setCurrentUser(user);
     try {
       localStorage.setItem('civictrack_user', JSON.stringify(user));
@@ -412,6 +432,7 @@ export function App() {
     }
     sessionStorage.removeItem('civictrack_pj_unlocked_project');
     sessionStorage.removeItem('civictrack_active_nav_section');
+    currentUserRef.current = null;
     setCurrentUser(null);
     setRequiresFirstLoginConsent(false);
     navigateToView('landing');
@@ -492,7 +513,7 @@ export function App() {
             initialProjectId={initialMapProjectId}
           />
         </ErrorBoundary>
-      ) : currentView === 'dashboard' && currentUser ? (
+      ) : currentUser ? (
         <ErrorBoundary fallbackTitle="Dashboard CivicTrack Sedang Dioptimalkan">
           <DashboardMain
             currentUser={currentUser}
