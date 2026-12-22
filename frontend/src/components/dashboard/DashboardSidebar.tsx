@@ -6,12 +6,7 @@ import {
   Star,
   Sparkles,
   AlertTriangle,
-  Building2,
-  HardHat,
-  User,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
   BarChart3,
   FileSpreadsheet,
   FolderKanban,
@@ -48,7 +43,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onSwitchRole: _onSwitchRole,
   onOpenOpenDataModal: _onOpenOpenDataModal,
   isCollapsed,
-  onToggleCollapse,
+  onToggleCollapse: _onToggleCollapse,
   isMobileOpen,
   onCloseMobile,
 }) => {
@@ -95,38 +90,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   const navItems = getNavItems();
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'aparatur_pemerintah':
-      case 'pimpinan_instansi':
-        return {
-          label: 'Aparatur Pemerintah',
-          tag: 'Monitoring Eksekutif & Bappeda',
-          icon: <Building2 className="w-4 h-4 text-[#184C78]" />,
-          color: 'bg-[#EBF4FB] text-[#184C78] border-[#c5def2]',
-        };
-      case 'penanggung_jawab':
-      case 'admin_dinas':
-      case 'pemerintah':
-        return {
-          label: 'Penanggung Jawab Proyek',
-          tag: 'Dinas Pelaksana & Rekanan',
-          icon: <HardHat className="w-4 h-4 text-[#D97706]" />,
-          color: 'bg-[#FEF3E7] text-[#B45309] border-[#FCD34D]',
-        };
-      case 'warga':
-      default:
-        return {
-          label: 'Warga Masyarakat',
-          tag: 'Partisipasi & Pengawasan Publik',
-          icon: <User className="w-4 h-4 text-[#2980B9]" />,
-          color: 'bg-[#EBF4FB] text-[#184C78] border-[#c5def2]',
-        };
-    }
-  };
-
-  const currentBadge = getRoleBadge(currentUser.role);
-
   return (
     <>
       {/* Mobile Backdrop Overlay */}
@@ -155,52 +118,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </div>
             )}
           </div>
-
-          {/* Collapse Toggle Button (Desktop) */}
-          <button
-            onClick={onToggleCollapse}
-            className="hidden md:flex p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            title={isCollapsed ? 'Buka Sidebar' : 'Ciutkan Sidebar'}
-          >
-            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {/* ── 2. CURRENT USER INFO & ROLE BADGE ── */}
-        <div className="p-3 border-b border-white/10 bg-black/15 shrink-0">
-          {!isCollapsed ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#2980B9] to-[#1A9E6E] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
-                  {currentUser.nama.charAt(0)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-xs text-white truncate">{currentUser.nama}</div>
-                  <div className="text-[11px] text-cyan-200/70 truncate">{currentUser.email}</div>
-                </div>
-              </div>
-
-              {/* Role Indicator Badge (Terkunci sesuai akun pengguna yang sedang login) */}
-              <div
-                className={`w-full flex items-center gap-2 p-2 rounded-xl text-xs font-semibold border ${currentBadge.color}`}
-              >
-                {currentBadge.icon}
-                <div className="flex-1 min-w-0">
-                  <div className="truncate font-bold leading-tight">{currentBadge.label}</div>
-                  <div className="text-[10px] opacity-75 truncate">{currentBadge.tag}</div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              <div
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2980B9] to-[#1A9E6E] text-white flex items-center justify-center font-bold text-sm shadow-sm"
-                title={`${currentUser.nama} (${currentBadge.label})`}
-              >
-                {currentUser.nama.charAt(0)}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* ── 3. MAIN NAVIGATION ITEMS (SCROLLABLE) ── */}
