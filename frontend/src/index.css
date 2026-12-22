@@ -1,48 +1,73 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Figtree", system-ui, sans-serif;
+  --font-display: "Figtree", system-ui, sans-serif;
 
-  --color-brand-navy: #184C78;
-  --color-brand-navy-deep: #0f3252;
-  --color-brand-civic: #2980B9;
-  --color-brand-civic-mid: #1a6fa8;
-  --color-brand-civic-light: #EBF4FB;
-  --color-brand-civic-xlight: #f4f9fd;
-  --color-brand-green: #1A9E6E;
-  --color-brand-green-light: #E6F7F1;
-  --color-brand-amber: #E67E22;
-  --color-brand-amber-light: #FEF3E7;
-  --color-brand-crimson: #E74C3C;
-  --color-brand-crimson-light: #FDEDEC;
-  --color-brand-slate: #F5F7FA;
-  --color-brand-border: #DCE0E6;
+  /* Clearday / CivicTrack Official Tokens (DESIGN.md) */
+  --color-primary: #1257E3;
+  --color-primary-hover: #0E46BD;
+  --color-primary-pressed: #0B3A9E;
+  --color-on-primary: #FFFFFF;
+  --color-surface: #FCFCFE;
+  --color-surface-card: #FFFFFF;
+  --color-surface-tray: #EEF2F8;
+  --color-tint: #DCEBFD;
+  --color-on-surface: #0B1220;
+  --color-on-surface-variant: #525C6D;
+  --color-outline: #7C8799;
+  --color-hairline: rgba(11, 18, 32, 0.08);
+  --color-success: #176B39;
+  --color-success-container: #DFF5E4;
+  --color-warning: #8A5300;
+  --color-warning-container: #FFEFCC;
+  --color-error: #B81D1A;
+  --color-error-container: #FDE7E5;
+
+  /* Legacy aliases mapped to DESIGN.md tokens for smooth transition */
+  --color-brand-navy: #1257E3;
+  --color-brand-navy-deep: #0E46BD;
+  --color-brand-civic: #1257E3;
+  --color-brand-civic-mid: #0E46BD;
+  --color-brand-civic-light: #DCEBFD;
+  --color-brand-civic-xlight: #EEF2F8;
+  --color-brand-green: #176B39;
+  --color-brand-green-light: #DFF5E4;
+  --color-brand-amber: #8A5300;
+  --color-brand-amber-light: #FFEFCC;
+  --color-brand-crimson: #B81D1A;
+  --color-brand-crimson-light: #FDE7E5;
+  --color-brand-slate: #EEF2F8;
+  --color-brand-border: rgba(11, 18, 32, 0.08);
 }
 
 @layer base {
   :root {
-    --navy: #184C78;
-    --navy-deep: #0f3252;
-    --civic: #2980B9;
-    --civic-mid: #1a6fa8;
-    --civic-light: #EBF4FB;
-    --civic-xlight: #f4f9fd;
-    --green: #1A9E6E;
-    --green-light: #E6F7F1;
-    --amber: #E67E22;
-    --amber-light: #FEF3E7;
-    --crimson: #E74C3C;
-    --crimson-light: #FDEDEC;
-    --slate: #F5F7FA;
-    --border: #DCE0E6;
-    --text: #212529;
-    --muted: #6C757D;
+    --primary: #1257E3;
+    --primary-hover: #0E46BD;
+    --primary-pressed: #0B3A9E;
+    --navy: #1257E3;
+    --navy-deep: #0E46BD;
+    --civic: #1257E3;
+    --civic-mid: #0E46BD;
+    --civic-light: #DCEBFD;
+    --civic-xlight: #EEF2F8;
+    --green: #176B39;
+    --green-light: #DFF5E4;
+    --amber: #8A5300;
+    --amber-light: #FFEFCC;
+    --crimson: #B81D1A;
+    --crimson-light: #FDE7E5;
+    --slate: #EEF2F8;
+    --surface: #FCFCFE;
+    --border: rgba(11, 18, 32, 0.08);
+    --text: #0B1220;
+    --muted: #525C6D;
     --white: #FFFFFF;
-    --radius: 10px;
-    --shadow-sm: 0 1px 3px rgba(24, 76, 120, 0.07), 0 2px 8px rgba(24, 76, 120, 0.05);
-    --shadow-md: 0 2px 8px rgba(24, 76, 120, 0.09), 0 8px 24px rgba(24, 76, 120, 0.07);
+    --radius: 14px;
+    --shadow-sm: none;
+    --shadow-md: none;
   }
 
   * {
@@ -54,20 +79,39 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
-    background: var(--white);
-    font-size: 15px;
-    line-height: 1.6;
+    background: var(--surface);
+    font-size: 16px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
 
   input, textarea, select, button {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
-  h1, h2, h3, h4, h5, h6, .font-heading, .font-display, .font-\[\'DM_Sans\'\], .font-\[\'Inter\'\] {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  h1, h2, h3, h4, h5, h6, .font-heading, .font-display {
+    font-family: "Figtree", system-ui, sans-serif !important;
+    font-weight: 500;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1257E3;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -92,70 +136,74 @@
 }
 
 .animate-hero-in {
-  animation: heroIn 0.6s ease forwards;
+  animation: heroIn 0.24s ease forwards;
 }
 
 .animate-blink-dot {
   animation: blink 2s infinite;
 }
 
-/* Custom Component Utility Classes */
+/* Custom Component Utility Classes (DESIGN.md Pill Buttons & Chips) */
 .btn-ghost {
-  height: 36px;
-  padding: 0 16px;
+  height: 44px;
+  padding: 0 20px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--white);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--navy);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
   cursor: pointer;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  transition: background 0.15s, border-color 0.15s;
+  font-family: "Inter", sans-serif;
+  transition: background 0.18s, border-color 0.18s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .btn-ghost:hover {
   background: var(--slate);
-  border-color: #cbd5e1;
+  border-color: #7C8799;
 }
 
 .btn-primary {
-  height: 36px;
-  padding: 0 18px;
+  height: 44px;
+  padding: 0 22px;
   border: none;
-  border-radius: 8px;
-  background: var(--navy);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 999px;
+  background: var(--primary);
+  font-size: 14px;
+  font-weight: 500;
   color: var(--white);
   cursor: pointer;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  transition: background 0.15s;
+  font-family: "Inter", sans-serif;
+  transition: background 0.18s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .btn-primary:hover {
-  background: var(--navy-deep);
+  background: var(--primary-hover);
+}
+.btn-primary:active {
+  background: var(--primary-pressed);
 }
 
 .chip {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 20px;
+  padding: 6px 14px;
+  min-height: 36px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--muted);
   cursor: pointer;
   background: var(--white);
-  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.1s;
+  transition: border-color 0.18s, color 0.18s, background 0.18s;
 }
 .chip:hover, .chip.active {
-  border-color: var(--civic);
-  color: var(--civic);
-  background: var(--civic-xlight);
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--civic-light);
 }
 
 /* Dual Range Slider Styles */
