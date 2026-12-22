@@ -12,37 +12,37 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
     switch (type) {
       case 'map':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#EBF4FB] flex items-center justify-center mb-4 shrink-0 text-[#2980B9]">
+          <div className="w-11 h-11 rounded-2xl bg-[#DCEBFD] flex items-center justify-center mb-4 shrink-0 text-[#1257E3]">
             <Map className="w-5 h-5" />
           </div>
         );
       case 'progress':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#E6F7F1] flex items-center justify-center mb-4 shrink-0 text-[#1A9E6E]">
+          <div className="w-11 h-11 rounded-2xl bg-[#DFF5E4] flex items-center justify-center mb-4 shrink-0 text-[#176B39]">
             <BarChart2 className="w-5 h-5" />
           </div>
         );
       case 'report':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#FEF3E7] flex items-center justify-center mb-4 shrink-0 text-[#E67E22]">
+          <div className="w-11 h-11 rounded-2xl bg-[#FFEFCC] flex items-center justify-center mb-4 shrink-0 text-[#8A5300]">
             <MessageSquare className="w-5 h-5" />
           </div>
         );
       case 'ai':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#f0ebff] flex items-center justify-center mb-4 shrink-0 text-[#7C3AED]">
+          <div className="w-11 h-11 rounded-2xl bg-[#DCEBFD] flex items-center justify-center mb-4 shrink-0 text-[#1257E3]">
             <Sparkles className="w-5 h-5" />
           </div>
         );
       case 'notif':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#EBF4FB] flex items-center justify-center mb-4 shrink-0 text-[#2980B9]">
+          <div className="w-11 h-11 rounded-2xl bg-[#EEF2F8] flex items-center justify-center mb-4 shrink-0 text-[#0B1220]">
             <Bell className="w-5 h-5" />
           </div>
         );
       case 'open':
         return (
-          <div className="w-11 h-11 rounded-[10px] bg-[#E6F7F1] flex items-center justify-center mb-4 shrink-0 text-[#1A9E6E]">
+          <div className="w-11 h-11 rounded-2xl bg-[#DFF5E4] flex items-center justify-center mb-4 shrink-0 text-[#176B39]">
             <Code2 className="w-5 h-5" />
           </div>
         );
@@ -51,11 +51,11 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
 
   return (
     <section id="features" className="max-w-[1180px] mx-auto px-6 sm:px-8 py-20">
-      <div className="max-w-[520px] mb-12">
-        <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#184C78] tracking-[-0.6px] leading-[1.2] mb-3">
+      <div className="max-w-[540px] mb-12">
+        <h2 className="font-heading text-2xl sm:text-3xl font-medium text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-3">
           Semua yang perlu warga tahu, dalam satu platform
         </h2>
-        <p className="text-[15px] text-[#6C757D] leading-[1.65]">
+        <p className="text-[15px] text-[#525C6D] leading-[1.65]">
           Dari lokasi hingga dokumen lapangan, CivicTrack menampilkan informasi proyek publik secara lengkap dan mudah dipahami.
         </p>
       </div>
@@ -65,13 +65,13 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
           <div
             key={feat.id}
             onClick={() => onOpenFeature && onOpenFeature(feat.id)}
-            className="bg-white border border-[#DCE0E6] rounded-xl p-6 hover:border-[#b0cde8] hover:shadow-[0_2px_8px_rgba(24,76,120,0.09),0_8px_24px_rgba(24,76,120,0.07)] transition-all cursor-pointer group"
+            className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-6 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
           >
             {getIcon(feat.iconType)}
-            <h3 className="font-heading text-[15px] font-bold text-[#184C78] mb-2 group-hover:text-[#2980B9] transition-colors">
+            <h3 className="font-heading text-[16px] font-medium text-[#0B1220] mb-2 group-hover:text-[#1257E3] transition-colors">
               {feat.title}
             </h3>
-            <p className="text-[13px] text-[#6C757D] leading-[1.6]">
+            <p className="text-[14px] text-[#525C6D] leading-[1.6]">
               {feat.description}
             </p>
           </div>

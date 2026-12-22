@@ -9,7 +9,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onOpenOpenData, onOpenPrivacyPolicy }) => {
   return (
-    <footer className="bg-[#0f3252] py-10 px-6 sm:px-8 text-white/50 border-t border-white/5">
+    <footer className="bg-[#0B1220] py-10 px-6 sm:px-8 text-white/65 border-t border-white/10">
       <div className="max-w-[1180px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 flex-wrap">
         <a
           href="/"
@@ -31,7 +31,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOpenData, onOpenPrivacyPol
                 onOpenPrivacyPolicy();
               }
             }}
-            className="text-xs text-white/40 hover:text-white/80 transition-colors cursor-pointer bg-transparent border-none p-0"
+            className="text-xs text-white/60 hover:text-white transition-colors cursor-pointer bg-transparent border-none p-0"
           >
             Kebijakan Privasi
           </button>
@@ -42,26 +42,26 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOpenData, onOpenPrivacyPol
                 'Syarat Penggunaan CivicTrack:\nPlatform ini dikembangkan untuk partisipasi aktif warga dalam pengawasan pembangunan Kabupaten Lamongan. Data bersumber langsung dari kontrak LPSE/SiRUP Pemkab Lamongan.'
               );
             }}
-            className="text-xs text-white/40 hover:text-white/80 transition-colors cursor-pointer bg-transparent border-none p-0"
+            className="text-xs text-white/60 hover:text-white transition-colors cursor-pointer bg-transparent border-none p-0"
           >
             Syarat Penggunaan
           </button>
           <button
             onClick={onOpenOpenData}
-            className="text-xs text-white/40 hover:text-white/80 transition-colors cursor-pointer bg-transparent border-none p-0"
+            className="text-xs text-white/60 hover:text-white transition-colors cursor-pointer bg-transparent border-none p-0"
           >
             Open API Docs
           </button>
           <a
             href="mailto:diskominfo@lamongankab.go.id"
-            className="text-xs text-white/40 hover:text-white/80 transition-colors"
+            className="text-xs text-white/60 hover:text-white transition-colors"
             title="Hubungi Diskominfo Lamongan via Email"
           >
             Kontak Dinas
           </a>
         </div>
 
-        <span className="text-xs text-white/40">
+        <span className="text-xs text-white/60">
           &copy; {getJakartaYear()} CivicTrack &middot; Platform Transparansi Pembangunan Daerah
         </span>
       </div>

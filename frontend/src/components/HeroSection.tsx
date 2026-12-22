@@ -220,20 +220,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <section id="hero" className="relative flex-1 flex items-center bg-gradient-to-b from-[#F8FAFC] to-white border-b border-[#DCE4EC] overflow-hidden">
-      <div className="relative w-full max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-10 lg:py-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 animate-hero-in">
+    <section id="hero" className="relative flex-1 flex items-center bg-[#FCFCFE] border-b border-[rgba(11,18,32,0.08)] overflow-hidden">
+      <div className="relative w-full max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-10 lg:py-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 animate-hero-in">
         {/* Left Column: Hero Text & Actions */}
         <div className="lg:col-span-7 flex flex-col justify-center">
           {/* Headline with typographic contrast */}
-          <h1 className="font-heading text-3xl sm:text-4xl lg:text-[42px] font-black text-[#0B2540] leading-[1.15] tracking-[-1px] mb-4 max-w-[540px]">
+          <h1 className="font-heading text-3xl sm:text-4xl lg:text-[44px] font-medium text-[#0B1220] leading-[1.15] tracking-[-0.025em] mb-4 max-w-[540px]">
             Pantau proyek pembangunan di kotamu{' '}
-            <span className="bg-gradient-to-r from-[#184C78] via-[#2980B9] to-[#0284c7] bg-clip-text text-transparent">
+            <span className="text-[#1257E3]">
               secara langsung
             </span>
           </h1>
 
           {/* Description paragraph - clean & concise */}
-          <p className="text-[15px] sm:text-[16px] text-[#475569] leading-[1.65] max-w-[480px] mb-6">
+          <p className="text-[15px] sm:text-[16px] text-[#525C6D] leading-[1.65] max-w-[480px] mb-6">
             Akses langsung linimasa progres, serapan anggaran, dan dokumentasi foto/video proyek pembangunan daerah secara transparan dan mudah dipahami.
           </p>
 
@@ -244,9 +244,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               type="button"
               id="btn-buka-peta"
               onClick={handleCekDisekitar}
-              className="h-12 px-6 bg-[#184C78] hover:bg-[#12395b] text-white font-bold text-sm rounded-xl shadow-xs hover:shadow-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer whitespace-nowrap group"
+              className="h-12 px-7 bg-[#1257E3] hover:bg-[#0E46BD] active:bg-[#0B3A9E] text-white font-semibold text-sm rounded-full flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap group"
             >
-              <Compass className="w-4 h-4 text-cyan-300 transition-transform group-hover:rotate-45" />
+              <Compass className="w-4 h-4 text-white/90 transition-transform group-hover:rotate-45" />
               <span>Buka Peta Spasial</span>
             </button>
 
@@ -255,9 +255,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               type="button"
               id="btn-buka-dashboard"
               onClick={onOpenDashboard}
-              className="h-12 px-6 bg-[#EBF4FB] hover:bg-[#dcebf7] text-[#184C78] border border-[#c5def2] font-bold text-sm rounded-xl shadow-xs hover:shadow-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer whitespace-nowrap group"
+              className="h-12 px-7 bg-[#EEF2F8] hover:bg-[#DCEBFD] text-[#0B1220] border border-[rgba(11,18,32,0.08)] font-semibold text-sm rounded-full flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap group"
             >
-              <LayoutDashboard className="w-4 h-4 text-[#184C78] group-hover:scale-110 transition-transform" />
+              <LayoutDashboard className="w-4 h-4 text-[#1257E3] group-hover:scale-110 transition-transform" />
               <span>Buka Dashboard</span>
             </button>
           </div>
@@ -265,7 +265,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* Right Column: Compact Interactive Map Preview matched to left text block height */}
         <div className="lg:col-span-5 hero-visual relative flex justify-center lg:justify-end">
-          <div className="w-full max-w-[390px] bg-[#F4F7FA] border border-[#DCE4EC] rounded-[20px] overflow-hidden shadow-[0_14px_34px_rgba(24,76,120,0.09),0_2px_8px_rgba(24,76,120,0.04)] transition-all">
+          <div className="w-full max-w-[390px] bg-[#EEF2F8] border border-[rgba(11,18,32,0.08)] rounded-[24px] overflow-hidden transition-colors">
             {/* 1. Peta Spasial Bersih dengan Kontrol Mengambang */}
             <div className="relative bg-[#EEF4EA] select-none">
               {/* Top Floating Controls */}
@@ -306,10 +306,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       key={filterKey}
                       type="button"
                       onClick={() => handleFilterChange(filterKey)}
-                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all cursor-pointer capitalize ${
+                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors cursor-pointer capitalize ${
                         mapFilter === filterKey
-                          ? 'bg-[#184C78] text-white shadow-xs'
-                          : 'text-[#64748B] hover:text-[#184C78]'
+                          ? 'bg-[#1257E3] text-white'
+                          : 'text-[#525C6D] hover:text-[#0B1220]'
                       }`}
                     >
                       {filterKey === 'all' ? 'Semua' : filterKey === 'jalan' ? 'Jalan' : 'Taman'}
@@ -387,15 +387,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
 
             {/* 2. Floating Project Card overlapping bottom of map */}
-            <div className="relative z-10 -mt-7 mx-3 bg-white rounded-2xl p-3.5 shadow-[0_8px_24px_rgba(15,41,66,0.08)] border border-[#E2E8F0]/80">
+            <div className="relative z-10 -mt-7 mx-3 bg-white rounded-[20px] p-3.5 border border-[rgba(11,18,32,0.08)]">
               {currentHighlight ? (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${
                         isPlannedStatus(currentHighlight.status)
-                          ? 'bg-[#EBF4FB] text-[#184C78]'
-                          : 'bg-[#FEF3E7] text-[#E67E22]'
+                          ? 'bg-[#DCEBFD] text-[#1257E3]'
+                          : 'bg-[#FFEFCC] text-[#8A5300]'
                       }`}
                     >
                       {getCategoryTag(currentHighlight.kategori)}
@@ -403,8 +403,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <span
                       className={`text-[11px] font-medium ${
                         currentHighlight.status_keterlambatan === 'terlambat' && currentHighlight.status !== 'selesai'
-                          ? 'text-red-600 font-semibold'
-                          : 'text-[#64748B]'
+                          ? 'text-[#B81D1A] font-semibold'
+                          : 'text-[#525C6D]'
                       }`}
                     >
                       {formatTargetStatusLabel({
@@ -416,16 +416,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     </span>
                   </div>
 
-                  <h4 className="text-[14px] font-extrabold text-[#0B2540] font-heading line-clamp-1 leading-snug">
+                  <h4 className="text-[14px] font-semibold text-[#0B1220] font-heading line-clamp-1 leading-snug">
                     {currentHighlight.nama_proyek}
                   </h4>
-                  <p className="text-[11px] text-[#64748B] mt-0.5 flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#64748B] shrink-0" />
+                  <p className="text-[11px] text-[#525C6D] mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-[#525C6D] shrink-0" />
                     <span className="truncate">
                       {currentHighlight.nama_wilayah?.replace(', Kab. Lamongan', '') || 'Kab. Lamongan'}
                     </span>
                     {Number.isFinite(currentHighlight.distanceKm) && (
-                      <span className="ml-auto shrink-0 font-semibold text-[#184C78] bg-[#EBF4FB] px-1.5 py-0.5 rounded text-[10px]">
+                      <span className="ml-auto shrink-0 font-semibold text-[#1257E3] bg-[#DCEBFD] px-2 py-0.5 rounded-full text-[10px] tabular-nums">
                         {formatDistanceLabel(currentHighlight.distanceKm)}
                       </span>
                     )}
@@ -433,15 +433,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
                   {/* Progress Bar + Percentage */}
                   <div className="flex items-center gap-3 my-2.5">
-                    <div className="flex-1 h-2 bg-[#E8EEF5] rounded-full overflow-hidden">
+                    <div className="flex-1 h-2 bg-[#EEF2F8] rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isPlannedStatus(currentHighlight.status) ? 'bg-[#2980B9]' : 'bg-[#184C78]'
-                        }`}
+                        className="h-full rounded-full transition-all duration-500 bg-[#1257E3]"
                         style={{ width: `${currentHighlight.progres_persen ?? 0}%` }}
                       />
                     </div>
-                    <span className="text-sm font-extrabold text-[#0B2540] tabular-nums shrink-0">
+                    <span className="text-sm font-semibold text-[#0B1220] tabular-nums shrink-0">
                       {currentHighlight.progres_persen ?? 0}%
                     </span>
                   </div>
@@ -450,20 +448,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenDetailFromMap}
-                    className="w-full py-2 bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                    className="w-full py-2.5 bg-[#1257E3] hover:bg-[#0E46BD] text-white text-xs font-semibold rounded-full transition-colors cursor-pointer"
                   >
                     Lihat detail proyek
                   </button>
                 </>
               ) : (
-                <div className="py-4 text-center text-xs text-[#64748B]">
+                <div className="py-4 text-center text-xs text-[#525C6D]">
                   Belum ada proyek berjalan atau rencana pada kategori ini.
                 </div>
               )}
             </div>
 
             {/* 3. Footer Dots & Legend */}
-            <div className="px-4 py-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
+            <div className="px-4 py-2.5 flex items-center justify-between text-[11px] text-[#525C6D]">
               <div className="flex items-center gap-1.5">
                 {visibleProjects.map((p) => (
                   <button
@@ -471,7 +469,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     type="button"
                     onClick={() => handleMarkerClick(p.id)}
                     className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      currentHighlight?.id === p.id ? 'w-5 bg-[#184C78]' : 'w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                      currentHighlight?.id === p.id ? 'w-5 bg-[#1257E3]' : 'w-1.5 bg-[#7C8799]/40 hover:bg-[#7C8799]'
                     }`}
                     title={p.nama_proyek}
                     aria-label={p.nama_proyek}
@@ -481,10 +479,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#E67E22]" /> Berjalan
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#8A5300]" /> Berjalan
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2980B9]" /> Rencana
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1257E3]" /> Rencana
                 </span>
               </div>
             </div>

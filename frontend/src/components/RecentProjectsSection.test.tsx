@@ -43,7 +43,7 @@ describe('RecentProjectsSection', () => {
 
     expect(screen.getByText('Jalan Lama')).toBeInTheDocument();
     expect(screen.getByText('Taman Baru Rencana')).toBeInTheDocument();
-    expect(screen.getByText('Rencana')).toBeInTheDocument();
+    expect(screen.getByText('Direncanakan')).toBeInTheDocument();
     expect(screen.getByText(/Gedung & Fasilitas Publik/i)).toBeInTheDocument();
 
     const updated = [makeProject(3, 'Jembatan Baru Ditambahkan', 'selesai', 100), ...initial];

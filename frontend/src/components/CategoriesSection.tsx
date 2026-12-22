@@ -49,40 +49,40 @@ const getCategoryIconSvg = (id: ProyekKategori, isHero: boolean) => {
 
 const CARD_STYLES: Record<string, { cardBg: string; border: string; accent: string; ring: string }> = {
   drainase: {
-    cardBg: 'bg-[#E9F4FC]',
-    border: 'border-[#D3E8F6]',
-    accent: '#2A8BD0',
-    ring: 'ring-[#2A8BD0]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#1257E3',
+    ring: 'ring-[#1257E3]',
   },
   jembatan: {
-    cardBg: 'bg-[#EEEEFB]',
-    border: 'border-[#DCDCF5]',
-    accent: '#5B5FCF',
-    ring: 'ring-[#5B5FCF]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#0B1220',
+    ring: 'ring-[#1257E3]',
   },
   fasilitas: {
-    cardBg: 'bg-[#EEF1F5]',
-    border: 'border-[#DDE3EA]',
-    accent: '#5D7388',
-    ring: 'ring-[#5D7388]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#525C6D',
+    ring: 'ring-[#1257E3]',
   },
   gedung_publik: {
-    cardBg: 'bg-[#EEF1F5]',
-    border: 'border-[#DDE3EA]',
-    accent: '#5D7388',
-    ring: 'ring-[#5D7388]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#525C6D',
+    ring: 'ring-[#1257E3]',
   },
   taman: {
-    cardBg: 'bg-[#E6F6EE]',
-    border: 'border-[#CDEADC]',
-    accent: '#16976B',
-    ring: 'ring-[#16976B]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#176B39',
+    ring: 'ring-[#176B39]',
   },
   lainnya: {
-    cardBg: 'bg-[#FEF3E7]',
-    border: 'border-[#FDE1C4]',
-    accent: '#D97706',
-    ring: 'ring-[#D97706]',
+    cardBg: 'bg-white',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    accent: '#8A5300',
+    ring: 'ring-[#8A5300]',
   },
 };
 
@@ -137,16 +137,16 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
       <div className="max-w-[1180px] mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div className="max-w-[520px]">
-          <h2 className="font-heading text-2xl sm:text-[28px] font-extrabold text-[#184C78] tracking-[-0.5px] leading-[1.2] mb-1.5">
+          <h2 className="font-heading text-2xl sm:text-[28px] font-medium text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-1.5">
             Telusuri berdasarkan kategori
           </h2>
-          <p className="text-sm sm:text-[15px] text-[#64748B] leading-[1.6]">
+          <p className="text-sm sm:text-[15px] text-[#525C6D] leading-[1.6]">
             Jenis proyek apa yang ingin kamu pantau?
           </p>
         </div>
 
-        <div className="text-xs sm:text-sm font-bold text-[#64748B]">
-          <span className="text-lg sm:text-xl font-extrabold text-[#0B2540] mr-1.5 tabular-nums">
+        <div className="text-xs sm:text-sm font-medium text-[#525C6D]">
+          <span className="text-lg sm:text-xl font-semibold text-[#0B1220] mr-1.5 tabular-nums">
             {totalProjects}
           </span>{' '}
           proyek di {displayCategories.length} kategori
@@ -168,8 +168,8 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-                className={`group relative overflow-hidden col-span-2 lg:row-span-2 flex flex-col justify-between text-left rounded-2xl p-5 sm:p-6 text-white bg-gradient-to-br from-[#1B4B72] to-[#12354F] border border-[#184C78] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_26px_-14px_rgba(24,76,120,0.6)] ${
-                  isSelected ? 'ring-2 ring-[#7CC4F2] ring-offset-2' : ''
+                className={`group relative overflow-hidden col-span-2 lg:row-span-2 flex flex-col justify-between text-left rounded-[20px] p-5 sm:p-6 text-white bg-[#1257E3] border border-[#1257E3] transition-colors duration-200 cursor-pointer hover:bg-[#0E46BD] ${
+                  isSelected ? 'ring-2 ring-[#DCEBFD] ring-offset-2' : ''
                 }`}
               >
                 {/* Decorative Subtle Road Watermark */}
@@ -191,7 +191,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
                     {getCategoryIconSvg(cat.id, true)}
                   </span>
                   <span
-                    className={`w-7 h-7 rounded-full bg-white text-[#184C78] flex items-center justify-center transition-all duration-200 ${
+                    className={`w-7 h-7 rounded-full bg-white text-[#1257E3] flex items-center justify-center transition-all duration-200 ${
                       isSelected
                         ? 'opacity-100 translate-x-0 translate-y-0'
                         : 'opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0'
@@ -203,20 +203,20 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
 
                 {/* Bottom Info */}
                 <div className="relative z-10 mt-5 lg:mt-0">
-                  <div className="font-heading text-base sm:text-[18px] font-bold leading-snug mb-1.5 max-w-[16ch]">
+                  <div className="font-heading text-base sm:text-[18px] font-medium leading-snug mb-1.5 max-w-[16ch]">
                     {cat.name}
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-4xl sm:text-[48px] font-extrabold tracking-[-0.03em] leading-none tabular-nums">
+                    <span className="text-4xl sm:text-[48px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
                       {count}
                     </span>
-                    <span className="text-xs sm:text-[13px] font-semibold text-white/75">
+                    <span className="text-xs sm:text-[13px] font-medium text-white/80">
                       proyek
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-white/20 overflow-hidden mt-3">
+                  <div className="h-1.5 rounded-full bg-white/25 overflow-hidden mt-3">
                     <div
-                      className="h-full rounded-full bg-[#7CC4F2] transition-all duration-500"
+                      className="h-full rounded-full bg-white transition-all duration-500"
                       style={{ width: `${sharePct}%` }}
                     />
                   </div>
@@ -230,20 +230,20 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-              className={`group relative overflow-hidden flex flex-col justify-between text-left rounded-2xl p-3.5 ${theme.cardBg} border ${theme.border} text-[#0F2A43] transition-all duration-200 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_22px_-16px_rgba(15,42,67,0.35)] ${
+              className={`group relative overflow-hidden flex flex-col justify-between text-left rounded-[20px] p-4 ${theme.cardBg} border ${theme.border} text-[#0B1220] transition-colors duration-200 cursor-pointer hover:border-[#1257E3]/40 ${
                 isSelected ? `ring-2 ${theme.ring} ring-offset-2` : ''
               }`}
             >
               {/* Top Row: Icon + Hover Arrow */}
               <div className="flex items-start justify-between">
                 <span
-                  className="w-8 h-8 rounded-[10px] flex items-center justify-center text-white shrink-0"
+                  className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0"
                   style={{ backgroundColor: theme.accent }}
                 >
                   {getCategoryIconSvg(cat.id, false)}
                 </span>
                 <span
-                  className={`w-6 h-6 rounded-full bg-white text-[#0F2A43] shadow-xs flex items-center justify-center transition-all duration-200 ${
+                  className={`w-6 h-6 rounded-full bg-[#EEF2F8] text-[#0B1220] flex items-center justify-center transition-all duration-200 ${
                     isSelected
                       ? 'opacity-100 translate-x-0 translate-y-0'
                       : 'opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0'
@@ -255,18 +255,18 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
 
               {/* Bottom Info */}
               <div className="mt-3 lg:mt-0">
-                <div className="font-heading text-[13px] font-bold leading-[1.25] mb-1 line-clamp-2">
+                <div className="font-heading text-[13px] font-medium leading-[1.25] mb-1 line-clamp-2 text-[#0B1220]">
                   {cat.name}
                 </div>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl sm:text-[26px] font-extrabold tracking-[-0.03em] leading-none tabular-nums">
+                  <span className="text-2xl sm:text-[26px] font-semibold tracking-[-0.02em] leading-none tabular-nums text-[#0B1220]">
                     {count}
                   </span>
-                  <span className="text-[11px] font-semibold text-[#5F7488]">
+                  <span className="text-[11px] font-medium text-[#525C6D]">
                     proyek
                   </span>
                 </div>
-                <div className="h-[5px] rounded-full bg-[#0F2A43]/10 overflow-hidden mt-2">
+                <div className="h-[5px] rounded-full bg-[#EEF2F8] overflow-hidden mt-2">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${sharePct}%`, backgroundColor: theme.accent }}
