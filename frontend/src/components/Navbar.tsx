@@ -315,20 +315,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </div>
           ) : (
-            <>
-              <button
-                onClick={() => onOpenAuth('login')}
-                className="btn-ghost cursor-pointer"
-              >
-                Masuk
-              </button>
-              <button
-                onClick={() => onOpenAuth('register')}
-                className="btn-primary cursor-pointer"
-              >
-                Daftar Akun
-              </button>
-            </>
+            <button
+              onClick={() => onOpenAuth('login')}
+              className="btn-primary cursor-pointer"
+            >
+              Masuk
+            </button>
           )}
         </div>
 
@@ -414,9 +406,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2">
-                <button onClick={() => { setIsMobileMenuOpen(false); onOpenAuth('login'); }} className="btn-ghost flex-1">Masuk</button>
-                <button onClick={() => { setIsMobileMenuOpen(false); onOpenAuth('register'); }} className="btn-primary flex-1">Daftar</button>
+              <div className="flex">
+                <button onClick={() => { setIsMobileMenuOpen(false); onOpenAuth('login'); }} className="btn-primary flex-1">Masuk</button>
               </div>
             )}
           </div>
