@@ -449,14 +449,19 @@ def get_project_detail(
 def get_project_road_work_schedule(
     id: int,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     """
     Status jadwal pekerjaan badan jalan untuk preview pengalihan rute di AIRouteModal.
     Mengembalikan tahap badan jalan yang sedang aktif, jadwal mendatang, atau status
     selesai berdasarkan rentang tanggal_rencana_mulai s/d tanggal_rencana_selesai.
+    Proyek draft (is_published=False) disembunyikan (404) dari pengguna publik/warga.
     """
+    is_privileged = bool(
+        current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi)
+    )
     proyek = db.query(Proyek).filter(Proyek.id == id).first()
-    if not proyek:
+    if not proyek or (not proyek.is_published and not is_privileged):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Proyek tidak ditemukan.",

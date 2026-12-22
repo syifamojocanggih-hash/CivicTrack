@@ -311,3 +311,32 @@ def test_notifikasi_route_overlap_terpicu_saat_tahap_aktif(db_session, road_proj
 
     targets = NotificationDispatcher.get_notification_targets(proyek, db_session)
     assert any(t.get("target_type") == "route_overlap" for t in targets)
+
+
+def test_jadwal_badan_jalan_draft_disembunyikan_dari_publik(client, db_session, road_project_base):
+    """Proyek draft (is_published=False) tidak boleh bocor jadwalnya ke publik/warga."""
+    from app.core.security import create_access_token
+    from app.models.user import UserRole
+
+    proyek = _buat_proyek(db_session, road_project_base)
+    proyek.is_published = False
+    db_session.commit()
+
+    # Tanpa token -> 404
+    assert client.get(f"/api/v1/proyek/{proyek.id}/jadwal-badan-jalan").status_code == 404
+
+    # Warga biasa -> 404
+    warga = road_project_base["commuter"]
+    warga_token = create_access_token({"sub": warga.id, "email": warga.email, "role": UserRole.warga.value})
+    assert client.get(
+        f"/api/v1/proyek/{proyek.id}/jadwal-badan-jalan",
+        headers={"Authorization": f"Bearer {warga_token}"},
+    ).status_code == 404
+
+    # Admin dinas -> 200
+    admin = road_project_base["admin"]
+    admin_token = create_access_token({"sub": admin.id, "email": admin.email, "role": admin.role.value})
+    assert client.get(
+        f"/api/v1/proyek/{proyek.id}/jadwal-badan-jalan",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    ).status_code == 200
