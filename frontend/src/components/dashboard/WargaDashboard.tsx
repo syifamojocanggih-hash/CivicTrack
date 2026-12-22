@@ -2970,26 +2970,18 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
             {/* ── SECTION: RUTE RUTIN SAYA (EARLY WARNING MONITORING) ── */}
             <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <Bookmark className="w-4 h-4 fill-amber-500 text-amber-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                      <span>Rute Rutin Saya</span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
-                        {savedRoutes.length}/3 Rute Terdaftar
-                      </span>
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      CivicTrack otomatis memantau koridor jalan rutin Anda dan mengirim peringatan dini jika ada proyek baru bersinggungan (&le; 100m).
-                    </p>
-                  </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Rute Rutin Saya
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    CivicTrack otomatis memantau koridor jalan rutin Anda dan mengirim peringatan dini jika ada proyek baru bersinggungan (&le; 100m).
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onOpenAIRoute('Pelebaran Jalan Utama')}
-                  className="text-xs font-bold text-amber-900 bg-amber-100/90 hover:bg-amber-200 border border-amber-300 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                  className="text-xs font-semibold text-[#0B1220] bg-transparent hover:bg-[#EEF2F8] border border-[rgba(11,18,32,0.16)] hover:border-[#184C78] px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Buka Navigator Peta</span>
