@@ -13,6 +13,13 @@ const fullDateFormatter = new Intl.DateTimeFormat('id-ID', {
   timeZone: JAKARTA_TZ,
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: JAKARTA_TZ,
+});
+
 const jakartaYmdFormatter = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',
   month: '2-digit',
@@ -57,6 +64,28 @@ export function formatFullDateJakarta(input?: string | Date | null, emptyLabel =
   const parsed = parseDateSafe(input);
   if (!parsed) return emptyLabel;
   return fullDateFormatter.format(parsed);
+}
+
+export function formatShortDateJakarta(input?: string | Date | null, emptyLabel = 'Belum ditetapkan'): string {
+  const parsed = parseDateSafe(input);
+  if (!parsed) return emptyLabel;
+  return shortDateFormatter.format(parsed);
+}
+
+export function formatBudgetFull(amount?: number | null): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) return 'Belum tersedia';
+  return `Rp${Math.round(amount).toLocaleString('id-ID')}`;
+}
+
+export function formatBudgetCompact(amount?: number | null): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) return 'Belum tersedia';
+  if (amount >= 1_000_000_000) {
+    return `Rp${(amount / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} miliar`;
+  }
+  if (amount >= 1_000_000) {
+    return `Rp${(amount / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} juta`;
+  }
+  return formatBudgetFull(amount);
 }
 
 export function formatTargetStatusLabel(params: {

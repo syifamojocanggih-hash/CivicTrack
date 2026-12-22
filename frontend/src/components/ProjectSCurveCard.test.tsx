@@ -35,7 +35,7 @@ describe('ProjectSCurveCard', () => {
     expect(screen.getByText('Sesuai Jadwal')).toBeInTheDocument();
     expect(screen.getAllByText('Rencana').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Realisasi').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Realisasi Aktual')).toBeInTheDocument();
+    expect(screen.getByText('Realisasi aktual')).toBeInTheDocument();
     expect(screen.getByText('Deviasi')).toBeInTheDocument();
   });
 });

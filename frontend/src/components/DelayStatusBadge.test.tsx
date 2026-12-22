@@ -4,13 +4,13 @@ import { DelayStatusBadge } from './DelayStatusBadge';
 
 describe('DelayStatusBadge', () => {
   const cases: Array<[string, string]> = [
-    ['tepat_waktu', 'Tepat Waktu'],
-    ['berisiko', 'Berisiko Terlambat'],
+    ['tepat_waktu', 'Tepat waktu'],
+    ['berisiko', 'Berisiko'],
     ['terlambat', 'Terlambat'],
-    ['selesai_tepat_waktu', 'Selesai Tepat Waktu'],
-    ['selesai_terlambat', 'Selesai Terlambat'],
-    ['data_jadwal_belum_lengkap', 'Data Jadwal Belum Lengkap'],
-    ['tidak_dihitung', 'Tidak Dihitung'],
+    ['selesai_tepat_waktu', 'Selesai tepat waktu'],
+    ['selesai_terlambat', 'Selesai terlambat'],
+    ['data_jadwal_belum_lengkap', 'Jadwal belum lengkap'],
+    ['tidak_dihitung', 'Tidak dihitung'],
   ];
 
   it.each(cases)('renders status "%s" with label "%s"', (status, expectedLabel) => {

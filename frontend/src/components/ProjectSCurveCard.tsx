@@ -3,6 +3,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -180,16 +181,16 @@ export const ProjectSCurveCard: React.FC<ProjectSCurveCardProps> = ({ stages, to
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] font-semibold text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[#525C6D]">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-1.5 w-5 rounded-full bg-[#184C78]" />
+              <span className="inline-block w-5 border-t-2 border-dashed border-[#525C6D]" />
               Rencana
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-1.5 w-5 rounded-full bg-[#1A9E6E]" />
-              Realisasi Aktual
+              <span className="inline-block h-[3px] w-5 rounded-full bg-[#1257E3]" />
+              Realisasi aktual
             </span>
-            <span className="ml-auto text-[10px] font-medium text-slate-400">
+            <span className="ml-auto text-[11px] text-[#525C6D] tabular-nums">
               {formatShortDate(result.startDate || '')} – {formatShortDate(result.endDate || '')}
             </span>
           </div>
@@ -197,42 +198,51 @@ export const ProjectSCurveCard: React.FC<ProjectSCurveCardProps> = ({ stages, to
           <div className="w-full h-[210px] sm:h-[250px] min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={result.points} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(11, 18, 32, 0.08)" vertical={false} />
                 <XAxis
                   dataKey="date"
                   tickFormatter={formatShortDate}
-                  tick={{ fontSize: 10, fill: '#6C757D' }}
+                  tick={{ fontSize: 11, fill: '#525C6D' }}
                   tickLine={false}
-                  axisLine={{ stroke: '#DCE0E6' }}
+                  axisLine={{ stroke: 'rgba(11, 18, 32, 0.08)' }}
                   minTickGap={28}
                 />
                 <YAxis
                   domain={[0, yAxisMax]}
                   tickFormatter={(value: number) => `${value}%`}
-                  tick={{ fontSize: 10, fill: '#6C757D' }}
+                  tick={{ fontSize: 11, fill: '#525C6D' }}
                   tickLine={false}
                   axisLine={false}
                   width={42}
                 />
                 <Tooltip content={<SCurveTooltip />} />
+                {result.evaluationDate && (
+                  <ReferenceLine
+                    x={result.evaluationDate}
+                    stroke="#0B1220"
+                    strokeDasharray="2 2"
+                    label={{ value: 'Hari ini', position: 'top', fill: '#525C6D', fontSize: 10 }}
+                  />
+                )}
                 <Line
                   type="monotone"
                   dataKey="plan"
                   name="Rencana"
-                  stroke="#184C78"
-                  strokeWidth={2.5}
+                  stroke="#525C6D"
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
                   dot={false}
-                  activeDot={{ r: 4, strokeWidth: 0, fill: '#184C78' }}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: '#525C6D' }}
                   isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
                   dataKey="actual"
                   name="Realisasi"
-                  stroke="#1A9E6E"
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 4, strokeWidth: 0, fill: '#1A9E6E' }}
+                  stroke="#1257E3"
+                  strokeWidth={3}
+                  dot={{ r: 2.5, fill: '#1257E3', strokeWidth: 0 }}
+                  activeDot={{ r: 5, strokeWidth: 0, fill: '#1257E3' }}
                   connectNulls={false}
                   isAnimationActive={false}
                 />
@@ -240,9 +250,9 @@ export const ProjectSCurveCard: React.FC<ProjectSCurveCardProps> = ({ stages, to
             </ResponsiveContainer>
           </div>
 
-          <p className="text-[10px] text-slate-400 italic">
-            {result.hasActualData
-              ? `Garis realisasi berhenti pada tanggal evaluasi ${formatFullDateJakarta(result.evaluationDate)}.`
+          <p className="text-[11px] text-[#525C6D]">
+            Berdasarkan aturan — {result.hasActualData
+              ? `Garis realisasi berhenti pada ${formatFullDateJakarta(result.evaluationDate)}.`
               : 'Belum ada catatan realisasi tahapan; garis realisasi ditampilkan pada 0%.'}
           </p>
         </>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
+import { AlertTriangle, CheckCheck, CheckCircle2, Clock, Flag, HelpCircle, Minus } from 'lucide-react';
 
 interface DelayStatusBadgeProps {
   status?: string;
@@ -7,55 +7,64 @@ interface DelayStatusBadgeProps {
   compact?: boolean;
 }
 
-const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string; icon: 'ok' | 'warn' | 'crit' | 'info' }> = {
+const STATUS_CONFIG: Record<
+  string,
+  {
+    label: string;
+    bg: string;
+    text: string;
+    border: string;
+    icon: 'ok' | 'warn' | 'crit' | 'done_ok' | 'done_late' | 'unknown' | 'none';
+  }
+> = {
   tepat_waktu: {
-    label: 'Tepat Waktu',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
+    label: 'Tepat waktu',
+    bg: 'bg-[#DFF5E4]',
+    text: 'text-[#176B39]',
+    border: 'border-transparent',
     icon: 'ok',
   },
   berisiko: {
-    label: 'Berisiko Terlambat',
-    bg: 'bg-amber-50',
-    text: 'text-amber-700',
-    border: 'border-amber-200',
+    label: 'Berisiko',
+    bg: 'bg-[#FFEFCC]',
+    text: 'text-[#8A5300]',
+    border: 'border-transparent',
     icon: 'warn',
   },
   terlambat: {
     label: 'Terlambat',
-    bg: 'bg-red-50',
-    text: 'text-red-700',
-    border: 'border-red-200',
+    bg: 'bg-[#FDE7E5]',
+    text: 'text-[#B81D1A]',
+    border: 'border-transparent',
     icon: 'crit',
   },
   selesai_tepat_waktu: {
-    label: 'Selesai Tepat Waktu',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
-    icon: 'ok',
+    label: 'Selesai tepat waktu',
+    bg: 'bg-[#DFF5E4]',
+    text: 'text-[#176B39]',
+    border: 'border-transparent',
+    icon: 'done_ok',
   },
   selesai_terlambat: {
-    label: 'Selesai Terlambat',
-    bg: 'bg-orange-50',
-    text: 'text-orange-700',
-    border: 'border-orange-200',
-    icon: 'warn',
+    label: 'Selesai terlambat',
+    bg: 'bg-[#FDE7E5]',
+    text: 'text-[#B81D1A]',
+    border: 'border-transparent',
+    icon: 'done_late',
   },
   data_jadwal_belum_lengkap: {
-    label: 'Data Jadwal Belum Lengkap',
-    bg: 'bg-slate-100',
-    text: 'text-slate-600',
-    border: 'border-slate-200',
-    icon: 'info',
+    label: 'Jadwal belum lengkap',
+    bg: 'bg-[#EEF2F8]',
+    text: 'text-[#525C6D]',
+    border: 'border-dashed border-[#7C8799]',
+    icon: 'unknown',
   },
   tidak_dihitung: {
-    label: 'Tidak Dihitung',
-    bg: 'bg-slate-100',
-    text: 'text-slate-500',
-    border: 'border-slate-200',
-    icon: 'info',
+    label: 'Tidak dihitung',
+    bg: 'bg-[#EEF2F8]',
+    text: 'text-[#525C6D]',
+    border: 'border-[rgba(11,18,32,0.08)]',
+    icon: 'none',
   },
 };
 
@@ -63,16 +72,19 @@ export const DelayStatusBadge: React.FC<DelayStatusBadgeProps> = ({ status, hari
   const cfg = STATUS_CONFIG[status || 'data_jadwal_belum_lengkap'] || STATUS_CONFIG.data_jadwal_belum_lengkap;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border font-bold ${cfg.bg} ${cfg.text} ${cfg.border} ${
-        compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+      className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${cfg.bg} ${cfg.text} ${cfg.border} ${
+        compact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
       }`}
-      title="Status dihitung otomatis dari jadwal vs progres"
+      title="Berdasarkan aturan — dihitung otomatis dari jadwal vs progres"
     >
-      {cfg.icon === 'ok' && <CheckCircle2 className="w-3 h-3 shrink-0" />}
-      {cfg.icon === 'warn' && <Clock className="w-3 h-3 shrink-0" />}
-      {cfg.icon === 'crit' && <AlertTriangle className="w-3 h-3 shrink-0" />}
-      {cfg.icon === 'info' && <HelpCircle className="w-3 h-3 shrink-0" />}
-      <span>
+      {cfg.icon === 'ok' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'warn' && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'crit' && <Clock className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'done_ok' && <CheckCheck className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'done_late' && <Flag className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'unknown' && <HelpCircle className="w-3.5 h-3.5 shrink-0" />}
+      {cfg.icon === 'none' && <Minus className="w-3.5 h-3.5 shrink-0" />}
+      <span className="tabular-nums">
         {cfg.label}
         {hariTerlambat && hariTerlambat > 0 ? ` (+${hariTerlambat}h)` : ''}
       </span>
@@ -95,49 +107,53 @@ export const DelayProgressComparison: React.FC<DelayProgressComparisonProps> = (
   statusKeterlambatan,
   hariTerlambat,
 }) => {
+  const actualClamped = Math.min(100, Math.max(0, progresAktual));
+  const plannedClamped =
+    progresRencana !== null && progresRencana !== undefined
+      ? Math.min(100, Math.max(0, progresRencana))
+      : null;
+
   return (
-    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+    <div className="p-4 rounded-[20px] bg-white border border-[rgba(11,18,32,0.08)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#184C78]">Pemantauan Jadwal (Rencana vs Aktual)</span>
+        <span className="text-sm font-medium text-[#0B1220] font-heading">
+          Progres rencana vs aktual
+        </span>
         <DelayStatusBadge status={statusKeterlambatan} hariTerlambat={hariTerlambat} compact />
       </div>
 
-      {progresRencana !== null && progresRencana !== undefined ? (
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
-            <span>Progres Rencana: {progresRencana}%</span>
-            <span>Progres Aktual: {progresAktual}%</span>
+      {plannedClamped !== null ? (
+        <div className="space-y-2">
+          {/* Satu batang primary untuk aktual + penanda tegak gelap untuk rencana (DESIGN.md) */}
+          <div className="relative w-full h-3 bg-[#EEF2F8] rounded-full overflow-visible">
+            <div
+              className="h-full bg-[#1257E3] rounded-full transition-all duration-300"
+              style={{ width: `${actualClamped}%` }}
+            />
+            <div
+              aria-label={`Target rencana ${plannedClamped}%`}
+              title={`Rencana ${plannedClamped}%`}
+              className="absolute -top-1 -bottom-1 w-[3px] rounded-full bg-[#0B1220]"
+              style={{ left: `calc(${plannedClamped}% - 1.5px)` }}
+            />
           </div>
-          <div className="space-y-1">
-            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-slate-400 rounded-full" style={{ width: `${Math.min(100, Math.max(0, progresRencana))}%` }} />
-            </div>
-            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full ${
-                  statusKeterlambatan === 'terlambat'
-                    ? 'bg-red-500'
-                    : statusKeterlambatan === 'berisiko'
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
-                }`}
-                style={{ width: `${Math.min(100, Math.max(0, progresAktual))}%` }}
-              />
-            </div>
-          </div>
-          {selisihProgres !== null && selisihProgres !== undefined && (
-            <p className="text-[11px] text-slate-600">
-              Selisih jadwal: <strong>{selisihProgres > 0 ? `-${selisihProgres}% tertinggal` : `+${Math.abs(selisihProgres)}% lebih cepat`}</strong>
-            </p>
-          )}
+
+          <p className="text-xs text-[#0B1220] font-medium tabular-nums">
+            Aktual {progresAktual}%, rencana {progresRencana}%
+            {selisihProgres !== null && selisihProgres !== undefined
+              ? `, selisih ${Math.abs(selisihProgres)} poin`
+              : ''}
+          </p>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-[#525C6D]">
           Progres rencana belum tersedia karena jadwal atau bobot tahapan proyek belum dilengkapi.
         </p>
       )}
 
-      <p className="text-[10px] text-slate-400 italic">Status dihitung otomatis dari jadwal vs progres</p>
+      <p className="text-[11px] text-[#525C6D]">
+        Berdasarkan aturan — Status dihitung otomatis dari jadwal vs progres
+      </p>
     </div>
   );
 };
