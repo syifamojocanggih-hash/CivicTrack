@@ -471,4 +471,68 @@ describe('WargaDashboard', () => {
     await user.selectOptions(sortSelect, 'terbanyak');
     expect(sortSelect).toHaveValue('terbanyak');
   });
+
+  it('excludes reports, ratings, and evaluations owned by other users', async () => {
+    vi.mocked(apiService.getAllReports).mockResolvedValue([
+      {
+        id: 101,
+        proyek_id: 1,
+        nama_proyek: 'Proyek A',
+        user_id: 999,
+        nama_pelapor: 'Orang Lain',
+        email_pelapor: 'lain@civictrack.demo',
+        judul: 'Aduan Orang Lain',
+        isi_laporan: 'Bukan milik user aktif',
+        kategori_aduan: 'Pengaduan Teknis Lapangan',
+        status: 'menunggu',
+        tanggal_lapor: '2026-12-22',
+      },
+    ]);
+    vi.mocked(apiService.getAllReviews).mockResolvedValue([
+      {
+        id: 201,
+        proyek_id: 1,
+        nama_proyek: 'Proyek A',
+        user_id: 999,
+        nama_warga: 'Orang Lain',
+        bintang: 5,
+        komentar: 'Review orang lain',
+        aspek_kualitas: 5,
+        aspek_ketepatan_waktu: 5,
+        aspek_manfaat: 5,
+        tanggal: '2026-12-22',
+      },
+    ]);
+    vi.mocked(apiService.getEvaluations).mockResolvedValue([
+      {
+        id: 301,
+        proyek_id: 1,
+        nama_proyek: 'Proyek A',
+        user_id: 999,
+        kategori_masalah: 'Retak',
+        deskripsi: 'Evaluasi orang lain',
+        lokasi_titik: 'KM 1',
+        skor_urgensi_ai: 4,
+        ringkasan_analisis_ai: 'Perlu cek',
+        status: 'menunggu_verifikasi',
+        created_at: '2026-12-22T00:00:00Z',
+      } as any,
+    ]);
+
+    render(
+      <WargaDashboard
+        currentUser={mockUser}
+        projects={mockProjects}
+        onOpenProjectDetail={() => {}}
+        onOpenAIRoute={() => {}}
+        activeSection="overview"
+      />
+    );
+
+    await screen.findByText('Laporan Terkirim');
+    expect(screen.queryByText('Aduan Orang Lain')).not.toBeInTheDocument();
+    // All 4 overview counters (Proyek Diikuti, Laporan Terkirim, Rating Diberikan, Evaluasi Cacat Fisik) should be 0
+    const zeroCounters = screen.getAllByText('0');
+    expect(zeroCounters.length).toBeGreaterThanOrEqual(4);
+  });
 });

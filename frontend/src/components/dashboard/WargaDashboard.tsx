@@ -268,25 +268,27 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // Rating state (hydrated from user localStorage cache + live API reviews)
+  // Rating state (hydrated from user localStorage cache + live API reviews, scoped by currentUser.id)
   const [ratingList, setRatingList] = useState<RatingUlasanItem[]>(() => {
     try {
       const saved = localStorage.getItem('civictrack_submitted_ratings');
       if (saved) {
         const localList: any[] = JSON.parse(saved);
-        return localList.map((item) => ({
-          id: item.id,
-          proyek_id: item.proyek_id,
-          nama_proyek: item.nama_proyek || `Proyek #${item.proyek_id}`,
-          user_id: item.user_id,
-          nama_warga: item.nama_warga || item.nama_user || 'Warga Masyarakat',
-          bintang: item.bintang || item.skor || 5,
-          komentar: item.komentar || '',
-          aspek_kualitas: item.aspek_kualitas ?? item.bintang ?? item.skor ?? 5,
-          aspek_ketepatan_waktu: item.aspek_ketepatan_waktu ?? item.bintang ?? item.skor ?? 5,
-          aspek_manfaat: item.aspek_manfaat ?? item.bintang ?? item.skor ?? 5,
-          tanggal: item.tanggal || (item.created_at ? String(item.created_at).split('T')[0] : new Date().toISOString().split('T')[0]),
-        }));
+        return localList
+          .filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+          .map((item) => ({
+            id: item.id,
+            proyek_id: item.proyek_id,
+            nama_proyek: item.nama_proyek || `Proyek #${item.proyek_id}`,
+            user_id: item.user_id,
+            nama_warga: item.nama_warga || item.nama_user || 'Warga Masyarakat',
+            bintang: item.bintang || item.skor || 5,
+            komentar: item.komentar || '',
+            aspek_kualitas: item.aspek_kualitas ?? item.bintang ?? item.skor ?? 5,
+            aspek_ketepatan_waktu: item.aspek_ketepatan_waktu ?? item.bintang ?? item.skor ?? 5,
+            aspek_manfaat: item.aspek_manfaat ?? item.bintang ?? item.skor ?? 5,
+            tanggal: item.tanggal || (item.created_at ? String(item.created_at).split('T')[0] : new Date().toISOString().split('T')[0]),
+          }));
       }
     } catch { }
     return [];
@@ -579,7 +581,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 tanggal_lapor: String(e.created_at).split('T')[0],
               };
             });
-            setEvaluasiList(mapped);
+            setEvaluasiList(
+              mapped.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+            );
           }
         })
         .catch(() => { });
@@ -602,8 +606,10 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       apiService
         .getAllReports()
         .then((reports) => {
-          if (reports && reports.length > 0) {
-            setLaporanList(reports);
+          if (Array.isArray(reports)) {
+            setLaporanList(
+              reports.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+            );
           }
         })
         .catch(() => { });
@@ -613,15 +619,17 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       apiService
         .getAllReviews()
         .then((reviews) => {
-          if (reviews && reviews.length > 0) {
-            setRatingList(reviews);
+          if (Array.isArray(reviews)) {
+            setRatingList(
+              reviews.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+            );
           }
         })
         .catch(() => { });
     }
 
     const handleNewAduan = (event: any) => {
-      if (event.detail) {
+      if (event.detail && (!currentUser?.id || !event.detail.user_id || Number(event.detail.user_id) === Number(currentUser.id))) {
         setLaporanList((prev) => [event.detail, ...prev.filter((item) => item.id !== event.detail.id)]);
       }
     };
@@ -650,8 +658,10 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         apiService
           .getAllReports()
           .then((reports) => {
-            if (reports && reports.length > 0) {
-              setLaporanList(reports);
+            if (Array.isArray(reports)) {
+              setLaporanList(
+                reports.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+              );
             }
           })
           .catch(() => { });
@@ -659,7 +669,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     };
 
     const handleNewRating = (event: any) => {
-      if (event.detail) {
+      if (event.detail && (!currentUser?.id || !event.detail.user_id || Number(event.detail.user_id) === Number(currentUser.id))) {
         setRatingList((prev) => [
           event.detail,
           ...prev.filter((item) => item.id !== event.detail.id),
