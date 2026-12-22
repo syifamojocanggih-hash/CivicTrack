@@ -23,7 +23,6 @@ import {
   Building2,
   Check,
   SlidersHorizontal,
-  AlertCircle,
   Send,
   Compass,
   Info,
@@ -3063,53 +3062,123 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           })()}
 
           {/* Tab 3: Form Aduan Warga (Lapor Langsung dari Sidebar) */}
-                                              {detailTab === 'aduan' && (
-                                                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin animate-fade-in text-xs">
-                                                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5">
-                                                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                                                    <p className="text-amber-800 text-[11px] leading-relaxed">
-                                                      Laporkan kendala lapangan, keterlambatan fisik, atau gangguan akses lalu lintas pada proyek ini. Laporan Anda langsung diteruskan ke PPK dinas terkait.
-                                                    </p>
-                                                  </div>
+          {detailTab === 'aduan' && (
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin animate-fade-in text-xs bg-white">
+              {reportSent ? (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2 animate-fade-in">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
+                    <Check className="w-5 h-5" />
+                  </div>
+                  <h4 className="font-bold text-emerald-800 text-sm">Aduan Berhasil Terkirim!</h4>
+                  <p className="text-emerald-700 text-[11px]">
+                    Laporan telah dicatat ke sistem dan tiket pelacakan telah diterbitkan untuk tim pengawas lapangan.
+                  </p>
+                </div>
+              ) : (() => {
+                let existingReportInMap: any = null;
+                try {
+                  const saved = localStorage.getItem('civictrack_submitted_reports');
+                  if (saved) {
+                    const list = JSON.parse(saved);
+                    existingReportInMap = list.find((item: any) => item.proyek_id === currentProject.id) || null;
+                  }
+                } catch { }
 
-                                                  {reportSent ? (
-                                                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2 animate-fade-in">
-                                                      <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
-                                                        <Check className="w-5 h-5" />
-                                                      </div>
-                                                      <h4 className="font-bold text-emerald-800 text-sm">Aduan Berhasil Terkirim!</h4>
-                                                      <p className="text-emerald-700 text-[11px]">
-                                                        Laporan telah dicatat ke sistem dan tiket pelacakan telah diterbitkan untuk tim pengawas lapangan.
-                                                      </p>
-                                                    </div>
-                                                  ) : (() => {
-                                                    let existingReportInMap: any = null;
-                                                    try {
-                                                      const saved = localStorage.getItem('civictrack_submitted_reports');
-                                                      if (saved) {
-                                                        const list = JSON.parse(saved);
-                                                        existingReportInMap = list.find((item: any) => item.proyek_id === currentProject.id) || null;
-                                                      }
-                                                    } catch { }
+                if (existingReportInMap) {
+                  const repStatus = String(existingReportInMap.status || 'menunggu').toLowerCase();
+                  const isDone = repStatus === 'selesai' || repStatus === 'ditanggapi' || Boolean(existingReportInMap.tanggapan_dinas);
+                  const isProcessing = repStatus === 'diproses';
+                  const canEdit = !isDone && !isProcessing;
 
-                                                    if (existingReportInMap) {
-                                                      return (
-                                                        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2">
-                                                          <div className="font-bold text-amber-900 flex items-center gap-2">
-                                                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                                                            <span>Anda Sudah Mengajukan Aduan Pada Proyek Ini</span>
-                                                          </div>
-                                                          <p className="text-amber-800 text-[11px]">
-                                                            Judul Aduan: <strong>"{existingReportInMap.judul}"</strong>
-                                                          </p>
-                                                          <p className="text-[#6C757D] text-[11px] leading-relaxed">
-                                                            Setiap warga hanya diperkenankan memiliki 1 pengaduan aktif per proyek. Silakan buka Dashboard Warga untuk melihat tindak lanjut atau mengedit pengaduan Anda sebelum ditanggapi oleh dinas.
-                                                          </p>
-                                                        </div>
-                                                      );
-                                                    }
+                  return (
+                    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+                      <div>
+                        <p className="text-xs text-[#64748B]">Aduan Anda untuk proyek ini</p>
+                        <h4 className="font-heading text-xl font-bold text-[#0B1220] leading-snug mt-0.5">
+                          {existingReportInMap.judul}
+                        </h4>
+                        <p className="text-xs text-[#525C6D] mt-0.5">
+                          {isDone
+                            ? 'Sudah ditanggapi dinas'
+                            : isProcessing
+                              ? 'Sedang diproses dinas'
+                              : 'Menunggu tanggapan dinas'}
+                        </p>
+                      </div>
 
-                                                    return (
+                      {/* 3-Step Horizontal Bar Stepper */}
+                      <div className="grid grid-cols-3 gap-2.5 pt-1">
+                        <div className="space-y-1.5">
+                          <div className="h-1 rounded-full bg-[#7C3A06]" />
+                          <div className="text-[11px] font-bold text-[#0B1220]">1. Terkirim</div>
+                          <div className="text-[10.5px] text-[#64748B] leading-snug">Diteruskan ke PPK dinas</div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <div
+                            className={`h-1 rounded-full ${
+                              isDone ? 'bg-[#176B39]' : 'bg-[#E59400]'
+                            }`}
+                          />
+                          <div className="text-[11px] font-bold text-[#0B1220]">
+                            {isDone ? '2. Ditelaah' : isProcessing ? '2. Diproses' : '2. Menunggu'}
+                          </div>
+                          <div className="text-[10.5px] text-[#64748B] leading-snug">
+                            {canEdit ? 'Aduan masih bisa diedit' : 'Sedang ditindaklanjuti'}
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <div
+                            className={`h-1 rounded-full ${
+                              isDone ? 'bg-[#176B39]' : 'bg-[#E2E8F0]'
+                            }`}
+                          />
+                          <div className={`text-[11px] font-bold ${isDone ? 'text-[#0B1220]' : 'text-[#525C6D]'}`}>
+                            3. Ditanggapi
+                          </div>
+                          <div className="text-[10.5px] text-[#64748B] leading-snug">Tindak lanjut dari dinas</div>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex items-center gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onOpenDashboard) {
+                              onOpenDashboard();
+                            } else {
+                              onOpenAuth('login');
+                            }
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-[#7C3A06] hover:bg-[#632e05] text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Lihat tindak lanjut
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onOpenDashboard) {
+                                onOpenDashboard();
+                              } else {
+                                onOpenAuth('login');
+                              }
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Edit aduan
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="pt-3 border-t border-[#EEF2F8] text-[11px] text-[#64748B] leading-relaxed">
+                        Setiap warga hanya bisa memiliki <strong className="text-[#0B1220]">1 aduan aktif per proyek</strong>. Anda juga bisa memantaunya di Dashboard Warga.
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
                                                       <form onSubmit={handleReportSubmit} className="space-y-3">
                                                         <div>
                                                           <label className="font-bold text-slate-700 block mb-1">Kategori Aduan</label>
@@ -3159,6 +3228,13 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                                                       </form>
                                                     );
                                                   })()}
+
+              <div className="flex items-start gap-2 pt-1 text-[11px] text-[#64748B] leading-relaxed">
+                <Info className="w-4 h-4 text-[#64748B] shrink-0 mt-0.5" />
+                <p>
+                  Kanal aduan ini untuk kendala lapangan, keterlambatan fisik, atau gangguan akses lalu lintas. Laporan langsung diteruskan ke PPK dinas terkait.
+                </p>
+              </div>
                                                 </div>
                                               )}
                                             </aside>

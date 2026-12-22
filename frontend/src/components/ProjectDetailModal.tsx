@@ -2,26 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
-  MapPin,
-  Building,
-  DollarSign,
+  ArrowLeft,
   Star,
   CheckCircle,
-  Bell,
-  Sparkles,
   Send,
-  Check,
   AlertCircle,
-  Compass,
   Copy,
   Lock,
   Key,
   Clock,
   Camera,
   Film,
-  LineChart,
-  ChevronDown,
-  ChevronUp,
+  Compass,
 } from 'lucide-react';
 import { formatFullDateJakarta, formatTargetStatusLabel } from '../utils/dateFormat';
 import type { ProyekItem, TahapanProgresItem, UserProfile } from '../types';
@@ -34,13 +26,11 @@ import {
 import {
   getProjectEffectiveCode,
   getProjectEffectivePin,
+  getProjectTechnicalDetails,
 } from '../utils/projectTechnicalData';
 import { getProjectTimelineStages } from '../utils/projectConsistency';
 import { ProjectLocationMiniMap } from './ProjectLocationMiniMap';
-import { ProjectStructuredDescription } from './ProjectStructuredDescription';
 import { ProjectSCurveCard } from './ProjectSCurveCard';
-import { DelayProgressComparison, DelayStatusBadge } from './DelayStatusBadge';
-import { ProjectStatusBadge } from './ProjectStatusBadge';
 
 interface ProjectDetailModalProps {
   project: ProyekItem | null;
@@ -69,7 +59,6 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   const [existingReport, setExistingReport] = useState<any>(null);
   const [remoteDocs, setRemoteDocs] = useState<Array<{ id: number; proyek_id: number; nama_proyek: string; nama_tahap: string; judul: string; deskripsi: string; foto_url: string; tanggal_unggah: string; diunggah_oleh: string; tipe_file: 'foto' | 'video' | 'dokumen_teknis' }>>([]);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [showSCurve, setShowSCurve] = useState(true);
   const [detailStages, setDetailStages] = useState<TahapanProgresItem[] | null>(null);
 
   const handleCopyText = (text: string, label: string) => {
@@ -337,217 +326,390 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   const isCompleted = project.status === 'selesai' || project.progres_persen >= 100;
   const timelineStages = getProjectTimelineStages(project);
 
+  const tech = getProjectTechnicalDetails(project);
+  const completedStagesCount = timelineStages.filter((s) => s.status === 'selesai' || isCompleted).length;
+  const effCode = getProjectEffectiveCode(project);
+  const statusText =
+    project.status === 'selesai'
+      ? 'Selesai'
+      : project.status === 'rencana'
+        ? 'Rencana'
+        : project.status === 'ditangguhkan'
+          ? 'Ditangguhkan'
+          : 'Sedang berjalan';
+  const delayText =
+    project.status_keterlambatan === 'tepat_waktu'
+      ? 'Tepat waktu'
+      : project.status_keterlambatan === 'berisiko'
+        ? 'Berisiko'
+        : project.status_keterlambatan === 'terlambat'
+          ? `Terlambat${project.hari_terlambat ? ` ${project.hari_terlambat} hari` : ''}`
+          : project.status_keterlambatan === 'selesai_tepat_waktu'
+            ? 'Selesai tepat waktu'
+            : project.status_keterlambatan === 'selesai_terlambat'
+              ? 'Selesai terlambat'
+              : null;
+
   const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-project-detail-title"
-      className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
-      onClick={onClose}
+      className="fixed inset-0 z-[9999] bg-[#F4F6FA] overflow-y-auto animate-fade-in"
     >
-      <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
-        <div
-          className="relative w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="bg-[#184C78] text-white p-4 sm:p-6 relative shrink-0">
-            <button
-              onClick={onClose}
-              className="absolute top-3 right-3 sm:top-4 sm:right-4 text-white/80 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
-              aria-label="Tutup Detail Proyek"
-              title="Tutup Detail Proyek"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {/* ── FULL-PAGE HEADER (NO SIDEBAR, WITH BACK BUTTON) ── */}
+      <header className="bg-white border-b border-[rgba(11,18,32,0.08)] sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          {/* Row 1: Back Button */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#184C78] hover:text-[#12395b] transition-colors cursor-pointer mb-3"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Semua proyek</span>
+          </button>
 
-            <div className="flex flex-wrap items-center gap-2 mb-2.5 pr-8 sm:pr-0">
-              <ProjectStatusBadge status={project.status} compact />
-              {project.status_keterlambatan && (
-                <DelayStatusBadge
-                  status={project.status_keterlambatan}
-                  hariTerlambat={project.hari_terlambat}
-                  compact
-                />
+          {/* Row 2: Project Title & Actions */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#64748B] mb-1">
+                <span className="font-mono font-semibold text-[#525C6D]">{effCode}</span>
+                <span>·</span>
+                <span>{statusText}</span>
+                {delayText && (
+                  <>
+                    <span>·</span>
+                    <span
+                      className={
+                        project.status_keterlambatan === 'terlambat'
+                          ? 'text-[#B81D1A] font-semibold'
+                          : project.status_keterlambatan === 'berisiko'
+                            ? 'text-[#8A5300] font-semibold'
+                            : 'text-[#176B39] font-semibold'
+                      }
+                    >
+                      {delayText}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <h2
+                id="modal-project-detail-title"
+                className="font-heading text-2xl sm:text-3xl font-extrabold text-[#0B1220] tracking-[-0.02em] leading-tight"
+              >
+                {project.nama_proyek}
+              </h2>
+
+              <p className="text-xs text-[#525C6D] mt-1.5 truncate">
+                {project.nama_wilayah || 'Kab. Lamongan'} · {project.nama_dinas || 'Dinas PUPR'} ·{' '}
+                <span className="font-semibold text-[#0B1220] tabular-nums">{formatRupiah(project.anggaran)}</span>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {onNavigateToMap && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateToMap(project)}
+                  className="text-xs px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
+                  title="Buka lokasi proyek di Peta Eksplorasi Spasial"
+                >
+                  Lihat di peta
+                </button>
               )}
-              <span className="font-mono text-xs font-semibold bg-white/15 px-2.5 py-0.5 rounded-full border border-white/25 text-white tabular-nums">
-                {getProjectEffectiveCode(project)}
-              </span>
-            </div>
 
-            <h2 id="modal-project-detail-title" className="font-heading text-lg sm:text-2xl font-extrabold tracking-[-0.02em] mb-2 pr-8 sm:pr-0">
-              {project.nama_proyek}
-            </h2>
+              <button
+                type="button"
+                onClick={handleToggleSubscribe}
+                disabled={isSubscribing}
+                className={`text-xs px-3.5 py-2 rounded-xl font-semibold border transition-colors cursor-pointer ${
+                  isSubscribed
+                    ? 'bg-[#DFF5E4] text-[#176B39] border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
+                    : 'bg-white text-[#0B1220] border-[#DCE0E6] hover:bg-[#F8FAFC]'
+                } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
+                title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
+              >
+                {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
+              </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-white/85 pt-2.5 border-t border-white/20">
-            <div className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#EBF4FB]" />
-              <span className="truncate">{project.nama_wilayah || 'Kab. Lamongan'}</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-[#EBF4FB]" />
-              <span className="truncate">{project.nama_dinas || 'Dinas PUPR'}</span>
-            </div>
-            <div className="flex items-center gap-1.5 font-semibold text-white tabular-nums">
-              <DollarSign className="w-3.5 h-3.5 text-[#DFF5E4]" />
-              <span>{formatRupiah(project.anggaran)}</span>
+              <button
+                type="button"
+                onClick={() => onOpenAIRoute(project.nama_proyek)}
+                className="text-xs px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
+                title="Cek & Generate Rute AI Alternatif"
+              >
+                Rute AI
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReportCategory('keterlambatan');
+                  setActiveTab('report');
+                }}
+                className="text-xs px-4 py-2 rounded-xl font-semibold bg-[#184C78] hover:bg-[#12395b] text-white transition-colors cursor-pointer"
+                title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
+              >
+                Laporkan keterlambatan
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* Toast Salin Kredensial */}
-        {copyFeedback && (
-          <div className="mx-4 sm:mx-6 mt-3 p-2.5 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center justify-between animate-fade-in shrink-0">
-            <div className="flex items-center gap-1.5">
-              <Check className="w-4 h-4" />
-              <span>{copyFeedback}</span>
-            </div>
+          {/* Row 3: Underline Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-thin whitespace-nowrap -mb-px">
+            <button
+              type="button"
+              onClick={() => setActiveTab('timeline')}
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
+                activeTab === 'timeline'
+                  ? 'border-[#184C78] text-[#184C78]'
+                  : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              Linimasa &amp; progres
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('gallery')}
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
+                activeTab === 'gallery'
+                  ? 'border-[#184C78] text-[#184C78]'
+                  : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              Dokumentasi
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('report')}
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
+                activeTab === 'report'
+                  ? 'border-[#184C78] text-[#184C78]'
+                  : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              Laporan warga
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('rating')}
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
+                activeTab === 'rating'
+                  ? 'border-[#184C78] text-[#184C78]'
+                  : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              Rating kepuasan
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Toast Salin Kredensial */}
+      {copyFeedback && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="p-2.5 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center justify-between animate-fade-in">
+            <span>{copyFeedback}</span>
             <button onClick={() => setCopyFeedback(null)} className="text-white/80 hover:text-white cursor-pointer">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-        )}
-
-        {/* Action quick bar */}
-        <div className="bg-[#EEF2F8] border-b border-[rgba(11,18,32,0.08)] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between flex-wrap gap-2.5 shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-            <span className="text-xs font-semibold text-[#0B1220]">Progres fisik:</span>
-            <div className="w-28 sm:w-44 h-2 bg-white rounded-full overflow-hidden border border-[rgba(11,18,32,0.08)]">
-              <div
-                className="h-full bg-[#184C78] rounded-full"
-                style={{ width: `${project.progres_persen}%` }}
-              />
-            </div>
-            <span className="text-xs font-semibold text-[#0B1220] tabular-nums">{project.progres_persen}%</span>
-            <button
-              type="button"
-              onClick={() => setShowSCurve((prev) => !prev)}
-              aria-expanded={showSCurve}
-              aria-controls="scurve-panel"
-              className={`text-[11px] px-3 py-1 rounded-full font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
-                showSCurve
-                  ? 'bg-[#EBF4FB] text-[#184C78] border-[#184C78]/30'
-                  : 'bg-white text-[#525C6D] border-[rgba(11,18,32,0.08)] hover:text-[#0B1220]'
-              }`}
-              title={showSCurve ? 'Sembunyikan grafik Kurva-S' : 'Tampilkan grafik Kurva-S'}
-            >
-              <LineChart className="w-3.5 h-3.5" />
-              <span>Kurva-S</span>
-              {showSCurve ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {onNavigateToMap && (
-              <button
-                onClick={() => onNavigateToMap(project)}
-                className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#184C78] hover:bg-[#12395b] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Buka lokasi proyek di Peta Eksplorasi Spasial"
-              >
-                <Compass className="w-3.5 h-3.5" />
-                <span>Lihat di Peta</span>
-              </button>
-            )}
-
-            <button
-              onClick={handleToggleSubscribe}
-              disabled={isSubscribing}
-              className={`text-xs px-3.5 py-1.5 rounded-full font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                isSubscribed
-                  ? 'bg-[#DFF5E4] text-[#176B39] border border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
-                  : 'bg-white text-[#0B1220] border border-[rgba(11,18,32,0.12)] hover:bg-[#EBF4FB] hover:text-[#184C78]'
-              } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
-              title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
-            >
-              <Bell className={`w-3.5 h-3.5 ${isSubscribed ? 'fill-[#176B39]' : ''}`} />
-              {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
-            </button>
-
-            <button
-              onClick={() => onOpenAIRoute(project.nama_proyek)}
-              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#0B1220] hover:bg-[#184C78] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Cek & Generate Rute AI Alternatif"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Rute AI</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setReportCategory('keterlambatan');
-                setActiveTab('report');
-              }}
-              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#FFEFCC] hover:bg-[#FFEFCC]/80 text-[#8A5300] border border-[#8A5300]/20 flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
-            >
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>Laporkan keterlambatan</span>
-            </button>
-          </div>
         </div>
+      )}
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-[rgba(11,18,32,0.08)] bg-white px-3 sm:px-6 shrink-0 overflow-x-auto scrollbar-thin whitespace-nowrap">
-          <button
-            onClick={() => setActiveTab('timeline')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'timeline'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-            }`}
-          >
-            Linimasa &amp; progres
-          </button>
-          <button
-            onClick={() => setActiveTab('gallery')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'gallery'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-            }`}
-          >
-            Dokumentasi
-          </button>
-          <button
-            onClick={() => setActiveTab('report')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'report'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-            }`}
-          >
-            Laporan warga
-          </button>
-          <button
-            onClick={() => setActiveTab('rating')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'rating'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-            }`}
-          >
-            Rating kepuasan
-          </button>
-        </div>
+      {/* ── MAIN PAGE BODY ── */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* TAB 1: LINIMASA & PROGRES (2-COLUMN LAYOUT) */}
+        {activeTab === 'timeline' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left Column: Kurva-S + Tahapan */}
+            <div className="lg:col-span-8 space-y-5 min-w-0">
+              <div id="scurve-panel">
+                <ProjectSCurveCard stages={detailStages ?? project.tahapan_list ?? []} />
+              </div>
 
-        {/* Modal Body Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-5 sm:space-y-6 scrollbar-thin">
-          {showSCurve && (
-            <div id="scurve-panel">
-              <ProjectSCurveCard stages={detailStages ?? project.tahapan_list ?? []} />
+              {project.eskalasi_ringkasan && project.eskalasi_ringkasan.length > 0 && (
+                <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <div className="text-xs font-bold text-amber-900">Ringkasan Tindak Lanjut ke Kontraktor</div>
+                  <div className="space-y-1.5">
+                    {project.eskalasi_ringkasan.map((esc) => (
+                      <div key={esc.id} className="text-[11px] text-amber-900 flex items-center justify-between bg-white/80 px-3 py-1.5 rounded-lg border border-amber-100">
+                        <span className="font-semibold capitalize">{esc.jenis.replace('_', ' ')} ({esc.tanggal})</span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">{esc.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tahapan pengerjaan lapangan */}
+              <div className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-heading text-sm font-extrabold text-[#0B1220]">
+                    Tahapan pengerjaan lapangan
+                  </h4>
+                  <span className="text-xs text-[#64748B] tabular-nums">
+                    {completedStagesCount} dari {timelineStages.length} tahap selesai
+                  </span>
+                </div>
+
+                {timelineStages.length === 0 ? (
+                  <div className="p-6 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center space-y-2">
+                    <Clock className="w-6 h-6 text-slate-400 mx-auto" />
+                    <p className="text-xs font-semibold text-slate-700">Tahapan Linimasa Belum Didaftarkan</p>
+                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                      Rincian tahapan pengerjaan fisik belum dipublikasikan oleh aparatur pemerintah untuk proyek ini.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#EEF2F8]">
+                    {timelineStages.map((step, idx) => {
+                      const isDone = step.status === 'selesai' || isCompleted;
+                      const isActive = step.status === 'sedang_berjalan' && !isDone;
+                      return (
+                        <div key={step.id || idx} className="py-3.5 first:pt-1 last:pb-1 flex items-start gap-3">
+                          <div
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold mt-0.5 ${
+                              isDone
+                                ? 'bg-[#176B39] text-white'
+                                : isActive
+                                  ? 'bg-[#184C78] text-white'
+                                  : 'bg-white border border-[#CBD5E1] text-[#64748B]'
+                            }`}
+                          >
+                            {step.nomor_tahap || idx + 1}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs sm:text-[13px] font-bold text-[#0B1220] leading-snug">
+                              {step.nama_tahap}
+                            </div>
+                            {(step.catatan_lapangan || step.deskripsi) && (
+                              <p className="text-[11px] text-[#64748B] mt-0.5 leading-relaxed">
+                                {step.catatan_lapangan || step.deskripsi}
+                              </p>
+                            )}
+                            <div className="text-[11px] mt-1 flex flex-wrap items-center gap-1.5 text-[#64748B]">
+                              <span>Bobot {step.persentase_bobot}%</span>
+                              <span>·</span>
+                              <span
+                                className={`font-semibold ${
+                                  isDone
+                                    ? 'text-[#176B39]'
+                                    : isActive
+                                      ? 'text-[#184C78]'
+                                      : 'text-[#525C6D]'
+                                }`}
+                              >
+                                {isDone
+                                  ? 'Selesai'
+                                  : isActive
+                                    ? 'Dikerjakan'
+                                    : 'Belum mulai'}
+                              </span>
+                              {!isDone && (step.realisasi_selesai || step.target_mulai) && (
+                                <>
+                                  <span>,</span>
+                                  <span>
+                                    {step.realisasi_selesai
+                                      ? formatFullDateJakarta(step.realisasi_selesai)
+                                      : `${formatFullDateJakarta(step.target_mulai)} – ${formatFullDateJakarta(step.target_selesai)}`}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
 
-          {/* TAB 1: LINIMASA TIMELINE */}
-          {activeTab === 'timeline' && (
-            <div className="space-y-4">
-              {/* Ringkasan Narasi Ramah Warga, Spesifikasi Teknis & Metadata Admin */}
-              <ProjectStructuredDescription
-                deskripsi={project.deskripsi}
-                project={project}
-              />
+            {/* Right Column: Lingkup Pekerjaan + Kontrak & Penanggung Jawab */}
+            <div className="lg:col-span-4 space-y-5 min-w-0">
+              {/* Lingkup pekerjaan */}
+              <div className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
+                <h4 className="font-heading text-sm font-extrabold text-[#0B1220]">
+                  Lingkup pekerjaan
+                </h4>
+                <p className="text-xs text-[#525C6D] leading-relaxed">
+                  {project.deskripsi || 'Informasi lingkup pekerjaan belum ditambahkan.'}
+                </p>
 
-              {/* Kredensial Khusus Akses Penanggung Jawab (Khusus Aparatur & Pimpinan - Poin 3) */}
+                <div className="pt-2 border-t border-[#EEF2F8] space-y-1.5 text-xs">
+                  <div className="font-semibold text-[#184C78]">
+                    {formatTargetStatusLabel({
+                      estimasiSelesai: project.estimasi_selesai,
+                      status: project.status,
+                      statusKeterlambatan: project.status_keterlambatan,
+                      hariTerlambat: project.hari_terlambat,
+                    })}
+                  </div>
+                  {project.target_awal && project.target_terkini ? (
+                    <div className="space-y-1 text-[11px] text-[#525C6D]">
+                      <div>
+                        Target terkini:{' '}
+                        <strong className="text-[#0B1220]">{formatFullDateJakarta(project.target_terkini)}</strong>
+                      </div>
+                      <div>
+                        Target awal:{' '}
+                        <strong className="text-[#525C6D]">{formatFullDateJakarta(project.target_awal)}</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#525C6D]">
+                      Estimasi selesai:{' '}
+                      <strong className="text-[#0B1220]">
+                        {formatFullDateJakarta(project.estimasi_selesai, 'Target belum ditetapkan')}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Kontrak & penanggung jawab */}
+              <div className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
+                <div>
+                  <h4 className="font-heading text-sm font-extrabold text-[#0B1220]">
+                    Kontrak &amp; penanggung jawab
+                  </h4>
+                  <p className="text-[11px] font-semibold text-[#176B39] mt-0.5">
+                    LPSE terverifikasi
+                  </p>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Sumber pembiayaan</div>
+                    <div className="font-semibold text-[#0B1220] mt-0.5">{tech.sumber_dana}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Nomor kontrak LPSE</div>
+                    <div className="font-mono font-semibold text-[#0B1220] mt-0.5 break-all">{tech.nomor_kontrak_lpse}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Kontraktor pelaksana</div>
+                    <div className="font-semibold text-[#0B1220] mt-0.5">{tech.kontraktor_pelaksana}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Konsultan pengawas</div>
+                    <div className="font-semibold text-[#0B1220] mt-0.5">{tech.konsultan_pengawas}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Pejabat Pembuat Komitmen (PPK)</div>
+                    <div className="font-semibold text-[#0B1220] mt-0.5">{tech.pejabat_pembuat_komitmen}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#64748B]">Kepala mandor / site manager</div>
+                    <div className="font-semibold text-[#0B1220] mt-0.5">{tech.kepala_mandor}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Kredensial Khusus Akses Penanggung Jawab (Khusus Aparatur & Pimpinan) */}
               {(() => {
                 const isAparatur = currentUser && (
                   currentUser.role === 'aparatur_pemerintah' ||
@@ -555,25 +717,21 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   currentUser.role === 'admin_dinas'
                 );
                 if (!isAparatur) return null;
-                const effCode = getProjectEffectiveCode(project);
                 const effPin = getProjectEffectivePin(project);
 
                 return (
-                  <div className="p-3.5 bg-gradient-to-r from-[#184C78]/5 via-[#184C78]/10 to-amber-500/10 border border-[#184C78]/25 rounded-xl space-y-2">
-                    <div className="flex items-center justify-between">
+                  <div className="p-4 bg-white border border-[#184C78]/20 rounded-2xl space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 font-bold text-[#184C78] text-xs">
                         <Key className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Kredensial Akses Lapangan (Otorisasi Resmi)</span>
+                        <span>Kredensial Akses Lapangan</span>
                       </div>
-                      <span className="text-[9.5px] bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full font-bold border border-[#c5def2]">
-                        Khusus Aparatur &amp; Pimpinan
+                      <span className="text-[9.5px] bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full font-semibold">
+                        Khusus Aparatur
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-slate-600">
-                      Gunakan kode proyek dan password PIN mandor ini untuk otorisasi dan koordinasi resmi pelaporan progres lapangan.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between p-2.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
                         <div>
                           <div className="text-[9.5px] text-slate-400 font-bold uppercase">Kode Proyek</div>
                           <div className="font-mono font-bold text-xs text-[#184C78] mt-0.5">{effCode}</div>
@@ -581,14 +739,14 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyText(effCode, `Kode Proyek ${effCode}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] rounded-md border border-[#c5def2] flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] rounded-md flex items-center gap-1 cursor-pointer"
                           title="Salin Kode Proyek"
                         >
                           <Copy className="w-3 h-3" />
                           <span>Salin</span>
                         </button>
                       </div>
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-amber-200 shadow-2xs">
+                      <div className="flex items-center justify-between p-2.5 bg-amber-50/60 rounded-xl border border-amber-200">
                         <div>
                           <div className="text-[9.5px] text-amber-700 font-bold uppercase flex items-center gap-1">
                             <Lock className="w-2.5 h-2.5" />
@@ -599,7 +757,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyText(effPin, `Password PJ ${effPin}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 text-[10px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 rounded-md flex items-center gap-1 cursor-pointer"
                           title="Salin Password Akses Lapangan"
                         >
                           <Copy className="w-3 h-3" />
@@ -610,283 +768,175 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   </div>
                 );
               })()}
-
-              <DelayProgressComparison
-                progresRencana={project.progres_rencana}
-                progresAktual={project.progres_persen}
-                selisihProgres={project.selisih_progres}
-                statusKeterlambatan={project.status_keterlambatan}
-                hariTerlambat={project.hari_terlambat}
-              />
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
-                <div className="font-semibold text-[#184C78]">
-                  {formatTargetStatusLabel({
-                    estimasiSelesai: project.estimasi_selesai,
-                    status: project.status,
-                    statusKeterlambatan: project.status_keterlambatan,
-                    hariTerlambat: project.hari_terlambat,
-                  })}
-                </div>
-                <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-3">
-                  {project.target_awal && project.target_terkini ? (
-                    <>
-                      <span>
-                        Target terkini: <strong className="text-slate-800">{formatFullDateJakarta(project.target_terkini)}</strong>
-                      </span>
-                      <span>
-                        Target awal: <strong className="text-slate-700">{formatFullDateJakarta(project.target_awal)}</strong>
-                      </span>
-                    </>
-                  ) : (
-                    <span>
-                      Estimasi selesai:{' '}
-                      <strong className="text-slate-800">
-                        {formatFullDateJakarta(project.estimasi_selesai, 'Target belum ditetapkan')}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {project.eskalasi_ringkasan && project.eskalasi_ringkasan.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
-                  <div className="text-xs font-bold text-amber-900">Ringkasan Tindak Lanjut ke Kontraktor</div>
-                  <div className="space-y-1.5">
-                    {project.eskalasi_ringkasan.map((esc) => (
-                      <div key={esc.id} className="text-[11px] text-amber-900 flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-100">
-                        <span className="font-semibold capitalize">{esc.jenis.replace('_', ' ')} ({esc.tanggal})</span>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold uppercase text-[10px]">{esc.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <h4 className="font-heading text-sm font-bold text-[#184C78]">Tahapan Pengerjaan Lapangan:</h4>
-
-              {timelineStages.length === 0 ? (
-                <div className="p-6 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center space-y-2">
-                  <Clock className="w-6 h-6 text-slate-400 mx-auto" />
-                  <p className="text-xs font-semibold text-slate-700">Tahapan Linimasa Belum Didaftarkan</p>
-                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                    Rincian tahapan pengerjaan fisik belum dipublikasikan oleh aparatur pemerintah untuk proyek ini.
-                  </p>
-                </div>
-              ) : (
-                <div className="relative pl-6 border-l-2 border-[#DCE0E6] ml-3 space-y-6">
-                  {timelineStages.map((step, idx) => {
-                    const isDone = step.status === 'selesai' || isCompleted;
-                    return (
-                      <div key={step.id || idx} className="relative">
-                        {/* Circle Node */}
-                        <div
-                          className={`absolute -left-[31px] top-0 w-5 h-5 rounded-full flex items-center justify-center border-2 ${
-                            isDone
-                              ? 'bg-[#1A9E6E] border-white text-white'
-                              : step.status === 'sedang_berjalan'
-                              ? 'bg-[#184C78] border-[#EBF4FB] text-white'
-                              : 'bg-white border-[#DCE0E6] text-[#6C757D]'
-                          }`}
-                        >
-                          {isDone ? <Check className="w-3 h-3" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#adb5bd]" />}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#184C78]">
-                              Tahap {step.nomor_tahap}: {step.nama_tahap}
-                            </span>
-                            <span className="text-[11px] text-[#6C757D] font-medium">
-                              {step.realisasi_selesai || (step.target_mulai ? `${step.target_mulai} s/d ${step.target_selesai}` : 'Rencana')}
-                            </span>
-                          </div>
-                          <p className="text-xs text-[#6C757D] mt-0.5">{step.catatan_lapangan || step.deskripsi}</p>
-                          <span className="inline-block mt-1 text-[10px] font-semibold text-[#2980B9] bg-[#EBF4FB] px-2 py-0.5 rounded">
-                            Target Progres: {step.persentase_bobot}%
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* TAB 2: DOKUMENTASI FOTO, VIDEO & SPASIAL */}
-          {activeTab === 'gallery' && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h4 className="font-heading text-sm font-bold text-[#184C78]">Dokumentasi Fisik Lapangan &amp; Spasial:</h4>
-                  <p className="text-[11px] text-[#6C757D]">Foto berkas, video drone, dan integrasi geotagging peta lokasi terverifikasi</p>
-                </div>
-                <span className="text-[10px] font-bold text-[#184C78] bg-[#EBF4FB] px-2.5 py-1 rounded-full border border-[#CBD5E1]">
-                  100% Data Riil &amp; Faktual
-                </span>
-              </div>
+        {/* TAB 2: DOKUMENTASI FOTO, VIDEO & SPASIAL */}
+        {activeTab === 'gallery' && (
+          <div className="space-y-5">
+            <div>
+              <h4 className="font-heading text-base font-extrabold text-[#0B1220]">Dokumentasi lapangan</h4>
+              <p className="text-xs text-[#64748B] mt-0.5">Foto, video drone, dan geotagging lokasi terverifikasi</p>
+            </div>
 
-              {/* Grid of Photos and Videos */}
-              {(() => {
-                const localDocs = getAllProjectDocumentation(project.id, project.nama_proyek, project.foto_url);
-                const seenDocUrls = new Set(localDocs.map((d) => d.foto_url));
-                const uploadedDocs = [...localDocs, ...remoteDocs.filter((d) => !seenDocUrls.has(d.foto_url))];
-                const galleryPhotos = getProjectPhotoGallery(project);
-                const isNewProjectWithoutPhotos =
-                  ((project as any)?.is_new || Number(project.id) >= 36) &&
-                  !project.foto_url &&
-                  uploadedDocs.length === 0 &&
-                  galleryPhotos.length === 0;
+            {(() => {
+              const localDocs = getAllProjectDocumentation(project.id, project.nama_proyek, project.foto_url);
+              const seenDocUrls = new Set(localDocs.map((d) => d.foto_url));
+              const uploadedDocs = [...localDocs, ...remoteDocs.filter((d) => !seenDocUrls.has(d.foto_url))];
+              const galleryPhotos = getProjectPhotoGallery(project);
+              const isNewProjectWithoutPhotos =
+                ((project as any)?.is_new || Number(project.id) >= 36) &&
+                !project.foto_url &&
+                uploadedDocs.length === 0 &&
+                galleryPhotos.length === 0;
 
-                if (isNewProjectWithoutPhotos) {
-                  return (
-                    <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center flex flex-col items-center justify-center">
-                      <div className="w-14 h-14 rounded-2xl bg-white shadow-xs border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
-                        <Camera className="w-7 h-7 text-slate-400" />
-                      </div>
-                      <h4 className="font-bold text-slate-700 text-sm">Dokumentasi Foto Belum Diunggah</h4>
-                      <p className="text-xs text-slate-500 max-w-md mt-1 leading-relaxed">
-                        Dokumentasi foto fisik lapangan proyek baru ini belum diunggah. Unggah foto melalui menu <span className="font-semibold text-[#184C78]">Sunting Data Proyek</span> pada dasbor dinas untuk menampilkan foto di banner dan galeri.
-                      </p>
-                      <div className="mt-4 flex items-center gap-2">
-                        <a
-                          href={getGoogleStreetViewUrl(Number(project.latitude) || -7.1197, Number(project.longitude) || 112.4150)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-[#184C78] text-xs font-semibold rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition-colors"
-                        >
-                          <Compass className="w-3.5 h-3.5 text-cyan-600" />
-                          <span>Buka Koordinat di Street View 360°</span>
-                        </a>
-                      </div>
+              if (isNewProjectWithoutPhotos) {
+                return (
+                  <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center flex flex-col items-center justify-center">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
+                      <Camera className="w-7 h-7 text-slate-400" />
                     </div>
-                  );
-                }
+                    <h4 className="font-bold text-slate-700 text-sm">Dokumentasi Foto Belum Diunggah</h4>
+                    <p className="text-xs text-slate-500 max-w-md mt-1 leading-relaxed">
+                      Dokumentasi foto fisik lapangan proyek baru ini belum diunggah. Unggah foto melalui menu <span className="font-semibold text-[#184C78]">Sunting Data Proyek</span> pada dasbor dinas untuk menampilkan foto di banner dan galeri.
+                    </p>
+                    <a
+                      href={getGoogleStreetViewUrl(Number(project.latitude) || -7.1197, Number(project.longitude) || 112.4150)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 px-3.5 py-1.5 bg-white hover:bg-slate-50 text-[#184C78] text-xs font-semibold rounded-xl border border-slate-200 flex items-center gap-1.5 transition-colors"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-cyan-600" />
+                      <span>Buka Koordinat di Street View 360°</span>
+                    </a>
+                  </div>
+                );
+              }
 
-                if (uploadedDocs.length > 0) {
-                  return (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {uploadedDocs.map((doc) => {
-                        const isVideo = doc.tipe_file === 'video';
-                        return (
-                          <div key={doc.id} className="bg-white rounded-xl overflow-hidden border border-[#DCE0E6] shadow-sm flex flex-col">
-                            <div className="relative h-44 bg-slate-900 overflow-hidden">
-                              {isVideo ? (
-                                <video
-                                  src={doc.foto_url}
-                                  controls
-                                  preload="metadata"
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <img
-                                  src={doc.foto_url}
-                                  alt={doc.judul}
-                                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                                />
+              if (uploadedDocs.length > 0) {
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {uploadedDocs.map((doc) => {
+                      const isVideo = doc.tipe_file === 'video';
+                      return (
+                        <div key={doc.id} className="bg-white rounded-2xl overflow-hidden border border-[rgba(11,18,32,0.08)] flex flex-col">
+                          <div className="relative h-44 bg-[#E9EDF2] overflow-hidden">
+                            {isVideo ? (
+                              <video
+                                src={doc.foto_url}
+                                controls
+                                preload="metadata"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <img
+                                src={doc.foto_url}
+                                alt={doc.judul}
+                                onError={(e) => {
+                                  const imgEl = e.currentTarget;
+                                  imgEl.style.display = 'none';
+                                }}
+                                className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                              />
+                            )}
+                            {isVideo && (
+                              <div className="absolute top-2.5 left-2.5 bg-black/70 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <Film className="w-3 h-3 text-amber-300" />
+                                <span>Video</span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-4 text-xs flex-1 flex flex-col justify-between gap-3">
+                            <div>
+                              <div className="text-[11px] text-[#64748B]">
+                                {doc.nama_tahap || 'Dokumentasi lapangan'}
+                              </div>
+                              <h4 className="font-bold text-[#0B1220] text-sm leading-snug mt-0.5">
+                                {doc.judul}
+                              </h4>
+                              {doc.deskripsi && (
+                                <p className="text-[11px] text-[#64748B] mt-1 leading-relaxed line-clamp-2">
+                                  {doc.deskripsi}
+                                </p>
                               )}
-                              <div className="absolute top-2 left-2 bg-[#184C78]/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
-                                {isVideo ? <Film className="w-3 h-3 text-amber-300" /> : <Camera className="w-3 h-3 text-cyan-300" />}
-                                <span>{isVideo ? 'Video Dokumentasi' : 'Foto Lapangan'}</span>
+                            </div>
+                            <div className="pt-2.5 border-t border-[#EEF2F8] flex items-end justify-between gap-2 text-[11px]">
+                              <div className="min-w-0">
+                                <div className="text-[#525C6D] truncate">{doc.diunggah_oleh}</div>
+                                <div className="text-[#64748B] text-[10.5px] mt-0.5">{formatFullDateJakarta(doc.tanggal_unggah, doc.tanggal_unggah)}</div>
                               </div>
                               <a
                                 href={getGoogleStreetViewUrl(Number(project.latitude) || -7.1197, Number(project.longitude) || 112.4150)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="absolute top-2 right-2 bg-black/75 hover:bg-black/95 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm transition-all hover:scale-105"
+                                className="text-[#184C78] hover:underline font-semibold shrink-0"
                                 title="Buka titik koordinat proyek di Google Street View 360°"
                               >
-                                <Compass className="w-3 h-3 text-cyan-400" />
-                                <span>Street View 360° ↗</span>
+                                Street View 360°
                               </a>
                             </div>
-                            <div className="p-3 bg-white text-xs flex-1 flex flex-col justify-between">
-                              <div>
-                                <span className="inline-block text-[10px] font-bold text-[#184C78] bg-blue-50 px-2 py-0.5 rounded-md mb-1 border border-blue-200/60">
-                                  {doc.nama_tahap || 'Pekerjaan Lapangan'}
-                                </span>
-                                <h4 className="font-bold text-[#184C78] block text-xs leading-snug">
-                                  {doc.judul}
-                                </h4>
-                                {doc.deskripsi && (
-                                  <p className="text-[11px] text-[#6C757D] mt-1 leading-relaxed italic">
-                                    "{doc.deskripsi}"
-                                  </p>
-                                )}
-                              </div>
-                              <div className="mt-2 pt-2 border-t border-[#DCE0E6]/60 flex items-center justify-between text-[10px] text-[#6C757D]">
-                                <span>Diunggah: {doc.diunggah_oleh}</span>
-                                <span className="text-emerald-700 font-semibold">{doc.tanggal_unggah}</span>
-                              </div>
-                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  );
-                }
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              }
 
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Foto Progres Konstruksi & Geotagging */}
-                    {galleryPhotos.map((photo) => (
-                      <div key={photo.id} className="bg-white rounded-xl overflow-hidden border border-[#DCE0E6] shadow-sm flex flex-col">
-                        <div className="relative h-44 bg-slate-100 overflow-hidden">
-                          <img
-                            src={photo.url}
-                            alt={photo.title}
-                            className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute top-2 left-2 bg-[#184C78]/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
-                            {photo.tag}
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {galleryPhotos.map((photo) => (
+                    <div key={photo.id} className="bg-white rounded-2xl overflow-hidden border border-[rgba(11,18,32,0.08)] flex flex-col">
+                      <div className="relative h-44 bg-[#E9EDF2] overflow-hidden">
+                        <img
+                          src={photo.url}
+                          alt={photo.title}
+                          className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                      <div className="p-4 text-xs flex-1 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] text-[#64748B]">{photo.tag}</div>
+                          <h4 className="font-bold text-[#0B1220] text-sm leading-snug mt-0.5">
+                            {photo.title}
+                          </h4>
+                          <p className="text-[11px] text-[#64748B] mt-1 leading-relaxed line-clamp-2">
+                            {photo.description}
+                          </p>
+                        </div>
+                        <div className="pt-2.5 border-t border-[#EEF2F8] flex items-end justify-between gap-2 text-[11px]">
+                          <div className="min-w-0">
+                            <div className="text-[#525C6D] truncate">{photo.locationName}</div>
+                            <div className="text-[#64748B] text-[10.5px] mt-0.5">{photo.date}</div>
                           </div>
                           {photo.googleStreetViewUrl && (
                             <a
                               href={photo.googleStreetViewUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="absolute top-2 right-2 bg-black/75 hover:bg-black/95 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm transition-all hover:scale-105"
-                              title="Buka titik koordinat proyek langsung di Google Street View 360°"
+                              className="text-[#184C78] hover:underline font-semibold shrink-0"
                             >
-                              <Compass className="w-3 h-3 text-cyan-400" />
-                              <span>Street View 360° ↗</span>
+                              Street View 360°
                             </a>
                           )}
-                          <div className="absolute bottom-2 left-2 right-2 bg-black/65 backdrop-blur-xs text-white text-[10px] font-mono px-2 py-1 rounded flex items-center justify-between">
-                            <span className="truncate">📍 {photo.locationName}</span>
-                            <span className="text-emerald-400 font-bold shrink-0">{photo.geotagCoords}</span>
-                          </div>
-                        </div>
-                        <div className="p-3 bg-white text-xs flex-1 flex flex-col justify-between">
-                          <div>
-                            <span className="font-bold text-[#184C78] block">
-                              {photo.title}
-                            </span>
-                            <p className="text-[11px] text-[#6C757D] mt-1 leading-relaxed">
-                              {photo.description}
-                            </p>
-                          </div>
-                          <div className="mt-2 pt-2 border-t border-[#DCE0E6]/60 flex items-center justify-between text-[10px] text-[#6C757D]">
-                            <span>Bobot Realisasi: {project?.progres_persen !== undefined ? project.progres_persen : 0}%</span>
-                            <span className="text-emerald-700 font-semibold">{photo.date}</span>
-                          </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                );
-              })()}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
-              {/* Integrated Spatial Leaflet MiniMap (Sync with Maps) */}
-              <div className="pt-1">
-                <ProjectLocationMiniMap
-                  project={project}
-                  onNavigateToMap={onNavigateToMap}
-                />
-              </div>
+            {/* Integrated Spatial Leaflet MiniMap */}
+            <div className="pt-1">
+              <ProjectLocationMiniMap
+                project={project}
+                onNavigateToMap={onNavigateToMap}
+              />
             </div>
-          )}
+          </div>
+        )}
 
           {/* TAB 3: LAPORAN WARGA */}
           {activeTab === 'report' && (
@@ -1051,10 +1101,8 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               )}
             </div>
           )}
-        </div>
+        </main>
       </div>
-    </div>
-  </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;

@@ -105,7 +105,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         {/* ── 1. HEADER & BRAND ── */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="min-h-[76px] pt-4 pb-3 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <div className="flex items-center overflow-hidden">
             {isCollapsed ? (
               <div className="mx-auto" title="CivicTrack">
@@ -152,9 +152,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       <div className="text-left flex-1 min-w-0">
                         <div className="truncate leading-tight">{item.label}</div>
                       </div>
-                    )}
-                    {!isCollapsed && isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
                     )}
                   </button>
                 );
