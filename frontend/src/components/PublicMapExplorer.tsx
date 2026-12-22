@@ -2271,16 +2271,15 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         <button
                           type="button"
                           onClick={(e) => handleToggleFollow(p.id, e)}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer shrink-0 ${
                             isFollowed
                               ? 'bg-[#DFF5E4] text-[#176B39]'
-                              : 'bg-[#EEF2F8] text-[#184C78] hover:bg-[#EBF4FB]'
+                              : 'text-[#525C6D] hover:text-[#184C78] hover:bg-[#EEF2F8]'
                           }`}
                           title={isFollowed ? 'Mengikuti proyek (Klik untuk berhenti)' : 'Ikuti / Simpan Proyek'}
                           aria-label={isFollowed ? 'Mengikuti' : 'Ikuti'}
                         >
-                          <Bookmark className={`w-3 h-3 ${isFollowed ? 'fill-[#176B39]' : ''}`} />
-                          <span>{isFollowed ? 'Mengikuti' : 'Ikuti'}</span>
+                          <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-[#176B39]' : ''}`} />
                         </button>
                       </div>
 
