@@ -19,9 +19,12 @@ import {
   Clock,
   Camera,
   Film,
+  LineChart,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { formatFullDateJakarta, formatTargetStatusLabel } from '../utils/dateFormat';
-import type { ProyekItem, UserProfile } from '../types';
+import type { ProyekItem, TahapanProgresItem, UserProfile } from '../types';
 import { apiService } from '../services/api';
 import {
   getProjectPhotoGallery,
@@ -35,6 +38,7 @@ import {
 import { getProjectTimelineStages } from '../utils/projectConsistency';
 import { ProjectLocationMiniMap } from './ProjectLocationMiniMap';
 import { ProjectStructuredDescription } from './ProjectStructuredDescription';
+import { ProjectSCurveCard } from './ProjectSCurveCard';
 import { DelayProgressComparison } from './DelayStatusBadge';
 
 interface ProjectDetailModalProps {
@@ -64,6 +68,8 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   const [existingReport, setExistingReport] = useState<any>(null);
   const [remoteDocs, setRemoteDocs] = useState<Array<{ id: number; proyek_id: number; nama_proyek: string; nama_tahap: string; judul: string; deskripsi: string; foto_url: string; tanggal_unggah: string; diunggah_oleh: string; tipe_file: 'foto' | 'video' | 'dokumen_teknis' }>>([]);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [showSCurve, setShowSCurve] = useState(true);
+  const [detailStages, setDetailStages] = useState<TahapanProgresItem[] | null>(null);
 
   const handleCopyText = (text: string, label: string) => {
     try {
@@ -100,6 +106,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
           setIsSubscribed(false);
           setExistingReport(null);
           setRemoteDocs([]);
+          setDetailStages(null);
         }
       });
       return () => {
@@ -109,6 +116,22 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
     const projectId = project.id;
     const projectName = project.nama_proyek;
+
+    if (Array.isArray(project.tahapan_list)) {
+      Promise.resolve().then(() => {
+        if (!isCancelled) setDetailStages(project.tahapan_list ?? []);
+      });
+    } else if (typeof apiService?.getProjectTahapan === 'function') {
+      apiService.getProjectTahapan(projectId).then((stages) => {
+        if (!isCancelled) setDetailStages(stages);
+      }).catch(() => {});
+    } else if (typeof apiService?.getProjectDetail === 'function') {
+      apiService.getProjectDetail(projectId).then((detail) => {
+        if (!isCancelled && Array.isArray(detail?.tahapan_list)) {
+          setDetailStages(detail.tahapan_list);
+        }
+      }).catch(() => {});
+    }
 
     if (typeof apiService?.getProjectDocumentation === 'function') {
       apiService.getProjectDocumentation(projectId).then((docs) => {
@@ -404,6 +427,22 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               />
             </div>
             <span className="text-xs font-bold text-[#184C78]">{project.progres_persen}%</span>
+            <button
+              type="button"
+              onClick={() => setShowSCurve((prev) => !prev)}
+              aria-expanded={showSCurve}
+              aria-controls="scurve-panel"
+              className={`text-[11px] px-2 py-1 rounded-lg font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
+                showSCurve
+                  ? 'bg-[#EBF4FB] text-[#184C78] border-[#c5def2]'
+                  : 'bg-white text-[#6C757D] border-[#DCE0E6] hover:text-[#184C78]'
+              }`}
+              title={showSCurve ? 'Sembunyikan grafik Kurva-S' : 'Tampilkan grafik Kurva-S'}
+            >
+              <LineChart className="w-3.5 h-3.5" />
+              <span>Kurva-S</span>
+              {showSCurve ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -501,6 +540,12 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
         {/* Modal Body Content */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-5 sm:space-y-6 scrollbar-thin">
+          {showSCurve && (
+            <div id="scurve-panel">
+              <ProjectSCurveCard stages={detailStages ?? project.tahapan_list ?? []} />
+            </div>
+          )}
+
           {/* TAB 1: LINIMASA TIMELINE */}
           {activeTab === 'timeline' && (
             <div className="space-y-4">

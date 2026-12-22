@@ -27,9 +27,13 @@ import {
   ChevronDown,
   Bookmark,
   Trash2,
+  Info,
+  CalendarRange,
 } from 'lucide-react';
-import type { ProyekItem, SavedRouteItem, UserProfile } from '../types';
+import type { ProyekItem, SavedRouteItem, UserProfile, RoadWorkSchedule, TahapanProgresItem } from '../types';
 import { apiService, safeGetLocalStorage } from '../services/api';
+import { evaluateRoadWorkSchedule } from '../utils/roadWorkSchedule';
+import { formatFullDateJakarta } from '../utils/dateFormat';
 
 export type TravelMode = 'car' | 'motorcycle' | 'walking';
 
@@ -83,7 +87,8 @@ const buildDefaultRoutes = (
   projName = '',
   customOrigPt?: [number, number] | null,
   customDestPt?: [number, number] | null,
-  isCompleted = false
+  isCompleted = false,
+  isOpenWithoutClosure = false
 ): RouteItem[] => {
   const origPt = customOrigPt || resolvePlaceCoords(orig, center, true);
   const destPt = customDestPt || resolvePlaceCoords(dest, center, false);
@@ -100,12 +105,16 @@ const buildDefaultRoutes = (
         ? `${orig} ➔ Jl. Lamongrejo ➔ Jl. Sunan Drajat ➔ Jl. Raya Tikung ➔ ${dest}`
         : isCompleted
         ? `${orig} ➔ Jalur Utama Langsung (Proyek Rampung) ➔ ${dest}`
+        : isOpenWithoutClosure
+        ? `${orig} ➔ Jalur Utama Langsung (Tidak Ada Penutupan) ➔ ${dest}`
         : `${orig} ➔ Jalur Alternatif Tercepat ➔ ${dest}`,
       prioritas: 'utama',
       estimasi_jarak_km: isMasjidAgungToNamira ? 5.2 : 2.6,
       estimasi_waktu_menit: isMasjidAgungToNamira ? 16 : 8,
       alasan_rekomendasi: isCompleted
         ? 'Rute utama melintasi proyek yang telah rampung 100%. Jalur telah dibuka normal, beraspal mulus, dan lancar dilalui tanpa hambatan penutupan jalan.'
+        : isOpenWithoutClosure
+        ? 'Belum ada penutupan pekerjaan badan jalan yang aktif saat ini. Jalur utama dibuka normal; pengalihan hanya diberlakukan ketika jadwal tahap badan jalan dimulai.'
         : isMasjidAgungToNamira
         ? 'Rute arteri perkotaan utama paling mulus, beraspal lebar, dan sepenuhnya bebas dari penutupan proyek.'
         : 'Rute alternatif arteri perkotaan menghindari jalan ditutup, menggunakan jalur kota yang aman untuk seluruh jenis kendaraan.',
@@ -114,6 +123,8 @@ const buildDefaultRoutes = (
         ? [orig, 'Jl. Lamongrejo', 'Jl. Sunan Drajat', 'Jl. Raya Tikung', dest]
         : isCompleted
         ? [orig, 'Jalur Utama (Selesai 100%)', dest]
+        : isOpenWithoutClosure
+        ? [orig, 'Jalur Utama (Terbuka Normal)', dest]
         : [orig, 'Jalur Alternatif Tercepat', dest],
       coordinates: generateCleanDetourPath(origPt, destPt, center, 0),
       geografis_terverifikasi: true,
@@ -200,6 +211,64 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       Number((currentProj as any).progress_fisik) >= 100;
     return isStatusSelesai || is100Percent || isFisik100;
   }, [currentProj]);
+
+  // Jadwal pekerjaan badan jalan (dari tahapan_list lokal atau endpoint backend)
+  const localRoadSchedule = useMemo<RoadWorkSchedule | null>(() => {
+    const stages = (currentProj as any)?.tahapan_list as TahapanProgresItem[] | undefined;
+    if (!Array.isArray(stages) || stages.length === 0) return null;
+    return evaluateRoadWorkSchedule(stages, undefined, {
+      projectCompleted: isProjectCompleted,
+      kategoriProyek: currentProj?.kategori,
+    });
+  }, [currentProj, isProjectCompleted]);
+
+  const [roadWorkSchedule, setRoadWorkSchedule] = useState<{
+    projectId: number;
+    schedule: RoadWorkSchedule;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !currentProj?.id || localRoadSchedule) {
+      setRoadWorkSchedule(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (typeof apiService?.getProjectRoadWorkSchedule !== 'function') {
+      return () => {
+        cancelled = true;
+      };
+    }
+    const projectId = currentProj.id;
+    apiService
+      .getProjectRoadWorkSchedule(projectId)
+      .then((res) => {
+        if (cancelled) return;
+        if (res && typeof res === 'object' && !Array.isArray(res) && 'status' in res) {
+          setRoadWorkSchedule({ projectId, schedule: res });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRoadWorkSchedule(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentProj?.id, localRoadSchedule]);
+
+  const roadSchedule =
+    localRoadSchedule ??
+    (roadWorkSchedule && roadWorkSchedule.projectId === currentProj?.id
+      ? roadWorkSchedule.schedule
+      : null);
+  const hasRoadScheduleData = !!roadSchedule && roadSchedule.status !== 'no_data';
+  // Pengalihan/penutupan aktif hanya bila tahap badan jalan aktif, ATAU proyek
+  // belum punya data tahapan sama sekali (perilaku default lama dipertahankan).
+  const isClosureActive = hasRoadScheduleData
+    ? !!roadSchedule?.is_active
+    : !isProjectCompleted;
+  const isRoadOpenWithoutClosure = !isClosureActive && !isProjectCompleted;
 
   // Daftar seluruh proyek pemerintah yang sedang berjalan (belum selesai / progres < 100%)
   const ongoingProjects = useMemo(() => {
@@ -289,9 +358,9 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
   const dStartProj = originCoords ? getDistanceMeters(originCoords, projectCoords) : 0;
   const dEndProj = destCoords ? getDistanceMeters(destCoords, projectCoords) : 0;
-  // Jika proyek telah selesai 100%, jalan sudah dibuka sehingga rute tidak dianggap melintasi penutupan jalan
+  // Jika penutupan badan jalan tidak aktif, jalan dibuka sehingga rute tidak dianggap melintasi penutupan
   const isRouteCrossingClosure =
-    !isProjectCompleted && ((originCoords && dStartProj < 4000) || (destCoords && dEndProj < 4000));
+    isClosureActive && ((originCoords && dStartProj < 4000) || (destCoords && dEndProj < 4000));
 
   // State rute rekomendasi (kosong saat titik awal belum ditentukan)
   const [routes, setRoutes] = useState<RouteItem[]>([]);
@@ -385,7 +454,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       currentName,
       customOriginCoords,
       customDestCoords,
-      isProjectCompleted
+      isProjectCompleted,
+      isRoadOpenWithoutClosure
     );
 
     // Jika sedang membuka rute tersimpan, pertahankan identitas rute tersimpan pada prioritas 1
@@ -399,7 +469,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     }
 
     setRoutes(newRoutes);
-  }, [origin, destination, customOriginCoords, customDestCoords, projectCoords, currentName, isProjectCompleted, activeSavedRouteId, initialSavedRoute]);
+  }, [origin, destination, customOriginCoords, customDestCoords, projectCoords, currentName, isProjectCompleted, isRoadOpenWithoutClosure, activeSavedRouteId, initialSavedRoute]);
 
   // Pengambilan rute jalan riil dari OpenStreetMap (OSRM) secara asinkron
   // Menjamin polylines 100% menempel pada jaringan jalan resmi, tanpa garis potong kompas
@@ -447,16 +517,20 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
         const evaluated: EvaluatedRoute[] = [];
 
-        // Evaluasi rute langsung: jika proyek selesai 100%, jalan dibuka normal sehingga direct route TIDAK dianggap memotong penutupan
+        // Evaluasi rute langsung: bila penutupan badan jalan tidak aktif, jalan dibuka normal
         const directCrosses =
-          !isProjectCompleted && directRes && directRes.coordinates && directRes.coordinates.length > 0
+          isClosureActive && directRes && directRes.coordinates && directRes.coordinates.length > 0
             ? doesRouteIntersectClosure(directRes.coordinates, projectCoords, checkRadius)
             : false;
 
-        // Rute langsung dimasukkan jika aman atau proyek telah 100% rampung
+        // Rute langsung dimasukkan jika aman atau jalan sedang tidak ditutup
         if (directRes && directRes.coordinates && directRes.coordinates.length > 0 && !directCrosses) {
           evaluated.push({
-            label: isProjectCompleted ? 'Rute Langsung via Proyek Selesai' : 'Rute Langsung Bebas Penutupan',
+            label: isProjectCompleted
+              ? 'Rute Langsung via Proyek Selesai'
+              : !isClosureActive
+              ? 'Rute Langsung (Tidak Ada Penutupan)'
+              : 'Rute Langsung Bebas Penutupan',
             osrmRes: directRes,
             crosses: false,
             profile: primaryProfile,
@@ -466,7 +540,9 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         // Evaluasi semua kandidat alternatif detour
         for (const item of candResults) {
           if (item.res && item.res.coordinates && item.res.coordinates.length > 0) {
-            const crosses = !isProjectCompleted ? doesRouteIntersectClosure(item.res.coordinates, projectCoords, checkRadius) : false;
+            const crosses = isClosureActive
+              ? doesRouteIntersectClosure(item.res.coordinates, projectCoords, checkRadius)
+              : false;
             evaluated.push({
               label: item.label,
               osrmRes: item.res,
@@ -657,7 +733,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [originCoords, destCoords, projectCoords, origin, destination, travelMode, isProjectCompleted, activeSavedRouteId, initialSavedRoute?.id, initialSavedRoute?.nama_rute]);
+  }, [originCoords, destCoords, projectCoords, origin, destination, travelMode, isProjectCompleted, isClosureActive, activeSavedRouteId, initialSavedRoute?.id, initialSavedRoute?.nama_rute]);
 
   // Otomatis tutup banner notifikasi setelah beberapa detik
   useEffect(() => {
@@ -781,14 +857,15 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         projectName || '',
         origPt,
         destPt,
-        isProjectCompleted
+        isProjectCompleted,
+        isRoadOpenWithoutClosure
       ).slice(1);
 
       setRoutes([customRoute, ...defaultAlts]);
       setSelectedRouteIndex(0);
       setShouldAutoSimulate(true);
     }
-  }, [isOpen, initialSavedRoute, projectName, projectCoords, isProjectCompleted]);
+  }, [isOpen, initialSavedRoute, projectName, projectCoords, isProjectCompleted, isRoadOpenWithoutClosure]);
 
   const handleSaveCurrentRoute = async () => {
     // 0. WAJIB LOGIN UNTUK MENYIMPAN RUTE HARIAN
@@ -1079,6 +1156,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
           body: JSON.stringify({
             catatan_penutupan: isProjectCompleted
               ? `Rute dari ${activeOrigin} menuju ${activeDest} melintasi proyek ${currentName} (Status: Rampung 100%, akses jalan dibuka normal)`
+              : !isClosureActive
+              ? `Rute dari ${activeOrigin} menuju ${activeDest} melintasi proyek ${currentName} (Tidak ada penutupan pekerjaan badan jalan aktif saat ini)`
               : `Rute dari ${activeOrigin} menuju ${activeDest} melintasi proyek ${currentName}`,
             origin_lat: activeOrigPt ? activeOrigPt[0] : undefined,
             origin_lng: activeOrigPt ? activeOrigPt[1] : undefined,
@@ -1101,11 +1180,11 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         }
 
         // Fallback contextual routes jika backend belum memiliki rute tersimpan
-        setRoutes(buildDefaultRoutes(activeOrigin, activeDest, projectCoords, currentName, activeOrigPt, activeDestPt, isProjectCompleted));
+        setRoutes(buildDefaultRoutes(activeOrigin, activeDest, projectCoords, currentName, activeOrigPt, activeDestPt, isProjectCompleted, isRoadOpenWithoutClosure));
       } catch (err) {
         if (reqId === currentRequestIdRef.current) {
           console.warn('Gagal memuat rute alternatif dari backend:', err);
-          setRoutes(buildDefaultRoutes(activeOrigin, activeDest, projectCoords, currentName, activeOrigPt, activeDestPt, isProjectCompleted));
+          setRoutes(buildDefaultRoutes(activeOrigin, activeDest, projectCoords, currentName, activeOrigPt, activeDestPt, isProjectCompleted, isRoadOpenWithoutClosure));
         }
       } finally {
         if (reqId === currentRequestIdRef.current) {
@@ -1113,7 +1192,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         }
       }
     },
-    [origin, destination, currentName, currentProj?.id, project?.id, projectCoords, customOriginCoords, customDestCoords, routeCtx, isProjectCompleted, mapRoutesResponse]
+    [origin, destination, currentName, currentProj?.id, project?.id, projectCoords, customOriginCoords, customDestCoords, routeCtx, isProjectCompleted, isClosureActive, isRoadOpenWithoutClosure, mapRoutesResponse]
   );
 
   // Handler untuk beralih fokus ke proyek konstruksi lain
@@ -1145,7 +1224,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     setCustomDestCoords(null);
     setPickingMode(null);
     setPickingNotice(null);
-    setRoutes(buildDefaultRoutes(newOrigin, newDest, projectCoords, currentName, null, null, isProjectCompleted));
+    setRoutes(buildDefaultRoutes(newOrigin, newDest, projectCoords, currentName, null, null, isProjectCompleted, isRoadOpenWithoutClosure));
     fetchLiveRoutes(true, newOrigin, newDest, null, null);
   };
 
@@ -1288,8 +1367,11 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     // 1. Indikator Status Proyek (Zona Penutupan jika belum selesai, atau Jalur Dibuka jika sudah selesai 100%)
     const visualRadius = travelMode === 'walking' ? 120 : travelMode === 'motorcycle' ? 190 : 260;
 
-    if (isProjectCompleted) {
-      // PROYEK SELESAI (100%): Tampilkan status JALUR DIBUKA (Hijau Emerald)
+    if (!isClosureActive) {
+      // TIDAK ADA PENUTUPAN BADAN JALAN AKTIF: Tampilkan status JALUR DIBUKA (Hijau Emerald)
+      const openBadgeLabel = isProjectCompleted
+        ? 'JALUR DIBUKA (SELESAI 100%)'
+        : 'JALUR DIBUKA (TIDAK ADA PENUTUPAN)';
       const openCircle = L.circle(projectCoords, {
         radius: visualRadius,
         color: '#059669',
@@ -1300,7 +1382,11 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
       openCircle.bindTooltip(
         `<div class="text-xs font-bold text-emerald-800 p-1">
-          🛣️ Proyek Selesai 100% • Akses Jalan Dibuka Normal (${currentName})
+          🛣️ ${
+            isProjectCompleted
+              ? 'Proyek Selesai 100%'
+              : 'Tidak Ada Penutupan Badan Jalan Aktif'
+          } • Akses Jalan Dibuka Normal (${currentName})
         </div>`,
         { sticky: true }
       );
@@ -1314,7 +1400,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               🛣️
             </div>
             <div class="absolute -bottom-6 bg-slate-900 text-emerald-300 text-[9px] font-black px-2 py-0.5 rounded-md shadow whitespace-nowrap border border-emerald-400/40">
-              JALUR DIBUKA (SELESAI 100%)
+              ${openBadgeLabel}
             </div>
           </div>
         `,
@@ -1323,7 +1409,11 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       L.marker(projectCoords, { icon: openIcon })
         .bindTooltip(
           `<div class="text-xs font-bold text-emerald-800">
-            ✓ Proyek Selesai 100%: ${currentName}
+            ✓ ${
+              isProjectCompleted
+                ? 'Proyek Selesai 100%'
+                : 'Tidak Ada Penutupan Badan Jalan Aktif'
+            }: ${currentName}
             <div class="text-[10px] text-slate-500 font-normal mt-0.5">Akses jalan dibuka normal untuk semua kendaraan</div>
           </div>`
         )
@@ -1592,7 +1682,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     } else {
       map.setView(projectCoords, 14);
     }
-  }, [routes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, allProjects, ongoingProjects, activeSavedRouteId]);
+  }, [routes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, isClosureActive, allProjects, ongoingProjects, activeSavedRouteId]);
 
   const handleFocusRoute = useCallback(() => {
     const map = mapInstanceRef.current;
@@ -1664,6 +1754,10 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                 <>
                   Menampilkan panduan rute navigasi optimal melintasi proyek infrastruktur yang <strong className="text-emerald-300">telah rampung (100% Selesai)</strong>: <strong className="text-white underline decoration-emerald-400 underline-offset-2">{currentName}</strong>. Akses jalan telah dibuka normal untuk umum.
                 </>
+              ) : !isClosureActive ? (
+                <>
+                  Tidak ada penutupan pekerjaan badan jalan yang aktif saat ini untuk proyek: <strong className="text-white underline decoration-emerald-400 underline-offset-2">{currentName}</strong>. Rute langsung tetap terbuka normal; informasi jadwal badan jalan berikutnya ditampilkan di bawah.
+                </>
               ) : (
                 <>
                   Menyajikan pengalihan arus lalu lintas terstruktur dengan pemetaan visual langsung pada jaringan jalan Kab. Lamongan untuk proyek: <strong className="text-white underline decoration-amber-400 underline-offset-2">{currentName}</strong>
@@ -1673,9 +1767,9 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
             {/* Interactive Project Switcher (Sinkronisasi Seluruh Proyek Aktif & Selesai) */}
             <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2.5 border-t border-white/10">
-              <span className={`text-[11px] font-bold flex items-center gap-1 shrink-0 ${isProjectCompleted ? 'text-emerald-300' : 'text-amber-300'}`}>
-                <span>{isProjectCompleted ? '🛣️' : '🚧'}</span>
-                <span>{isProjectCompleted ? 'Fokus Proyek (Selesai):' : 'Fokus Proyek Pengalihan:'}</span>
+              <span className={`text-[11px] font-bold flex items-center gap-1 shrink-0 ${!isClosureActive ? 'text-emerald-300' : 'text-amber-300'}`}>
+                <span>{!isClosureActive ? '🛣️' : '🚧'}</span>
+                <span>{isProjectCompleted ? 'Fokus Proyek (Selesai):' : !isClosureActive ? 'Fokus Proyek (Tidak Ada Penutupan):' : 'Fokus Proyek Pengalihan:'}</span>
               </span>
               <div className="relative inline-flex items-center">
                 <select
@@ -1702,9 +1796,15 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
                 isProjectCompleted
                   ? 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40'
+                  : hasRoadScheduleData && !isClosureActive
+                  ? 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40'
                   : 'text-amber-200 bg-amber-500/25 border-amber-300/40'
               }`}>
-                {isProjectCompleted ? '✓ Jalan Dibuka Normal (Selesai 100%)' : `🚧 ${ongoingProjects.length} Proyek Konstruksi Aktif`}
+                {isProjectCompleted
+                  ? '✓ Jalan Dibuka Normal (Selesai 100%)'
+                  : hasRoadScheduleData && !isClosureActive
+                  ? '✓ Tidak Ada Penutupan Badan Jalan Aktif'
+                  : `🚧 ${ongoingProjects.length} Proyek Konstruksi Aktif`}
               </span>
               <button
                 type="button"
@@ -1721,6 +1821,91 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               </button>
             </div>
           </div>
+
+        {/* ── BANNER STATUS JADWAL PEKERJAAN BADAN JALAN ── */}
+        {hasRoadScheduleData && roadSchedule && (
+          <div
+            className={`px-4 sm:px-6 py-3 border-b text-xs shrink-0 animate-fade-in ${
+              roadSchedule.is_active
+                ? 'bg-rose-50 border-rose-200 text-rose-950'
+                : roadSchedule.is_upcoming
+                ? 'bg-sky-50 border-sky-200 text-sky-950'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 shrink-0">
+                {roadSchedule.is_active ? (
+                  <AlertTriangle className="w-4 h-4 text-rose-600" />
+                ) : roadSchedule.is_upcoming ? (
+                  <Info className="w-4 h-4 text-sky-600" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                )}
+              </span>
+              <div className="space-y-1 min-w-0">
+                <div className="font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>
+                    {roadSchedule.is_active
+                      ? 'Penutupan Badan Jalan AKTIF'
+                      : roadSchedule.is_upcoming
+                      ? 'Belum Ada Penutupan Badan Jalan Aktif'
+                      : 'Tidak Ada Pekerjaan Badan Jalan Aktif'}
+                  </span>
+                  {roadSchedule.is_active && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                      Pengalihan Rute Aktif
+                    </span>
+                  )}
+                  {roadSchedule.is_upcoming && roadSchedule.is_soon && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-600 text-white">
+                      Segera Mulai
+                    </span>
+                  )}
+                </div>
+
+                {roadSchedule.is_active && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="font-semibold">Tahap terdampak:</span>
+                      <span className="font-bold">
+                        {roadSchedule.active_stages.map((s) => s.nama_tahap).join(', ')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+                      <span className="font-semibold">Tanggal aktif penutupan:</span>
+                      <span className="font-bold">
+                        {formatFullDateJakarta(roadSchedule.closure_start, 'Mulai fleksibel')} –{' '}
+                        {formatFullDateJakarta(roadSchedule.closure_end, 'Selesai fleksibel')}
+                      </span>
+                    </div>
+                  </>
+                )}
+
+                {roadSchedule.is_upcoming && roadSchedule.next_stage && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="font-semibold">Jadwal badan jalan berikutnya:</span>
+                      <span className="font-bold">{roadSchedule.next_stage.nama_tahap}</span>
+                      <span>
+                        ({formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_mulai, 'Tanggal belum ditetapkan')} –{' '}
+                        {formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_selesai, 'Selesai fleksibel')})
+                      </span>
+                    </div>
+                    <div>
+                      Rute langsung tetap terbuka normal; pengalihan rute baru diaktifkan saat jadwal pekerjaan badan jalan dimulai.
+                    </div>
+                  </>
+                )}
+
+                {!roadSchedule.is_active && !roadSchedule.is_upcoming && (
+                  <div>{roadSchedule.message}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Toast Notifikasi Feedback Simpan Rute */}
         {saveFeedback && (
@@ -1962,16 +2147,16 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                 <button
                   onClick={handleFocusProject}
                   className={`px-2.5 py-1.5 bg-white/95 hover:bg-white ${
-                    isProjectCompleted ? 'text-emerald-700' : 'text-rose-700'
+                    !isClosureActive ? 'text-emerald-700' : 'text-rose-700'
                   } text-xs font-bold rounded-xl shadow-lg border border-slate-200 flex items-center gap-1 transition-all cursor-pointer`}
-                  title={isProjectCompleted ? "Zoom langsung ke lokasi proyek yang telah selesai" : "Zoom langsung ke titik proyek yang ditutup"}
+                  title={!isClosureActive ? "Zoom langsung ke lokasi proyek yang jalurnya terbuka" : "Zoom langsung ke titik proyek yang ditutup"}
                 >
-                  {isProjectCompleted ? (
+                  {!isClosureActive ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   ) : (
                     <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
                   )}
-                  <span className="hidden sm:inline">{isProjectCompleted ? 'Lokasi Proyek' : 'Zona Proyek'}</span>
+                  <span className="hidden sm:inline">{!isClosureActive ? 'Lokasi Proyek' : 'Zona Proyek'}</span>
                 </button>
               </div>
             </div>
@@ -1979,8 +2164,14 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
             {/* Floating Bottom: Legend Peta (Kompak di sisi kiri tanpa menabrak kontrol zoom Leaflet) */}
             <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl shadow-xl border border-slate-200/90 flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-slate-700 max-w-[calc(100%-80px)] pointer-events-auto">
               <div className="flex items-center gap-1.5">
-                <span className={`w-3 h-3 rounded-full ${isProjectCompleted ? 'bg-emerald-600' : 'bg-rose-600'} border border-white shadow-xs`}></span>
-                <span className="text-slate-800 font-bold">{isProjectCompleted ? 'Jalur Dibuka (Selesai)' : 'Area Ditutup'}</span>
+                <span className={`w-3 h-3 rounded-full ${!isClosureActive ? 'bg-emerald-600' : 'bg-rose-600'} border border-white shadow-xs`}></span>
+                <span className="text-slate-800 font-bold">
+                  {!isClosureActive
+                    ? isProjectCompleted
+                      ? 'Jalur Dibuka (Selesai)'
+                      : 'Jalur Dibuka (Tidak Ada Penutupan)'
+                    : 'Area Ditutup'}
+                </span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-3.5 h-1.5 rounded-full bg-emerald-600"></span>
@@ -2552,6 +2743,16 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                             <span>
                               <strong>Proyek Telah Selesai (100%):</strong> Jalur pada <strong>{currentName}</strong> telah rampung dan dibuka normal untuk seluruh kendaraan tanpa penutupan jalan.
+                            </span>
+                          </div>
+                        ) : !isClosureActive ? (
+                          <div className="mb-2 p-2 bg-emerald-50/90 border border-emerald-300 rounded-xl flex items-start gap-1.5 text-[10px] text-emerald-900 leading-snug">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>
+                              <strong>Tidak Ada Penutupan Badan Jalan:</strong> Jalur pada <strong>{currentName}</strong> terbuka normal saat ini
+                              {roadSchedule?.is_upcoming && roadSchedule.next_stage
+                                ? ` — jadwal badan jalan berikutnya: ${roadSchedule.next_stage.nama_tahap} (${formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_mulai, 'tanggal belum ditetapkan')}).`
+                                : '.'}
                             </span>
                           </div>
                         ) : isRouteCrossingClosure ? (

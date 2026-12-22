@@ -9,6 +9,7 @@ from app.models.user import User, WilayahAdministratif
 from app.models.notification import Notifikasi, SubscriptionNotifikasi, NotificationLog, PushSubscription, NotificationPriority
 from app.models.ai_route import SavedRoute
 from app.core.spatial import haversine_distance_meters, parse_coords_list, min_distance_points_to_polyline_meters
+from app.services.road_work_service import is_route_alert_allowed
 
 try:
     from pywebpush import webpush, WebPushException
@@ -152,17 +153,21 @@ class NotificationDispatcher:
         radius_m = float(proyek.radius_dampak_meter) if proyek.radius_dampak_meter else 1500.0
 
         # 1. Target berbasis Rute Harian Tersimpan (Overlap <= 100m) - Prioritas Tertinggi
-        impact_coords = parse_coords_list(proyek.jalur_terdampak)
-        if not impact_coords and proyek.latitude is not None and proyek.longitude is not None:
-            impact_coords = [(float(proyek.latitude), float(proyek.longitude))]
+        # Hanya aktifkan peringatan rute warga bila tahapan badan jalan sedang aktif
+        # atau segera mulai (aturan H-14); proyek tanpa data tahapan tetap memakai
+        # perilaku default lama.
+        if is_route_alert_allowed(proyek, db):
+            impact_coords = parse_coords_list(proyek.jalur_terdampak)
+            if not impact_coords and proyek.latitude is not None and proyek.longitude is not None:
+                impact_coords = [(float(proyek.latitude), float(proyek.longitude))]
 
-        route_overlaps = getUsersWithOverlappingRoute(impact_coords, db, threshold_meters=100.0)
-        for ro in route_overlaps:
-            u_id = ro["user_id"]
-            targets_by_user_id[u_id] = {
-                **ro,
-                "target_types": ["route_overlap"],
-            }
+            route_overlaps = getUsersWithOverlappingRoute(impact_coords, db, threshold_meters=100.0)
+            for ro in route_overlaps:
+                u_id = ro["user_id"]
+                targets_by_user_id[u_id] = {
+                    **ro,
+                    "target_types": ["route_overlap"],
+                }
 
         # 2. Target berbasis Radius Haversine (User dengan koordinat)
         users_with_coords = db.query(User).filter(
@@ -291,6 +296,7 @@ class NotificationDispatcher:
         """
         targets = target_override if target_override is not None else cls.get_notification_targets(proyek, db)
         created_logs: List[NotificationLog] = []
+        route_alert_allowed = is_route_alert_allowed(proyek, db)
 
         if not targets:
             # Tetap simpan 1 entri log sistem jika tidak ada target penerima spesifik
@@ -318,7 +324,8 @@ class NotificationDispatcher:
                 ch = t.get("channel", channel)
 
                 # Format pesan khusus prioritas tinggi jika user rute overlap
-                if t_type == "route_overlap":
+                # dan jadwal pekerjaan badan jalan sedang aktif/segera mulai.
+                if t_type == "route_overlap" and route_alert_allowed:
                     nama_r = t.get("nama_rute") or "Rute Harian Anda"
                     dist_str = f" ({round(dist, 0)}m dari lintasan)" if dist is not None else ""
                     judul_to_send = f"🚨 PRIORITAS TINGGI: Rute Harian Terdampak — {proyek.nama_proyek}"

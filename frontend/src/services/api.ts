@@ -1,6 +1,8 @@
 import type {
   ProyekItem,
   ProyekStatus,
+  TahapanProgresItem,
+  RoadWorkSchedule,
   ProyekUpdatePayload,
   ProyekCreatePayload,
   TahapanCreatePayload,
@@ -29,6 +31,8 @@ import type {
   SavedRouteItem,
   SaveRoutePayload,
   LeadTimeAdvantageData,
+  SuratTeguranData,
+  RaporProyekData,
 } from '../types';
 import { LAMONGAN_DESA_GEOJSON } from '../data/lamonganDesaGeoJSON';
 import { INITIAL_PROJECTS, STATS_DATA } from '../data/mockData';
@@ -149,7 +153,7 @@ export interface BackendProjectItem {
   rata_rata_rating?: number | null;
   jumlah_rating?: number;
   tahap_terkini?: string;
-  tahapan_list?: Array<{ nama_tahap: string; progres_persen: number }>;
+  tahapan_list?: TahapanProgresItem[];
   tanggal_kontrak_terbit?: string;
   tanggal_mulai_rencana?: string;
   tanggal_input_sistem?: string;
@@ -409,6 +413,26 @@ export const apiService = {
     });
     if (!res.ok) {
       await handleApiError(res, 'Gagal memperbarui status eskalasi.');
+    }
+    return await res.json();
+  },
+
+  async getSuratTeguran(eskalasiId: number): Promise<SuratTeguranData> {
+    const res = await fetch(`${BASE_URL}/eskalasi/${eskalasiId}/surat-teguran`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat data Surat Teguran Kontraktor.');
+    }
+    return await res.json();
+  },
+
+  async getRaporEvaluasi(projectId: number): Promise<RaporProyekData> {
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/rapor-evaluasi`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat data Rapor Evaluasi Proyek.');
     }
     return await res.json();
   },
@@ -1054,6 +1078,27 @@ export const apiService = {
     }
     const item = await res.json();
     return mapBackendToProyekItem(item);
+  },
+
+  async getProjectTahapan(id: number): Promise<TahapanProgresItem[]> {
+    const res = await fetch(`${BASE_URL}/proyek/${id}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      await handleApiError(res, `Gagal mengambil tahapan progres proyek #${id}.`);
+    }
+    const item = await res.json();
+    return Array.isArray(item?.tahapan_list) ? item.tahapan_list : [];
+  },
+
+  async getProjectRoadWorkSchedule(id: number): Promise<RoadWorkSchedule> {
+    const res = await fetch(`${BASE_URL}/proyek/${id}/jadwal-badan-jalan`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      await handleApiError(res, `Gagal mengambil jadwal pekerjaan badan jalan proyek #${id}.`);
+    }
+    return await res.json();
   },
 
   async createTimelineStage(projectId: number, data: TahapanCreatePayload): Promise<TahapanResponseItem> {

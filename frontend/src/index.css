@@ -227,3 +227,58 @@
   border-color: #4338CA;
   box-shadow: 0 4px 12px rgba(67, 56, 202, 0.5);
 }
+
+/* ── Cetak dokumen resmi (Surat Teguran & Rapor Proyek) ── */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 15mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.has-print-modal > *:not(.print-modal-root) {
+    display: none !important;
+  }
+
+  body.has-print-modal .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  body.has-print-modal .print-modal-root > div {
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  .no-print,
+  .print-toolbar {
+    display: none !important;
+  }
+
+  #print-document {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .print-no-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

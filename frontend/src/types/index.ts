@@ -13,6 +13,53 @@ export type ProyekStatus =
 
 export type ProyekKategori = 'jalan' | 'taman' | 'drainase' | 'fasilitas' | 'gedung_publik' | 'jembatan' | 'lainnya';
 
+export interface TahapanProgresItem {
+  id: number;
+  proyek_id: number;
+  nama_tahap: string;
+  progres_persen: number;
+  bobot_persen?: number;
+  tanggal_rencana_mulai?: string | null;
+  tanggal_rencana_selesai?: string | null;
+  tanggal_realisasi_mulai?: string | null;
+  tanggal_realisasi_selesai?: string | null;
+  catatan?: string | null;
+  dicatat_oleh?: number;
+  tanggal_pencatatan?: string;
+}
+
+export type RoadWorkScheduleStatus =
+  | 'no_data'
+  | 'no_road_stages'
+  | 'active'
+  | 'upcoming'
+  | 'completed'
+  | 'inactive';
+
+export interface RoadWorkStageInfo {
+  id?: number | null;
+  nama_tahap: string;
+  progres_persen: number;
+  tanggal_rencana_mulai?: string | null;
+  tanggal_rencana_selesai?: string | null;
+  tanggal_realisasi_mulai?: string | null;
+  tanggal_realisasi_selesai?: string | null;
+}
+
+export interface RoadWorkSchedule {
+  status: RoadWorkScheduleStatus;
+  reference_date: string;
+  has_road_stages: boolean;
+  is_active: boolean;
+  is_upcoming: boolean;
+  is_soon: boolean;
+  active_stages: RoadWorkStageInfo[];
+  next_stage: RoadWorkStageInfo | null;
+  closure_start: string | null;
+  closure_end: string | null;
+  message: string;
+}
+
 export interface ProyekItem {
   id: number;
   nama_proyek: string;
@@ -60,6 +107,7 @@ export interface ProyekItem {
   jumlah_aduan_keterlambatan?: number;
   target_awal?: string | null;
   target_terkini?: string | null;
+  tahapan_list?: TahapanProgresItem[];
   eskalasi_ringkasan?: Array<{
     id: number;
     proyek_id: number;
@@ -609,4 +657,159 @@ export interface RingkasanKabupatenItem {
 }
 
 export type CurrentView = 'landing' | 'dashboard' | 'map-explorer' | 'login' | 'register' | 'privacy-policy';
+
+export interface PrintInstansi {
+  pemerintah: string;
+  opd: string;
+  wilayah: string;
+}
+
+export interface PrintLokasiProyek {
+  kecamatan: string;
+  desa: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface PrintRingkasanProgres {
+  tanggal_evaluasi: string;
+  progres_aktual: number;
+  progres_rencana: number | null;
+  selisih_progres: number | null;
+  hari_terlambat: number;
+  status_keterlambatan: string;
+  status_label: string;
+  catatan_aturan: string;
+}
+
+export interface PrintProyekProfil {
+  id: number;
+  kode_proyek: string;
+  nama_proyek: string;
+  kategori: string | null;
+  status: string | null;
+  deskripsi: string;
+  lokasi: PrintLokasiProyek;
+  kontraktor_pelaksana: string;
+  pejabat_pembuat_komitmen: string;
+  konsultan_pengawas: string;
+  kepala_mandor: string;
+  nomor_kontrak_lpse: string;
+  sumber_dana: string;
+  anggaran: number | null;
+  tanggal_mulai: string | null;
+  estimasi_selesai: string | null;
+  tanggal_kontrak_terbit: string | null;
+  tanggal_mulai_rencana: string | null;
+  progres_persen: number;
+}
+
+export interface PrintEskalasiRow {
+  id: number;
+  tanggal: string | null;
+  jenis: string | null;
+  status: string | null;
+  tenggat_respon: string | null;
+  catatan: string;
+  respon_kontraktor: string | null;
+  tanggal_respon: string | null;
+  nama_pembuat: string;
+}
+
+export interface PrintTahapanRow {
+  id: number;
+  nama_tahap: string;
+  bobot_persen: number;
+  progres_persen: number;
+  progres_rencana: number | null;
+  selisih_progres: number | null;
+  status_deviasi: string;
+  status_deviasi_label: string;
+  tanggal_rencana_mulai: string | null;
+  tanggal_rencana_selesai: string | null;
+  tanggal_realisasi_mulai: string | null;
+  tanggal_realisasi_selesai: string | null;
+  catatan: string;
+}
+
+export interface PrintAduanRow {
+  id: number;
+  tanggal: string | null;
+  kategori: string | null;
+  isi_laporan: string;
+  status_tindak_lanjut: string | null;
+  tanggapan_dinas: string | null;
+}
+
+export interface SuratTeguranData {
+  mode: 'surat_teguran';
+  instansi: PrintInstansi;
+  nomor_surat: string;
+  tanggal_surat: string | null;
+  tempat_terbit: string;
+  proyek: {
+    id: number;
+    kode_proyek: string;
+    nama_proyek: string;
+    kategori: string | null;
+    lokasi: PrintLokasiProyek;
+    anggaran: number | null;
+    sumber_dana: string;
+    nomor_kontrak_lpse: string;
+    tanggal_mulai: string | null;
+    estimasi_selesai: string | null;
+    progres_persen: number;
+  };
+  kontraktor: {
+    nama: string;
+    ppk: string;
+    konsultan_pengawas: string;
+    kepala_mandor: string;
+    nomor_kontrak: string;
+  };
+  eskalasi: PrintEskalasiRow;
+  ringkasan_deviasi: PrintRingkasanProgres;
+  dasar_teguran: string[];
+  instruksi_tindak_lanjut: string[];
+  batas_waktu: string | null;
+  batas_waktu_label: string;
+  tanda_tangan: {
+    tempat: string;
+    tanggal: string | null;
+    jabatan: string;
+    nama: string;
+    nip: string;
+    peran_penerbit: string;
+  };
+  diterbitkan_oleh: {
+    nama: string;
+    peran: string;
+  };
+}
+
+export interface RaporProyekData {
+  mode: 'rapor_evaluasi';
+  instansi: PrintInstansi;
+  proyek: PrintProyekProfil;
+  anggaran: {
+    pagu: number | null;
+    sumber_dana: string;
+    nomor_kontrak_lpse: string;
+  };
+  progres: PrintRingkasanProgres;
+  tahapan: PrintTahapanRow[];
+  eskalasi: PrintEskalasiRow[];
+  aduan_warga: PrintAduanRow[];
+  ringkasan_aduan: {
+    total: number;
+    belum_selesai: number;
+    per_status: Record<string, number>;
+  };
+  kesimpulan_tindak_lanjut: string[];
+  dicetak_pada: string;
+  dicetak_oleh: {
+    nama: string;
+    peran: string;
+  };
+}
 

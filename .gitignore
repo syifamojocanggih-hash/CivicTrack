@@ -150,6 +150,10 @@ scripts/test_geom_*.py
 uploads/
 backend/uploads/
 
+# Local browser bundle & competition guide (not part of the app)
+opera/
+Guidebook - IT Competition 2026.pdf
+
 # Python cache & venv
 __pycache__/
 *.py[cod]

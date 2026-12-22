@@ -21,6 +21,7 @@ from app.schemas.project import (
     EskalasiPublicSummary, ProjectVerifyAccessRequest, ProjectVerifyAccessResponse
 )
 from app.services.delay_service import evaluate_project_delay
+from app.services.road_work_service import evaluate_project_road_work
 from app.services.notification_service import notify_project_subscribers, send_project_update_notifications
 from app.core.spatial import validate_coordinates_in_wilayah
 
@@ -442,6 +443,26 @@ def get_project_detail(
         is_privileged=is_privileged,
         can_view_access_code=can_view_code,
     )
+
+
+@router.get("/{id}/jadwal-badan-jalan")
+def get_project_road_work_schedule(
+    id: int,
+    db: Session = Depends(get_db),
+):
+    """
+    Status jadwal pekerjaan badan jalan untuk preview pengalihan rute di AIRouteModal.
+    Mengembalikan tahap badan jalan yang sedang aktif, jadwal mendatang, atau status
+    selesai berdasarkan rentang tanggal_rencana_mulai s/d tanggal_rencana_selesai.
+    """
+    proyek = db.query(Proyek).filter(Proyek.id == id).first()
+    if not proyek:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proyek tidak ditemukan.",
+        )
+    evaluation = evaluate_project_road_work(proyek, db=db)
+    return evaluation.to_dict()
 
 @router.post("", response_model=ProyekResponse, status_code=status.HTTP_201_CREATED)
 def create_project(

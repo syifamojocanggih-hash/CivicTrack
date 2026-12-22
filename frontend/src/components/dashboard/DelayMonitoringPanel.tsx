@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarRange, Clock, FileWarning, Send, ShieldCheck, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CalendarRange, Clock, FileWarning, Send, ShieldCheck, RefreshCw, Printer } from 'lucide-react';
 import type {
   EskalasiKontraktorItem,
   KeterlambatanStatsData,
   LaporanAduan,
   ProyekItem,
   RiwayatRevisiJadwalItem,
+  SuratTeguranData,
+  RaporProyekData,
 } from '../../types';
 
 interface StageOption {
@@ -20,6 +22,13 @@ interface StageOption {
 }
 import { apiService } from '../../services/api';
 import { DelayStatusBadge } from '../DelayStatusBadge';
+import { PrintPreviewModal } from '../print/PrintPreviewModal';
+import { SuratTeguranDocument } from '../print/SuratTeguranDocument';
+import { RaporEvaluasiDocument } from '../print/RaporEvaluasiDocument';
+
+type PrintDocState =
+  | { type: 'surat'; title: string; data: SuratTeguranData }
+  | { type: 'rapor'; title: string; data: RaporProyekData };
 
 interface DelayMonitoringPanelProps {
   mode: 'dinas' | 'pimpinan';
@@ -40,6 +49,10 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [selectedProjForRevision, setSelectedProjForRevision] = useState<number>(() => projects[0]?.id || 0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [printLoadingKey, setPrintLoadingKey] = useState<string | null>(null);
+  const [printError, setPrintError] = useState<string | null>(null);
+  const [printDoc, setPrintDoc] = useState<PrintDocState | null>(null);
+  const [raporProjectId, setRaporProjectId] = useState<number>(() => projects[0]?.id || 0);
 
   // Escalation form state (Dinas)
   const [escProjectId, setEscProjectId] = useState<number>(() => projects[0]?.id || 0);
@@ -206,6 +219,50 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     }
   };
 
+  const handlePrintSuratTeguran = async (eskalasiId: number) => {
+    setPrintError(null);
+    setPrintLoadingKey(`surat-${eskalasiId}`);
+    try {
+      if (typeof apiService.getSuratTeguran !== 'function') {
+        throw new Error('Layanan cetak Surat Teguran belum tersedia.');
+      }
+      const data = await apiService.getSuratTeguran(eskalasiId);
+      setPrintDoc({
+        type: 'surat',
+        title: `Pratinjau Surat Teguran Resmi Kontraktor #${eskalasiId}`,
+        data,
+      });
+    } catch (err: any) {
+      setPrintError(err?.message || 'Gagal memuat Surat Teguran Kontraktor.');
+    } finally {
+      setPrintLoadingKey(null);
+    }
+  };
+
+  const handlePrintRapor = async (projectId: number) => {
+    if (!projectId) {
+      setPrintError('Pilih proyek terlebih dahulu.');
+      return;
+    }
+    setPrintError(null);
+    setPrintLoadingKey(`rapor-${projectId}`);
+    try {
+      if (typeof apiService.getRaporEvaluasi !== 'function') {
+        throw new Error('Layanan cetak Rapor Evaluasi belum tersedia.');
+      }
+      const data = await apiService.getRaporEvaluasi(projectId);
+      setPrintDoc({
+        type: 'rapor',
+        title: `Pratinjau Rapor Evaluasi Proyek: ${data.proyek?.nama_proyek || `#${projectId}`}`,
+        data,
+      });
+    } catch (err: any) {
+      setPrintError(err?.message || 'Gagal memuat Rapor Evaluasi Proyek.');
+    } finally {
+      setPrintLoadingKey(null);
+    }
+  };
+
   const handleVerifyComplaint = async (reportId: number) => {
     setVerifyingId(reportId);
     try {
@@ -246,6 +303,13 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {printError && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{printError}</span>
         </div>
       )}
 
@@ -311,7 +375,18 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                     Aktual {p.progres_persen}% {p.progres_rencana != null ? `vs Rencana ${p.progres_rencana}%` : ''} • Kontraktor: {p.kontraktor_pelaksana || '-'}
                   </div>
                 </div>
-                <DelayStatusBadge status={p.status_keterlambatan} hariTerlambat={p.hari_terlambat} compact />
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <DelayStatusBadge status={p.status_keterlambatan} hariTerlambat={p.hari_terlambat} compact />
+                  <button
+                    type="button"
+                    onClick={() => handlePrintRapor(p.id)}
+                    disabled={printLoadingKey === `rapor-${p.id}`}
+                    className="px-2 py-1 rounded-lg border border-[#184C78]/30 bg-white text-[10px] font-bold text-[#184C78] hover:bg-[#EBF4FB] disabled:opacity-60 cursor-pointer flex items-center gap-1"
+                  >
+                    <Printer className="w-3 h-3" />
+                    <span>{printLoadingKey === `rapor-${p.id}` ? 'Memuat...' : 'Cetak Rapor'}</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -328,6 +403,34 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
           {showActionPanels ? 'Sembunyikan Panel Detail' : 'Buka Panel Eskalasi & Revisi'}
         </button>
       </div>
+
+      {/* Cetak Rapor Evaluasi Proyek (Admin Dinas/OPD & Pimpinan) */}
+      {showActionPanels && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#184C78]/20 bg-[#EBF4FB]/60 p-3">
+          <div className="text-xs font-bold text-[#184C78]">Cetak Rapor Evaluasi Proyek (PDF)</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pilih Proyek untuk Rapor Evaluasi"
+              value={raporProjectId || projects[0]?.id || 0}
+              onChange={(e) => setRaporProjectId(Number(e.target.value))}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs max-w-[220px]"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.nama_proyek}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handlePrintRapor(raporProjectId || projects[0]?.id || 0)}
+              disabled={printLoadingKey?.startsWith('rapor-') || projects.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{printLoadingKey?.startsWith('rapor-') ? 'Memuat...' : 'Cetak Rapor Proyek'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Antrean Aduan Keterlambatan & Form Eskalasi (Admin Dinas) */}
       {showActionPanels && mode === 'dinas' && (
@@ -532,7 +635,23 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                       </select>
                     ) : <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">{esc.status}</span>}
                   </div>
-                  <div className="text-[11px] text-slate-600">{esc.catatan}</div>
+                  <div className="text-[11px] text-slate-600 whitespace-pre-line">{esc.catatan}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      {esc.jenis === 'teguran_tertulis' ? 'Teguran Tertulis' : esc.jenis === 'teguran_lisan' ? 'Teguran Lisan' : 'Eskalasi Lainnya'}
+                    </span>
+                    {esc.jenis === 'teguran_tertulis' && (
+                      <button
+                        type="button"
+                        onClick={() => handlePrintSuratTeguran(esc.id)}
+                        disabled={printLoadingKey === `surat-${esc.id}`}
+                        className="px-2 py-1 rounded-lg border border-[#184C78]/30 bg-[#EBF4FB] text-[10px] font-bold text-[#184C78] hover:bg-[#d9ebf8] disabled:opacity-60 cursor-pointer flex items-center gap-1"
+                      >
+                        <Printer className="w-3 h-3" />
+                        <span>{printLoadingKey === `surat-${esc.id}` ? 'Memuat...' : 'Cetak Surat Teguran'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -567,6 +686,24 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
           )}
         </div>
       </div>
+      )}
+      {printDoc?.type === 'surat' && (
+        <PrintPreviewModal
+          isOpen={true}
+          title={printDoc.title}
+          onClose={() => setPrintDoc(null)}
+        >
+          <SuratTeguranDocument data={printDoc.data} />
+        </PrintPreviewModal>
+      )}
+      {printDoc?.type === 'rapor' && (
+        <PrintPreviewModal
+          isOpen={true}
+          title={printDoc.title}
+          onClose={() => setPrintDoc(null)}
+        >
+          <RaporEvaluasiDocument data={printDoc.data} />
+        </PrintPreviewModal>
       )}
     </div>
   );

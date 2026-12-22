@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AIRouteModal } from './AIRouteModal';
+import { offsetJakartaDateISO } from '../utils/dateFormat';
 
 // Mock Leaflet as it requires browser canvas/DOM APIs
 vi.mock('leaflet', () => {
@@ -594,6 +595,154 @@ describe('AIRouteModal', () => {
     // Verify route controls and Google Maps links are available
     expect(screen.getByRole('button', { name: /Rute Penuh/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Google Maps/i }).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('AIRouteModal - jadwal pekerjaan badan jalan', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+  });
+
+  const baseProject = {
+    id: 77,
+    nama_proyek: 'Rekonstruksi Jalan Poros Lamongan',
+    kategori: 'jalan',
+    status: 'berjalan',
+    progres_persen: 35,
+    nama_wilayah: 'Lamongan',
+    latitude: -7.1205,
+    longitude: 112.4155,
+  } as any;
+
+  it('menampilkan penutupan aktif beserta nama tahap dan tanggal saat tahap badan jalan berlangsung', async () => {
+    const L = (await import('leaflet')).default;
+    render(
+      <AIRouteModal
+        isOpen={true}
+        onClose={vi.fn()}
+        projectName="Rekonstruksi Jalan Poros Lamongan"
+        project={{
+          ...baseProject,
+          tahapan_list: [
+            {
+              id: 1,
+              proyek_id: 77,
+              nama_tahap: 'Pengaspalan Badan Jalan',
+              progres_persen: 40,
+              tanggal_rencana_mulai: offsetJakartaDateISO(-1),
+              tanggal_rencana_selesai: offsetJakartaDateISO(5),
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText('Penutupan Badan Jalan AKTIF')).toBeInTheDocument();
+    expect(screen.getAllByText('Pengaspalan Badan Jalan').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Tanggal aktif penutupan:')).toBeInTheDocument();
+    expect(screen.getByText(/Area Ditutup/i)).toBeInTheDocument();
+
+    const divIconCalls = (L.divIcon as any).mock.calls;
+    expect(divIconCalls.some((c: any) => c[0]?.html?.includes('JALAN DITUTUP'))).toBe(true);
+  });
+
+  it('menampilkan info jadwal berikutnya tanpa memaksa pengalihan saat tahap belum mulai', async () => {
+    const L = (await import('leaflet')).default;
+    render(
+      <AIRouteModal
+        isOpen={true}
+        onClose={vi.fn()}
+        projectName="Rekonstruksi Jalan Poros Lamongan"
+        project={{
+          ...baseProject,
+          tahapan_list: [
+            {
+              id: 2,
+              proyek_id: 77,
+              nama_tahap: 'Pengaspalan Badan Jalan',
+              progres_persen: 0,
+              tanggal_rencana_mulai: offsetJakartaDateISO(20),
+              tanggal_rencana_selesai: offsetJakartaDateISO(35),
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText('Belum Ada Penutupan Badan Jalan Aktif')).toBeInTheDocument();
+    expect(screen.getAllByText('Pengaspalan Badan Jalan').length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText(/Rute langsung tetap terbuka normal; pengalihan rute baru diaktifkan/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
+
+    const divIconCalls = (L.divIcon as any).mock.calls;
+    expect(divIconCalls.some((c: any) => c[0]?.html?.includes('JALAN DITUTUP'))).toBe(false);
+    expect(
+      divIconCalls.some((c: any) => c[0]?.html?.includes('JALUR DIBUKA (TIDAK ADA PENUTUPAN)'))
+    ).toBe(true);
+  });
+
+  it('tidak mengaktifkan pengalihan saat tahap badan jalan sudah selesai', () => {
+    render(
+      <AIRouteModal
+        isOpen={true}
+        onClose={vi.fn()}
+        projectName="Rekonstruksi Jalan Poros Lamongan"
+        project={{
+          ...baseProject,
+          tahapan_list: [
+            {
+              id: 3,
+              proyek_id: 77,
+              nama_tahap: 'Pengaspalan Badan Jalan',
+              progres_persen: 100,
+              tanggal_rencana_mulai: offsetJakartaDateISO(-30),
+              tanggal_rencana_selesai: offsetJakartaDateISO(-5),
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText('Tidak Ada Pekerjaan Badan Jalan Aktif')).toBeInTheDocument();
+    expect(screen.getByText(/Seluruh tahapan pekerjaan badan jalan telah selesai/i)).toBeInTheDocument();
+    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
+  });
+
+  it('tahapan non-badan jalan tidak memicu pengalihan rute', () => {
+    render(
+      <AIRouteModal
+        isOpen={true}
+        onClose={vi.fn()}
+        projectName="Rekonstruksi Jalan Poros Lamongan"
+        project={{
+          ...baseProject,
+          tahapan_list: [
+            {
+              id: 4,
+              proyek_id: 77,
+              nama_tahap: 'Pekerjaan Drainase & Box Culvert',
+              progres_persen: 40,
+              tanggal_rencana_mulai: offsetJakartaDateISO(-1),
+              tanggal_rencana_selesai: offsetJakartaDateISO(10),
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(
+      screen.getByText(/Belum ada tahapan pekerjaan badan jalan pada proyek ini/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
   });
 });
 
