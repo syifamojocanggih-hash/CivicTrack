@@ -2164,122 +2164,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               );
             })()}
 
-            {/* ── RINGKASAN PROYEK DI IKUTI (PREVIEW SINGKAT PADA DASHBOARD OVERVIEW) ── */}
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
-                    <Bookmark className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold font-heading text-[#184C78]">
-                      Ringkasan Proyek yang Anda Ikuti
-                    </h2>
-                    <p className="text-xs text-[#6C757D]">
-                      Preview perkembangan terkini dari proyek pilihan Anda.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectSection && onSelectSection('langganan')}
-                  className="text-xs font-semibold px-3.5 py-1.5 bg-[#EBF4FB] hover:bg-[#dcebf7] text-[#184C78] rounded-xl border border-[#c5def2] shrink-0 self-start sm:self-auto flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <span>Lihat Halaman Proyek Diikuti ({subscribedList.length})</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {subscribedList.slice(0, 3).map((sub) => {
-                  const p = sub.proyek;
-                  return (
-                    <div
-                      key={sub.id}
-                      className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-heading font-bold text-base text-[#0B2540] leading-snug">
-                              {p.nama_proyek}
-                            </h3>
-                            <p className="text-xs text-[#6C757D] mt-1 flex items-center gap-1">
-                              <MapPin className="w-3.5 h-3.5 text-[#2980B9] shrink-0" />
-                              <span className="truncate">{p.nama_wilayah}</span>
-                            </p>
-                          </div>
-
-                          {/* Instagram-style Follow/Notif icon toggle */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleNotification(sub.id)}
-                            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${sub.notifikasi_aktif
-                              ? 'bg-[#EBF4FB] text-[#184C78] hover:bg-[#dcebf7]'
-                              : 'bg-[#F1F5F9] text-[#94A3B8] hover:bg-[#E2E8F0] hover:text-[#64748B]'
-                              }`}
-                            title={sub.notifikasi_aktif ? 'Mengikuti (Klik untuk senyapkan)' : 'Tidak Mengikuti (Klik untuk ikuti)'}
-                            aria-label={sub.notifikasi_aktif ? 'Mengikuti' : 'Tidak Mengikuti'}
-                          >
-                            {sub.notifikasi_aktif ? (
-                              <Bell className="w-4 h-4 fill-[#184C78]" />
-                            ) : (
-                              <BellOff className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-
-                        {/* Progress visual */}
-                        <div className="mt-4 bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/60">
-                          <div className="flex justify-between text-xs font-semibold mb-1.5">
-                            <span className="text-[#6C757D]">Progres Fisik</span>
-                            <span className="text-[#184C78] font-bold">{p.progres_persen}%</span>
-                          </div>
-                          <div className="w-full bg-[#DCE0E6] h-2 rounded-full overflow-hidden">
-                            <div
-                              className="bg-[#184C78] h-full rounded-full transition-all duration-500"
-                              style={{ width: `${p.progres_persen}%` }}
-                            />
-                          </div>
-                          <div className="text-[11px] text-[#6C757D] mt-2 italic">
-                            Tahap: {p.tahap_terkini || 'Pelaksanaan Konstruksi'}
-                          </div>
-                        </div>
-
-                        {/* Latest alert update */}
-                        <div className="mt-3 p-2.5 bg-[#f4f9fd] rounded-lg border-l-3 border-[#2980B9] text-xs">
-                          <div className="font-semibold text-[#184C78] flex items-center justify-between">
-                            <span>Pembaruan Terkini</span>
-                            <span className="text-[10px] text-[#6C757D] font-mono">{sub.update_terakhir}</span>
-                          </div>
-                          <p className="text-[11px] text-[#212529] mt-1 leading-relaxed">
-                            {sub.pesan_update}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-5 pt-3 border-t border-[#DCE0E6] flex gap-2">
-                        <button
-                          onClick={() => onOpenProjectDetail(p)}
-                          className="flex-1 py-2 bg-[#184C78] hover:bg-[#0f3252] text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <span>Lihat Linimasa &amp; Foto</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => onOpenAIRoute(p.nama_proyek, p)}
-                          className="px-3 py-2 bg-[#FEF3E7] hover:bg-[#FDEBD0] text-[#E67E22] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                          title="Rute Alternatif AI"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* ── PINTASAN CEPAT HALAMAN (RINGKASAN ADUAN, RATING & RUTE AI) ── */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -2344,22 +2228,20 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setShortcutPreviewTab('aduan')}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                                activeShortcutTab === 'aduan'
-                                  ? 'bg-[#184C78] text-white'
-                                  : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
-                              }`}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${activeShortcutTab === 'aduan'
+                                ? 'bg-[#184C78] text-white'
+                                : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
+                                }`}
                             >
                               Aduan berjalan ({laporanList.length})
                             </button>
                             <button
                               type="button"
                               onClick={() => setShortcutPreviewTab('evaluasi')}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
-                                activeShortcutTab === 'evaluasi'
-                                  ? 'bg-[#184C78] text-white'
-                                  : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
-                              }`}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${activeShortcutTab === 'evaluasi'
+                                ? 'bg-[#184C78] text-white'
+                                : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
+                                }`}
                             >
                               Evaluasi ({evaluasiList.length})
                             </button>
@@ -2473,11 +2355,10 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                               {[1, 2, 3, 4, 5].map((s) => (
                                 <Star
                                   key={s}
-                                  className={`w-4 h-4 ${
-                                    s <= Math.round(ratingScore)
-                                      ? 'text-[#F59E0B] fill-[#F59E0B]'
-                                      : 'text-[#CBD5E1]'
-                                  }`}
+                                  className={`w-4 h-4 ${s <= Math.round(ratingScore)
+                                    ? 'text-[#F59E0B] fill-[#F59E0B]'
+                                    : 'text-[#CBD5E1]'
+                                    }`}
                                 />
                               ))}
                             </div>
@@ -2520,9 +2401,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                           <p className="text-xs text-[#525C6D] mt-0.5 tabular-nums truncate">
                             {hasRating
                               ? `${ratingList.length} ulasan`
-                              : `0 ulasan · Terdekat: ${
-                                  (nearestCompletedProject?.nama_proyek || previewProjName).slice(0, 22)
-                                }`}
+                              : `0 ulasan · Terdekat: ${(nearestCompletedProject?.nama_proyek || previewProjName).slice(0, 22)
+                              }`}
                           </p>
                         </div>
                       </div>

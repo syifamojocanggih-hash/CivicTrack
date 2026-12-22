@@ -29,7 +29,7 @@ describe('PublicMapExplorer', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    
+
     vi.mocked(apiService.getWilayah).mockImplementation(async (level, parentId) => {
       if (level === 'kecamatan') {
         return [
@@ -52,8 +52,8 @@ describe('PublicMapExplorer', () => {
   });
 
   it('renders dropdown kecamatan to desa cascading properly', async () => {
-    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => {}} onOpenProjectDetail={() => {}} onOpenAIRoute={() => {}} onOpenAuth={() => {}} />);
-    
+    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => { }} onOpenProjectDetail={() => { }} onOpenAIRoute={() => { }} onOpenAuth={() => { }} />);
+
     await waitFor(() => {
       expect(apiService.getProjects).toHaveBeenCalled();
     });
@@ -72,8 +72,8 @@ describe('PublicMapExplorer', () => {
   });
 
   it('filters by desa_id correctly (API request checks)', async () => {
-    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => {}} onOpenProjectDetail={() => {}} onOpenAIRoute={() => {}} onOpenAuth={() => {}} />);
-    
+    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => { }} onOpenProjectDetail={() => { }} onOpenAIRoute={() => { }} onOpenAuth={() => { }} />);
+
     await waitFor(() => {
       expect(apiService.getProjects).toHaveBeenCalled();
     });
@@ -90,17 +90,17 @@ describe('PublicMapExplorer', () => {
     const selectsAgain = await screen.findAllByRole('combobox');
     const desaSelect = selectsAgain[1]; // second select is desa
     await user.selectOptions(desaSelect, '101');
-    
+
     // Test logic structure is isolated per PRD scenario
     const pA = await screen.findAllByText(/Proyek Desa A/i);
     expect(pA.length).toBeGreaterThan(0);
-    
+
     // Proyek Kecamatan (desa_id null) disappears
     expect(screen.queryByText(/Proyek Kecamatan/i)).not.toBeInTheDocument();
   });
 
   it('restores all projects when "Semua Desa" is selected again', async () => {
-    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => {}} onOpenProjectDetail={() => {}} onOpenAIRoute={() => {}} onOpenAuth={() => {}} />);
+    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => { }} onOpenProjectDetail={() => { }} onOpenAIRoute={() => { }} onOpenAuth={() => { }} />);
     await waitFor(() => {
       expect(apiService.getProjects).toHaveBeenCalled();
     });
@@ -128,7 +128,7 @@ describe('PublicMapExplorer', () => {
 
   it('filters projects by budget preset and updates min-max indicators', async () => {
     const user = userEvent.setup();
-    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => {}} onOpenProjectDetail={() => {}} onOpenAIRoute={() => {}} onOpenAuth={() => {}} />);
+    render(<PublicMapExplorer projects={mockProjects as any} currentUser={null} onBackToLanding={() => { }} onOpenProjectDetail={() => { }} onOpenAIRoute={() => { }} onOpenAuth={() => { }} />);
 
     await waitFor(() => {
       expect(apiService.getProjects).toHaveBeenCalled();
@@ -164,10 +164,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={mockProjects as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -208,10 +208,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={mockProjects as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -274,10 +274,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={mockProjects as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -323,10 +323,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={testSpatialProjects as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -363,10 +363,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={projectsWithNewest as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -426,10 +426,10 @@ describe('PublicMapExplorer', () => {
       <PublicMapExplorer
         projects={mockProjects as any}
         currentUser={null}
-        onBackToLanding={() => {}}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        onOpenAuth={() => {}}
+        onBackToLanding={() => { }}
+        onOpenProjectDetail={() => { }}
+        onOpenAIRoute={() => { }}
+        onOpenAuth={() => { }}
       />
     );
 
@@ -441,16 +441,15 @@ describe('PublicMapExplorer', () => {
     const projectCards = await screen.findAllByText(/Proyek Desa A/i);
     await user.click(projectCards[0]);
 
-    // Check that recap card and text below image are present
-    expect(screen.getByText(/Rekap Unggahan Terbaru Publik/i)).toBeInTheDocument();
-    expect(screen.getByText('Rekap Lapangan Proyek Desa A')).toBeInTheDocument();
-    expect(screen.getByText('"Pekerjaan pondasi dan pemadatan selesai dengan baik."')).toBeInTheDocument();
+    // Check that documentation section is present (without old bottom-of-image overlay pill)
+    expect(screen.getByText(/Dokumentasi lapangan/i)).toBeInTheDocument();
+    expect(screen.getByAltText('Rekap Lapangan Proyek Desa A')).toBeInTheDocument();
 
-    // Check button on image
-    const cekBtn = screen.getByRole('button', { name: /Cek Keseluruhan/i });
+    // Check "Lihat 1 media" button inside Dokumentasi lapangan section
+    const cekBtn = screen.getByRole('button', { name: /Lihat 1 media/i });
     expect(cekBtn).toBeInTheDocument();
 
-    // Click Cek Keseluruhan button to open modal
+    // Click "Lihat 1 media" button to open gallery modal
     await user.click(cekBtn);
 
     // Modal should be open

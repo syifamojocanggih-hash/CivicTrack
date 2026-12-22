@@ -11,7 +11,6 @@ import {
   Layers,
   Plus,
   Minus,
-  CheckCircle2,
   Sparkles,
   ArrowLeft,
   ArrowRight,
@@ -19,13 +18,11 @@ import {
   ShieldCheck,
   RefreshCw,
   Radio,
-  Phone,
   Bookmark,
   ChevronDown,
   Building2,
   Check,
   SlidersHorizontal,
-  FileText,
   AlertCircle,
   Send,
   Compass,
@@ -44,13 +41,11 @@ import { formatFullDateJakarta, getJakartaYear } from '../utils/dateFormat';
 import type { ProyekItem, ProyekKategori, UserProfile, WilayahOptionItem, DokumentasiProyek } from '../types';
 import { apiService } from '../services/api';
 import { CivicTrackLogo } from './CivicTrackLogo';
-import { ProjectStructuredDescription } from './ProjectStructuredDescription';
 import { WILAYAH_DATA, BUDGET_RANGES, LAMONGAN_KECAMATAN_GEOJSON, LAMONGAN_DESA_GEOJSON } from '../data/geoWilayahData';
 import {
   getRealProjectImage,
   getGoogleStreetViewUrl,
   getAllProjectDocumentation,
-  getLatestProjectDocumentation,
 } from '../utils/projectImages';
 import { generateProjectMilestones } from '../utils/projectConsistency';
 import {
@@ -226,7 +221,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       .then((ids) => {
         if (mounted) setSubscribedIds(ids);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const onSubChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ proyek_id: number; is_subscribed: boolean }>).detail;
@@ -299,7 +294,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       navigator.clipboard.writeText(text);
       setCopyFeedback(`${label} berhasil disalin!`);
       setTimeout(() => setCopyFeedback(null), 2500);
-    } catch {}
+    } catch { }
   };
 
   // Hierarchical Wilayah & Budget filter state
@@ -382,7 +377,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           return Array.from(map.values());
         }
       }
-    } catch {}
+    } catch { }
     return projects;
   });
 
@@ -396,7 +391,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         try {
           localStorage.setItem('civictrack_all_projects', JSON.stringify(merged));
           localStorage.setItem('civictrack_dataset_version', 'v2026_35_projects');
-        } catch {}
+        } catch { }
       } else {
         setLiveProjects(projects);
       }
@@ -447,7 +442,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             return Array.from(map.values());
           });
         }
-      } catch {}
+      } catch { }
     }, 15000);
     return () => clearInterval(interval);
   }, []);
@@ -801,10 +796,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             reportCategory === 'keterlambatan'
               ? 'Keterlambatan Pengerjaan Fisik'
               : reportCategory === 'kerusakan'
-              ? 'Jalan Rusak / Kualitas Aspal Buruk'
-              : reportCategory === 'lalu_lintas'
-              ? 'Kemacetan / Pengalihan Rute Terganggu'
-              : 'Debu & Dampak Lingkungan Warga',
+                ? 'Jalan Rusak / Kualitas Aspal Buruk'
+                : reportCategory === 'lalu_lintas'
+                  ? 'Kemacetan / Pengalihan Rute Terganggu'
+                  : 'Debu & Dampak Lingkungan Warga',
           user_id: currentUser?.id,
         }
       );
@@ -1680,11 +1675,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
         {/* ── TOP-LEFT MAP OVERLAYS: ACTIVE DISTRICT BANNER & LEGENDA PETA ── */}
         <div
-          className={`absolute top-4 z-20 flex flex-wrap items-center gap-2.5 transition-all duration-300 ${
-            isSidebarCollapsed
-              ? 'left-4 sm:left-[215px]'
-              : 'left-4 sm:left-[410px] xl:left-[440px]'
-          }`}
+          className={`absolute top-4 z-20 flex flex-wrap items-center gap-2.5 transition-all duration-300 ${isSidebarCollapsed
+            ? 'left-4 sm:left-[215px]'
+            : 'left-4 sm:left-[410px] xl:left-[440px]'
+            }`}
         >
           {/* Active District / Desa Banner if selected */}
           {selectedKecamatan !== 'all' && (
@@ -1775,9 +1769,8 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           <div ref={legendRef} className="relative">
             <button
               onClick={() => setIsLegendOpen(!isLegendOpen)}
-              className={`bg-white/95 backdrop-blur-md hover:bg-white border shadow-md rounded-2xl px-3 py-2 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:shadow-lg transition-all ${
-                isLegendOpen ? 'border-blue-400 ring-2 ring-blue-100 text-blue-700' : 'border-slate-200/90'
-              }`}
+              className={`bg-white/95 backdrop-blur-md hover:bg-white border shadow-md rounded-2xl px-3 py-2 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer hover:shadow-lg transition-all ${isLegendOpen ? 'border-blue-400 ring-2 ring-blue-100 text-blue-700' : 'border-slate-200/90'
+                }`}
               title={isLegendOpen ? 'Tutup Legenda Peta' : 'Buka Legenda Peta'}
             >
               <Info className="w-3.5 h-3.5 text-blue-600" />
@@ -1896,11 +1889,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         {/* ── 1. LEFT SEARCH & FILTER SIDEBAR (ATTACHED DIRECTLY TO LEFT EDGE) ── */}
         {/* Slides cleanly on X-axis: 0 to -100% */}
         <aside
-          className={`absolute top-0 left-0 bottom-0 h-full w-full sm:w-[390px] xl:w-[420px] bg-white border-r border-slate-200/90 shadow-2xl z-20 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${
-            isSidebarCollapsed
-              ? '-translate-x-full'
-              : 'translate-x-0'
-          }`}
+          className={`absolute top-0 left-0 bottom-0 h-full w-full sm:w-[390px] xl:w-[420px] bg-white border-r border-slate-200/90 shadow-2xl z-20 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${isSidebarCollapsed
+            ? '-translate-x-full'
+            : 'translate-x-0'
+            }`}
         >
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 shrink-0 bg-white">
@@ -1937,11 +1929,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   <button
                     key={tab.id}
                     onClick={() => setSelectedStatus(tab.id as 'all' | 'berjalan' | 'selesai' | 'scheduled' | 'planned')}
-                    className={`w-full py-1.5 sm:py-2 px-1 rounded-lg sm:rounded-xl text-[10.5px] font-bold transition-all duration-200 text-center cursor-pointer select-none flex items-center justify-center ${
-                      isActive
-                        ? 'bg-[#2563EB] text-white shadow-xs ring-1 ring-blue-500/20'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/80 active:scale-98'
-                    }`}
+                    className={`w-full py-1.5 sm:py-2 px-1 rounded-lg sm:rounded-xl text-[10.5px] font-bold transition-all duration-200 text-center cursor-pointer select-none flex items-center justify-center ${isActive
+                      ? 'bg-[#2563EB] text-white shadow-xs ring-1 ring-blue-500/20'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/80 active:scale-98'
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -1989,16 +1980,14 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(isCatSelected ? 'all' : (cat.id as any))}
-                      className={`p-2.5 rounded-2xl border transition-all flex items-center gap-2 text-left cursor-pointer ${
-                        isCatSelected
-                          ? 'border-[#2563EB] bg-blue-50/70 text-[#184C78] shadow-xs'
-                          : 'border-slate-200/90 bg-white text-slate-700 hover:border-slate-300'
-                      }`}
+                      className={`p-2.5 rounded-2xl border transition-all flex items-center gap-2 text-left cursor-pointer ${isCatSelected
+                        ? 'border-[#2563EB] bg-blue-50/70 text-[#184C78] shadow-xs'
+                        : 'border-slate-200/90 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
                     >
                       <span
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                          isCatSelected ? 'border-[#2563EB]' : 'border-slate-300'
-                        }`}
+                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isCatSelected ? 'border-[#2563EB]' : 'border-slate-300'
+                          }`}
                       >
                         {isCatSelected && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
                       </span>
@@ -2157,11 +2146,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   <button
                     key={b.id}
                     onClick={() => handleSelectBudgetPreset(b.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
-                      selectedBudget === b.id
-                        ? 'bg-[#2563EB] text-white shadow-xs'
-                        : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'
-                    }`}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${selectedBudget === b.id
+                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'
+                      }`}
                   >
                     {b.label}
                   </button>
@@ -2252,11 +2240,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     <div
                       key={p.id}
                       onClick={() => handleSelectPin(p.id)}
-                      className={`group p-3 rounded-2xl transition-all shadow-xs hover:shadow-md cursor-pointer flex flex-col gap-2 border ${
-                        p.id === selectedProjectId && isDetailPanelOpen
-                          ? 'bg-blue-50/80 border-[#2563EB] ring-2 ring-[#2563EB]/30'
-                          : 'bg-white hover:bg-blue-50/40 border-slate-200/80 hover:border-[#2563EB]/50'
-                      }`}
+                      className={`group p-3 rounded-2xl transition-all shadow-xs hover:shadow-md cursor-pointer flex flex-col gap-2 border ${p.id === selectedProjectId && isDetailPanelOpen
+                        ? 'bg-blue-50/80 border-[#2563EB] ring-2 ring-[#2563EB]/30'
+                        : 'bg-white hover:bg-blue-50/40 border-slate-200/80 hover:border-[#2563EB]/50'
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -2271,11 +2258,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         <button
                           type="button"
                           onClick={(e) => handleToggleFollow(p.id, e)}
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer shrink-0 ${
-                            isFollowed
-                              ? 'bg-[#DFF5E4] text-[#176B39]'
-                              : 'text-[#525C6D] hover:text-[#184C78] hover:bg-[#EEF2F8]'
-                          }`}
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer shrink-0 ${isFollowed
+                            ? 'bg-[#DFF5E4] text-[#176B39]'
+                            : 'text-[#525C6D] hover:text-[#184C78] hover:bg-[#EEF2F8]'
+                            }`}
                           title={isFollowed ? 'Mengikuti proyek (Klik untuk berhenti)' : 'Ikuti / Simpan Proyek'}
                           aria-label={isFollowed ? 'Mengikuti' : 'Ikuti'}
                         >
@@ -2358,11 +2344,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         {/* ── 2. RIGHT DETAIL SIDEBAR (ATTACHED DIRECTLY TO RIGHT EDGE) ── */}
         {/* Slides cleanly on X-axis directly from the right: 100% to 0 */}
         <aside
-          className={`absolute top-0 right-0 bottom-0 h-full w-full sm:w-[480px] xl:w-[540px] bg-white border-l border-slate-200/90 shadow-2xl z-30 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${
-            isDetailPanelOpen
-              ? 'translate-x-0'
-              : 'translate-x-full'
-          }`}
+          className={`absolute top-0 right-0 bottom-0 h-full w-full sm:w-[480px] xl:w-[540px] bg-white border-l border-slate-200/90 shadow-2xl z-30 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${isDetailPanelOpen
+            ? 'translate-x-0'
+            : 'translate-x-full'
+            }`}
         >
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 shrink-0 flex items-center justify-between bg-slate-50/70">
@@ -2424,11 +2409,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         drawerBodyRef.current.scrollTop = 0;
                       }
                     }}
-                    className={`px-3 py-2 text-xs font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                      detailTab === tab.id
-                        ? 'border-[#2563EB] text-[#2563EB] bg-white rounded-t-lg shadow-2xs'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${detailTab === tab.id
+                      ? 'border-[#2563EB] text-[#2563EB] bg-white rounded-t-lg shadow-2xs'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -2462,22 +2446,64 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             const isCurrentPlanned = isCurrentExplicitPlanned && !isCurrentScheduled;
             const isEarlyWarningProject = isCurrentPlanned || isCurrentScheduled;
 
-            return (
-              <div ref={drawerBodyRef} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 scrollbar-thin animate-fade-in">
-                {/* Photo Showcase with Telemetry Tag, Rekap Unggahan Lapangan Terbaru, or Early-Warning Blueprint Card */}
-                {isEarlyWarningProject && !currentProject.foto_url && !getLatestProjectDocumentation(currentProject.id, currentProject.nama_proyek) ? (
-                  <div className="rounded-2xl overflow-hidden border border-indigo-200/80 shadow-md relative group bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 p-5 text-white h-44 flex flex-col justify-between">
-                    <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#818cf8_1px,transparent_1px)] [background-size:12px_12px]" />
-                    <div className="relative z-10 flex items-center justify-between">
-                      <div className="bg-purple-500/30 backdrop-blur-md border border-purple-400/40 text-purple-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-md">
-                        <Radio className="w-3 h-3 text-purple-400 animate-pulse" />
-                        <span>Early-Warning Radar (Hulu SiRUP/LPSE)</span>
-                      </div>
-                      <div className="bg-white/10 backdrop-blur-md text-cyan-300 text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-white/15">
-                        Radius: ±{currentProject.radius_dampak_meter || 1500}m
-                      </div>
-                    </div>
+            const tech = getProjectTechnicalDetails(currentProject);
+            const projectDocs = getAllProjectDocumentation(currentProject.id, currentProject.nama_proyek, currentProject.foto_url);
+            const latestDoc = projectDocs.length > 0 ? projectDocs[0] : null;
+            const displayMedia = latestDoc?.foto_url || getRealProjectImage(currentProject);
+            const streetViewUrl = getGoogleStreetViewUrl(
+              Number(currentProject.latitude) || -7.1197,
+              Number(currentProject.longitude) || 112.4150
+            );
+            const statusLabel = isCurrentScheduled
+              ? `Dimulai dalam ${daysUntilCurrent !== null ? daysUntilCurrent : 14} hari`
+              : isCurrentPlanned
+                ? 'Rencana'
+                : currentProject.status === 'selesai'
+                  ? 'Selesai'
+                  : currentProject.status === 'ditangguhkan' || (currentProject.status as any) === 'tertunda'
+                    ? 'Ditangguhkan'
+                    : 'Sedang dikerjakan';
+            const statusColorClass = isCurrentScheduled
+              ? 'text-purple-700'
+              : isCurrentPlanned
+                ? 'text-[#184C78]'
+                : currentProject.status === 'selesai'
+                  ? 'text-[#176B39]'
+                  : currentProject.status === 'ditangguhkan' || (currentProject.status as any) === 'tertunda'
+                    ? 'text-[#8A5300]'
+                    : 'text-[#B45309]';
+            const leadTimeVal = currentProject.lead_time_hari;
+            const radiusVal = currentProject.radius_dampak_meter;
+            const shortSummary = (currentProject.deskripsi || '')
+              .split(/\n+/)
+              .map((line) => line.trim())
+              .filter((line) => line && !line.startsWith('•') && !line.startsWith('-') && !/^spesifikasi/i.test(line))[0] ||
+              currentProject.deskripsi ||
+              '';
 
+            return (
+              <div ref={drawerBodyRef} className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-6 scrollbar-thin animate-fade-in bg-white">
+                {/* Photo Showcase (Clean, without bottom overlay pills) */}
+                {isEarlyWarningProject && !currentProject.foto_url && !latestDoc ? (
+                  <div className="rounded-2xl overflow-hidden border border-indigo-200/80 relative bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 p-5 text-white h-44 flex flex-col justify-between">
+                    <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#818cf8_1px,transparent_1px)] [background-size:12px_12px]" />
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <span className="bg-black/60 backdrop-blur-md text-purple-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                        <Radio className="w-3 h-3 text-purple-400 animate-pulse" />
+                        <span>Early-Warning Radar</span>
+                      </span>
+                      <a
+                        href={streetViewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-black/60 hover:bg-black/85 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors"
+                        title="Buka titik koordinat proyek langsung di Google Street View 360°"
+                      >
+                        <Compass className="w-3 h-3 text-cyan-400" />
+                        <span>Street View 360°</span>
+                        <ExternalLink className="w-2.5 h-2.5 opacity-80" />
+                      </a>
+                    </div>
                     <div className="relative z-10 space-y-1">
                       <div className="text-[11px] font-mono text-cyan-300 flex items-center gap-1.5">
                         {isCurrentScheduled ? (
@@ -2496,257 +2522,260 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         {currentProject.nama_proyek}
                       </div>
                     </div>
+                  </div>
+                ) : displayMedia ? (
+                  <div className="rounded-2xl overflow-hidden bg-slate-900 relative h-48 sm:h-52 w-full group">
+                    {latestDoc?.tipe_file === 'video' ? (
+                      <video
+                        src={displayMedia}
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <img
+                        src={displayMedia}
+                        alt={latestDoc?.judul || currentProject.nama_proyek}
+                        onError={(e) => {
+                          const imgEl = e.currentTarget;
+                          if (imgEl.dataset.fallbackApplied) return;
+                          imgEl.dataset.fallbackApplied = '1';
+                          const fallbackSrc = getRealProjectImage(currentProject);
+                          if (fallbackSrc) {
+                            imgEl.src = fallbackSrc;
+                          }
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
+                      />
+                    )}
 
-                    <div className="relative z-10 flex items-center justify-between pt-2 border-t border-white/10 text-[9px] text-slate-300 font-mono">
-                      <span>📍 {Number(currentProject.latitude).toFixed(4)}°, {Number(currentProject.longitude).toFixed(4)}°</span>
-                      <span className="text-cyan-300 font-sans font-bold">{currentProject.distanceStr} dari lokasi Anda</span>
+                    {/* Top-Left: Status Rekap */}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span className="bg-black/70 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                        <Radio className="w-3 h-3 text-emerald-400" />
+                        <span>{latestDoc ? 'Rekap Unggahan Lapangan' : 'Dokumentasi Lapangan'}</span>
+                      </span>
+                    </div>
+
+                    {/* Top-Right: Street View 360 */}
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      <a
+                        href={streetViewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-black/70 hover:bg-black/90 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors"
+                        title="Buka titik koordinat proyek langsung di Google Street View 360°"
+                      >
+                        <Compass className="w-3 h-3 text-cyan-400" />
+                        <span>Street View 360°</span>
+                        <ExternalLink className="w-2.5 h-2.5 opacity-80" />
+                      </a>
                     </div>
                   </div>
-                ) : (() => {
-                  const projectDocs = getAllProjectDocumentation(currentProject.id, currentProject.nama_proyek, currentProject.foto_url);
-                  const latestDoc = projectDocs.length > 0 ? projectDocs[0] : null;
-                  const displayMedia = latestDoc?.foto_url || getRealProjectImage(currentProject);
-
-                  return displayMedia ? (
-                    <div className="rounded-2xl overflow-hidden border border-slate-200/90 bg-white shadow-sm hover:shadow-md transition-shadow">
-                      {/* Bagian Atas: Media Visual */}
-                      <div className="relative h-48 sm:h-52 w-full bg-slate-900 overflow-hidden group">
-                        {latestDoc?.tipe_file === 'video' ? (
-                          <video
-                            src={displayMedia}
-                            className="w-full h-full object-cover"
-                            muted
-                            playsInline
-                          />
-                        ) : (
-                          <img
-                            src={displayMedia}
-                            alt={latestDoc?.judul || currentProject.nama_proyek}
-                            onError={(e) => {
-                              const imgEl = e.currentTarget;
-                              if (imgEl.dataset.fallbackApplied) return;
-                              imgEl.dataset.fallbackApplied = '1';
-                              const fallbackSrc = getRealProjectImage(currentProject);
-                              if (fallbackSrc) {
-                                imgEl.src = fallbackSrc;
-                              }
-                            }}
-                            className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
-                          />
-                        )}
-
-                        {/* Top-Left: Telemetry & Status Rekap */}
-                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                          <span className="bg-black/75 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-md border border-white/10">
-                            <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />
-                            <span>{latestDoc ? 'Rekap Unggahan Lapangan' : 'Dokumentasi Lapangan Terverifikasi'}</span>
-                          </span>
-                        </div>
-
-                        {/* Top-Right: Street View 360 */}
-                        <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                          <a
-                            href={getGoogleStreetViewUrl(Number(currentProject.latitude) || -7.1197, Number(currentProject.longitude) || 112.4150)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="bg-black/75 hover:bg-black/95 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md transition-all hover:scale-105"
-                            title="Buka titik koordinat proyek langsung di Google Street View 360°"
-                          >
-                            <Compass className="w-3 h-3 text-cyan-400" />
-                            <span>Street View 360°</span>
-                            <ExternalLink className="w-2.5 h-2.5 opacity-80" />
-                          </a>
-                        </div>
-
-                        {/* Bottom-Left: Button pada Gambar untuk Cek Keseluruhan Rekap Foto & Video */}
-                        <div className="absolute bottom-3 left-3 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setIsGalleryModalOpen(true)}
-                            className="bg-[#184C78]/90 hover:bg-[#184C78] text-white backdrop-blur-md px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-lg border border-white/20 transition-all hover:scale-105 cursor-pointer"
-                            title="Lihat seluruh arsip rekap foto & video proyek ini"
-                          >
-                            <Layers className="w-3.5 h-3.5 text-cyan-300" />
-                            <span>Cek Keseluruhan ({projectDocs.length} Media)</span>
-                          </button>
-                        </div>
-
-                        {/* Bottom-Right: Jarak dari pengguna */}
-                        <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md text-[#184C78] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-md">
-                          {currentProject.distanceStr} dari lokasi Anda
-                        </div>
-                      </div>
-
-                      {/* Bagian Bawah Gambar: Teks Rekap Terbaru Publik */}
-                      <div className="p-3.5 sm:p-4 bg-white space-y-2 border-t border-slate-100">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 text-[#184C78] border border-blue-200/80 flex items-center gap-1">
-                            <Radio className="w-2.5 h-2.5 text-emerald-500 animate-pulse" />
-                            <span>Rekap Unggahan Terbaru Publik</span>
-                          </span>
-                          <span className="text-[10.5px] text-slate-500 font-medium flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-slate-400" />
-                            <span>{formatFullDateJakarta(latestDoc?.tanggal_unggah || currentProject.tanggal_mulai, 'Belum tersedia')}</span>
-                          </span>
-                        </div>
-
-                        <h4 className="font-heading font-bold text-sm text-slate-900 leading-snug">
-                          {latestDoc?.judul || `Dokumentasi Fisik Lapangan: ${currentProject.nama_proyek}`}
-                        </h4>
-
-                        {latestDoc?.deskripsi && (
-                          <p className="text-xs text-slate-600 leading-relaxed italic bg-slate-50 p-2 rounded-lg border border-slate-200/60">
-                            "{latestDoc.deskripsi}"
-                          </p>
-                        )}
-
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 flex-wrap gap-1.5">
-                          <div className="flex items-center gap-1 text-[#184C78] font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Tahap: {latestDoc?.nama_tahap || currentProject.tahap_terkini || 'Pekerjaan Lapangan'}</span>
-                          </div>
-                          {latestDoc?.diunggah_oleh && (
-                            <span className="text-[10.5px] text-slate-500 font-medium truncate max-w-[220px]" title={latestDoc.diunggah_oleh}>
-                              Oleh: <strong className="text-slate-700 font-semibold">{latestDoc.diunggah_oleh}</strong>
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 relative flex flex-col items-center justify-center text-center h-40">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mb-2">
+                      <Camera className="w-5 h-5" />
                     </div>
-                  ) : (
-                    <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-gradient-to-b from-slate-50 via-slate-100/60 to-blue-50/30 p-5 relative overflow-hidden flex flex-col items-center justify-center text-center h-44 group">
-                      <div className="w-12 h-12 rounded-2xl bg-white shadow-xs border border-slate-200/80 flex items-center justify-center text-slate-400 mb-2 group-hover:scale-105 transition-transform">
-                        <Camera className="w-6 h-6 text-slate-400" />
-                      </div>
-                      <p className="text-xs font-bold text-slate-700">Foto Dokumentasi Belum Diunggah</p>
-                      <p className="text-[10px] text-slate-500 max-w-[270px] mt-0.5 leading-snug">
-                        Foto fisik lapangan akan tampil setelah diunggah melalui formulir sunting data proyek atau lembar kerja dokumentasi oleh dinas/penanggung jawab.
+                    <p className="text-xs font-bold text-slate-700">Foto Dokumentasi Belum Diunggah</p>
+                    <div className="absolute top-2.5 right-2.5">
+                      <a
+                        href={streetViewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 border border-slate-200 transition-colors"
+                        title="Buka titik koordinat proyek langsung di Google Street View 360°"
+                      >
+                        <Compass className="w-3 h-3 text-[#184C78]" />
+                        <span>Street View 360°</span>
+                        <ExternalLink className="w-2 h-2 opacity-70" />
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {/* Title, Status & Key Metrics */}
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium mb-1">
+                      <span className={`font-semibold ${statusColorClass}`}>{statusLabel}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="font-mono text-[#64748B]">{effCode}</span>
+                    </div>
+                    <h3 className="font-heading text-xl font-bold text-[#0B1220] leading-snug">
+                      {currentProject.nama_proyek}
+                    </h3>
+                    {shortSummary && (
+                      <p className="text-xs text-[#525C6D] leading-relaxed mt-2">
+                        {shortSummary}
                       </p>
-                      <div className="absolute top-2.5 right-2.5">
-                        <a
-                          href={getGoogleStreetViewUrl(Number(currentProject.latitude) || -7.1197, Number(currentProject.longitude) || 112.4150)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bg-white/90 hover:bg-white text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs border border-slate-200 transition-all hover:scale-105"
-                          title="Buka titik koordinat proyek langsung di Google Street View 360°"
-                        >
-                          <Compass className="w-3 h-3 text-[#184C78]" />
-                          <span>Street View 360°</span>
-                          <ExternalLink className="w-2 h-2 opacity-70" />
-                        </a>
-                      </div>
-                      <div className="absolute bottom-2 right-2.5 text-[9px] font-extrabold text-[#184C78] bg-white/85 px-2 py-0.5 rounded-full border border-slate-200/60">
-                        {currentProject.distanceStr} dari lokasi Anda
-                      </div>
-                      <div className="absolute bottom-2 left-2.5 text-[9px] font-mono text-slate-500 bg-white/85 px-2 py-0.5 rounded-full border border-slate-200/60">
-                        📍 {Number(currentProject.latitude).toFixed(4)}°, {Number(currentProject.longitude).toFixed(4)}°
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Title & Status with Official Project Code Badge */}
-                <div>
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span
-                      className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                        isCurrentScheduled
-                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                          : isCurrentPlanned
-                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                          : currentProject.status === 'selesai'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : currentProject.status === 'ditangguhkan' || (currentProject.status as any) === 'tertunda'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-blue-100 text-[#184C78]'
-                      }`}
-                    >
-                      {isCurrentScheduled
-                        ? `DIMULAI DALAM ${daysUntilCurrent !== null ? daysUntilCurrent : 14} HARI`
-                        : isCurrentPlanned
-                        ? 'RENCANA (PROYEK YANG AKAN DATANG)'
-                        : currentProject.status === 'berjalan'
-                        ? 'IN PROGRESS'
-                        : currentProject.status.toUpperCase()}
-                    </span>
-                    <span className="font-mono text-[10.5px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded border border-[#c5def2]">
-                      {effCode}
-                    </span>
+                    )}
                   </div>
 
-                  <h3 className="font-heading text-xl font-bold text-slate-900 leading-snug">
-                    {currentProject.nama_proyek}
-                  </h3>
-
-                  {/* Early-Warning & Lead Time Advantage Card */}
-                  {(isEarlyWarningProject || currentProject.lead_time_hari || currentProject.tanggal_mulai_rencana) && (
-                    <div className="mt-2.5 p-3.5 bg-gradient-to-r from-purple-50 via-indigo-50 to-blue-50 border border-purple-200/90 rounded-2xl shadow-xs space-y-2">
-                      <div className="flex items-center justify-between mb-1 flex-wrap gap-1">
-                        <span className="text-[11px] font-bold text-purple-900 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                          Lead Time Advantage (Hulu SiRUP / LPSE)
-                        </span>
-                        {currentProject.lead_time_hari !== undefined && currentProject.lead_time_hari !== null && (
-                          <span className="text-[10px] font-extrabold bg-purple-600 text-white px-2.5 py-0.5 rounded-full shadow-xs">
-                            +{currentProject.lead_time_hari} Hari Lebih Awal dr Google Maps
-                          </span>
-                        )}
+                  {/* Two Clean Callout Numbers */}
+                  <div className="grid grid-cols-2 gap-4 pt-2">
+                    <div>
+                      <div className="text-xl font-heading font-extrabold text-[#184C78] tabular-nums leading-tight">
+                        {leadTimeVal !== undefined && leadTimeVal !== null
+                          ? `±${Math.abs(leadTimeVal)} hari`
+                          : `Rp ${(currentProject.anggaran / 1000000000).toFixed(1)} M`}
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-700 bg-white/80 p-2.5 rounded-xl border border-purple-100/80">
-                        <div>
-                          <span className="text-slate-400 block text-[9.5px] font-medium">Kontrak LPSE Terbit:</span>
-                          <span className="font-semibold text-slate-800 font-mono text-[11px]">
-                            {currentProject.tanggal_kontrak_terbit || '-'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[9.5px] font-medium">Rencana Mobilisasi Fisik:</span>
-                          <span className="font-semibold text-purple-900 font-mono text-[11px]">
-                            {currentProject.tanggal_mulai_rencana || '-'}
-                          </span>
-                        </div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5">
+                        {leadTimeVal !== undefined && leadTimeVal !== null
+                          ? 'lebih awal dari Google Maps'
+                          : isAPBN
+                            ? 'APBN & APBD Lamongan'
+                            : 'total anggaran APBD'}
                       </div>
-                      {currentProject.radius_dampak_meter && (
-                        <div className="text-[10.5px] text-purple-900 flex items-center justify-between pt-0.5">
-                          <span className="text-slate-600 font-medium">Radius Dampak Lalu Lintas:</span>
-                          <span className="font-bold text-purple-900">±{currentProject.radius_dampak_meter} meter</span>
-                        </div>
-                      )}
-                      {currentProject.jalur_terdampak && Array.isArray(currentProject.jalur_terdampak) && currentProject.jalur_terdampak.length > 0 && (
-                        <div className="text-[10.5px] text-purple-900 pt-1 border-t border-purple-100">
-                          <span className="text-slate-600 font-medium">Ruas Jalan Terdampak: </span>
-                          <span className="font-semibold">{currentProject.jalur_terdampak.join(', ')}</span>
-                        </div>
-                      )}
                     </div>
-                  )}
-
-                  {/* Restrukturisasi Deskripsi Proyek: Ringkasan, Accordion Spesifikasi, & Info LPSE */}
-                  <div className="mt-2.5">
-                    <ProjectStructuredDescription
-                      deskripsi={currentProject.deskripsi}
-                      project={currentProject}
-                    />
+                    <div>
+                      <div className="text-xl font-heading font-extrabold text-[#184C78] tabular-nums leading-tight">
+                        {radiusVal
+                          ? `±${radiusVal} m`
+                          : `${currentProject.progres_persen}%`}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5">
+                        {radiusVal ? 'radius dampak lalu lintas' : 'realisasi fisik saat ini'}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Kredensial Khusus Akses Penanggung Jawab (Khusus Aparatur & Pimpinan - Poin 3) */}
+                {/* Dokumentasi Lapangan */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-3">
+                  <div>
+                    <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                      Dokumentasi lapangan
+                    </h4>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      Arsip foto kemajuan fisik dari {tech.instansi_penanggung_jawab}.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <div className="text-[10.5px] text-[#64748B]">Diunggah</div>
+                      <div className="text-xs font-bold text-[#0B1220] mt-0.5">
+                        {formatFullDateJakarta(latestDoc?.tanggal_unggah || currentProject.tanggal_mulai, 'Belum tersedia')}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10.5px] text-[#64748B]">Oleh</div>
+                      <div className="text-xs font-bold text-[#0B1220] mt-0.5 truncate" title={latestDoc?.diunggah_oleh || 'Aparatur Dinas & Tim Teknis Lapangan'}>
+                        {latestDoc?.diunggah_oleh || 'Aparatur Dinas & Tim Teknis Lapangan'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Two Action Sub-Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsGalleryModalOpen(true)}
+                      aria-label={`Lihat ${projectDocs.length} media`}
+                      className="flex items-center gap-2.5 p-3 rounded-2xl border border-[#DCE0E6] bg-white hover:bg-[#F8FAFC] hover:border-[#184C78]/30 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-[#EEF2F8] text-[#184C78] flex items-center justify-center shrink-0">
+                        <Layers className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-[#0B1220] truncate">
+                          Lihat {projectDocs.length} media
+                        </div>
+                        <div className="text-[10.5px] text-[#64748B] truncate">
+                          Foto pengerjaan
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                    </button>
+
+                    <a
+                      href={streetViewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2.5 p-3 rounded-2xl border border-[#DCE0E6] bg-white hover:bg-[#F8FAFC] hover:border-[#184C78]/30 transition-colors text-left"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-[#EEF2F8] text-[#184C78] flex items-center justify-center shrink-0">
+                        <Compass className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-[#0B1220] truncate">
+                          Street View 360°
+                        </div>
+                        <div className="text-[10.5px] text-[#64748B] truncate">
+                          {currentProject.distanceStr} dari lokasi Anda
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                    </a>
+                  </div>
+                </div>
+
+                {/* Kontrak & Penanggung Jawab */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-2.5">
+                  <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                    Kontrak &amp; penanggung jawab
+                  </h4>
+
+                  <div className="divide-y divide-[#EEF2F8] text-xs">
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Sumber dana</span>
+                      <span className="font-bold text-[#0B1220] text-right">{tech.sumber_dana}</span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0 inline-flex items-center gap-1">
+                        <span>No. kontrak LPSE</span>
+                        <Check className="w-3 h-3 text-[#176B39]" />
+                      </span>
+                      <span className="font-mono font-bold text-[#0B1220] text-right truncate max-w-[60%]" title={tech.nomor_kontrak_lpse}>
+                        {tech.nomor_kontrak_lpse}
+                      </span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Kontrak terbit</span>
+                      <span className="font-mono font-bold text-[#0B1220] text-right">
+                        {currentProject.tanggal_kontrak_terbit || '-'}
+                      </span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Mobilisasi fisik</span>
+                      <span className="font-mono font-bold text-[#0B1220] text-right">
+                        {currentProject.tanggal_mulai_rencana || currentProject.tanggal_mulai || '-'}
+                      </span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Kontraktor</span>
+                      <span className="font-bold text-[#0B1220] text-right">{tech.kontraktor_pelaksana}</span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Pengawas</span>
+                      <span className="font-bold text-[#0B1220] text-right">{tech.konsultan_pengawas}</span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">PPK</span>
+                      <span className="font-bold text-[#0B1220] text-right">{tech.pejabat_pembuat_komitmen}</span>
+                    </div>
+                    <div className="py-2 flex items-start justify-between gap-3">
+                      <span className="text-[#64748B] shrink-0">Site manager</span>
+                      <span className="font-bold text-[#0B1220] text-right">{tech.kepala_mandor}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kredensial Khusus Akses Penanggung Jawab (Khusus Aparatur & Pimpinan) */}
                 {isAparatur && (
-                  <div className="p-3.5 bg-gradient-to-r from-[#184C78]/5 via-[#184C78]/10 to-amber-500/10 border border-[#184C78]/25 rounded-2xl space-y-2">
+                  <div className="p-3.5 bg-[#F8FAFC] border border-[#DCE0E6] rounded-2xl space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-[#184C78] text-xs">
                         <Key className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Kredensial Akses Lapangan (Otorisasi Resmi)</span>
+                        <span>Kredensial Akses Lapangan</span>
                       </div>
-                      <span className="text-[9.5px] bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full font-bold border border-[#c5def2]">
-                        Khusus Aparatur &amp; Pimpinan
+                      <span className="text-[9.5px] bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full font-semibold">
+                        Khusus Aparatur
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-slate-600">
-                      Gunakan kode proyek dan password PIN mandor ini untuk koordinasi resmi pelaporan progres lapangan.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200">
                         <div>
                           <div className="text-[9.5px] text-slate-400 font-bold uppercase">Kode Proyek</div>
                           <div className="font-mono font-bold text-xs text-[#184C78] mt-0.5">{effCode}</div>
@@ -2754,25 +2783,25 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyText(effCode, `Kode Proyek ${effCode}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] rounded-md border border-[#c5def2] flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2 py-1 text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] rounded-md flex items-center gap-1 cursor-pointer"
                           title="Salin Kode Proyek"
                         >
                           <Copy className="w-3 h-3" />
                           <span>Salin</span>
                         </button>
                       </div>
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-amber-200 shadow-2xs">
+                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-amber-200">
                         <div>
                           <div className="text-[9.5px] text-amber-700 font-bold uppercase flex items-center gap-1">
                             <Lock className="w-2.5 h-2.5" />
-                            <span>Password / PIN Mandor</span>
+                            <span>PIN Mandor</span>
                           </div>
                           <div className="font-mono font-bold text-xs text-amber-900 mt-0.5">{effPin}</div>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopyText(effPin, `Password PJ ${effPin}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2 py-1 text-[10px] font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-md flex items-center gap-1 cursor-pointer"
                           title="Salin Password Akses Lapangan"
                         >
                           <Copy className="w-3 h-3" />
@@ -2783,144 +2812,102 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   </div>
                 )}
 
-                {/* Metric Boxes */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
-                      Total Anggaran
-                    </span>
-                    <div className="font-heading text-lg font-extrabold text-[#184C78]">
-                      Rp {(currentProject.anggaran / 1000000000).toFixed(1)} M
-                    </div>
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full inline-block mt-1">
-                      {isAPBN ? 'APBN & APBD Lamongan' : 'APBD Kab. Lamongan'}
-                    </span>
-                  </div>
-
-                  <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">
-                      Progres Lapangan
-                    </span>
-                    <div className="font-heading text-lg font-extrabold text-emerald-600">
+                {/* Progres Proyek */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                      Progres proyek
+                    </h4>
+                    <span className="text-lg font-heading font-extrabold text-[#184C78] tabular-nums">
                       {currentProject.progres_persen}%
-                    </div>
-                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-1">
-                      Sesuai Jadwal
                     </span>
                   </div>
-                </div>
 
-                {/* Progress Bar */}
-                <div>
-                  <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span className="text-slate-600">Realisasi Fisik Proyek</span>
-                    <span className="text-[#184C78] font-bold">{currentProject.progres_persen}%</span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                  <div className="h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-[#2563EB] to-[#184C78] rounded-full transition-all duration-500"
+                      className="h-full bg-[#184C78] rounded-full transition-all duration-500"
                       style={{ width: `${currentProject.progres_persen}%` }}
                     />
                   </div>
-                </div>
 
-                {/* Contractor Contact Button & Follow/Save Button */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => alert(`Hotline Pengawas Proyek: +62 (322) 321-450 (Dinas Bina Marga & Cipta Karya Lamongan)`)}
-                  className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-black text-white rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>+62 (322) 321-450 • Hubungi PPK</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isTogglingFollow}
-                  onClick={(e) => handleToggleFollow(currentProject.id, e)}
-                  className={`px-3.5 py-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-                    subscribedIds.includes(currentProject.id)
-                      ? 'border-[#176B39]/25 bg-[#DFF5E4] text-[#176B39]'
-                      : 'border-[rgba(11,18,32,0.12)] bg-[#EEF2F8] text-[#184C78] hover:bg-[#EBF4FB]'
-                  } ${isTogglingFollow ? 'opacity-60 cursor-wait' : ''}`}
-                  title={subscribedIds.includes(currentProject.id) ? 'Berhenti mengikuti proyek ini' : 'Ikuti & simpan proyek ini'}
-                >
-                  <Bookmark
-                    className={`w-3.5 h-3.5 ${subscribedIds.includes(currentProject.id) ? 'fill-[#176B39]' : ''}`}
-                  />
-                  <span>{subscribedIds.includes(currentProject.id) ? 'Mengikuti' : 'Ikuti'}</span>
-                </button>
-              </div>
-
-              {/* Key Milestones Timeline */}
-              <div>
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
-                  Tahapan & Milestone Pelaksanaan
-                </h4>
-                <div className="space-y-2.5 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                  {currentProject.milestones?.map((step, idx) => (
-                    <div key={idx} className="flex items-start gap-3 relative">
-                      <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 z-10 border-2 ${
-                          step.status === 'completed'
-                            ? 'bg-emerald-500 border-white text-white'
-                            : step.status === 'current'
-                            ? 'bg-[#2563EB] border-white text-white shadow-xs'
-                            : 'bg-white border-slate-300 text-slate-400'
-                        }`}
-                      >
-                        {step.status === 'completed' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <span className="text-[10px] font-bold">{idx + 1}</span>
-                        )}
-                      </div>
-
-                      <div
-                        className={`flex-1 p-2.5 rounded-xl border text-xs ${
-                          step.status === 'current'
-                            ? 'bg-blue-50/70 border-blue-200 shadow-2xs'
-                            : 'bg-white border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-bold mb-0.5">
-                          <span className={step.status === 'current' ? 'text-[#184C78]' : 'text-slate-700'}>
-                            {step.title}
+                  {currentProject.milestones && currentProject.milestones.length > 0 && (
+                    <div className="divide-y divide-[#EEF2F8] pt-1">
+                      {currentProject.milestones.map((step, idx) => (
+                        <div key={idx} className="py-2 flex items-center justify-between gap-3 text-xs">
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${step.status === 'completed'
+                                ? 'bg-[#176B39]'
+                                : step.status === 'current'
+                                  ? 'bg-[#184C78]'
+                                  : 'bg-[#CBD5E1]'
+                                }`}
+                            />
+                            <span
+                              className={`truncate ${step.status === 'current'
+                                ? 'font-bold text-[#0B1220]'
+                                : step.status === 'completed'
+                                  ? 'font-semibold text-[#1E293B]'
+                                  : 'text-[#64748B]'
+                                }`}
+                            >
+                              {step.title}
+                            </span>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-normal">{step.date}</span>
+                          <span className="text-[11px] text-[#64748B] shrink-0 tabular-nums">
+                            {step.status === 'completed'
+                              ? `selesai · ${step.date}`
+                              : step.status === 'current'
+                                ? 'sedang berjalan'
+                                : step.date}
+                          </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">{step.note}</p>
-                      </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                </div>
+
+                {/* Footer Action Buttons */}
+                <div className="space-y-2.5 pt-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => alert(`Hotline Pengawas Proyek: +62 (322) 321-450 (Dinas Bina Marga & Cipta Karya Lamongan)`)}
+                      className="flex-1 py-2.5 px-4 bg-[#184C78] hover:bg-[#12395b] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <span>Hubungi PPK</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isTogglingFollow}
+                      onClick={(e) => handleToggleFollow(currentProject.id, e)}
+                      className={`px-4 py-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${subscribedIds.includes(currentProject.id)
+                        ? 'border-[#176B39]/30 bg-[#DFF5E4] text-[#176B39]'
+                        : 'border-[#DCE0E6] bg-white text-[#0B1220] hover:bg-[#F8FAFC]'
+                        } ${isTogglingFollow ? 'opacity-60 cursor-wait' : ''}`}
+                      title={subscribedIds.includes(currentProject.id) ? 'Berhenti mengikuti proyek ini' : 'Ikuti & simpan proyek ini'}
+                    >
+                      <Bookmark
+                        className={`w-3.5 h-3.5 ${subscribedIds.includes(currentProject.id) ? 'fill-[#176B39]' : ''}`}
+                      />
+                      <span>{subscribedIds.includes(currentProject.id) ? 'Mengikuti' : 'Ikuti'}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenAIRoute(currentProject.nama_proyek, currentProject)}
+                    className="w-full py-2.5 px-3 bg-white hover:bg-[#F8FAFC] text-[#184C78] border border-[#DCE0E6] rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <span>Cari rute alternatif</span>
+                  </button>
+
+                  <p className="text-[11px] text-[#64748B] pt-1">
+                    Telepon PPK: +62 (322) 321-450
+                  </p>
                 </div>
               </div>
-
-              {/* Action Buttons: Tab Switcher & AI Alternative Route */}
-              <div className="space-y-2 pt-2 border-t border-slate-200">
-                <button
-                  onClick={() => {
-                    setDetailTab('transparansi');
-                    if (drawerBodyRef.current) {
-                      drawerBodyRef.current.scrollTop = 0;
-                    }
-                  }}
-                  className="w-full py-2.5 bg-[#184C78] hover:bg-[#0f3252] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>{isAPBN ? 'Buka Transparansi APBN / APBD & Kontrak' : 'Buka Transparansi APBD & Kontrak'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  onClick={() => onOpenAIRoute(currentProject.nama_proyek, currentProject)}
-                  className="w-full py-2 px-3 bg-gradient-to-r from-[#6D28D9] to-[#184C78] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer hover:shadow-sm"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Cari Rute Alternatif AI untuk Proyek Ini</span>
-                </button>
-              </div>
-            </div>
             );
           })()}
 
@@ -2932,588 +2919,600 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
               currentProject.id === 15 ||
               currentProject.id === 24 ||
               currentProject.id === 35;
+            const tech = getProjectTechnicalDetails(currentProject);
+            const paguMiliar = (currentProject.anggaran / 1000000000).toFixed(2);
+            const kontrakMiliar = ((currentProject.anggaran * 0.94) / 1000000000).toFixed(2);
+            const realisasiMiliar = (((currentProject.anggaran * currentProject.progres_persen) / 100) / 1000000000).toFixed(2);
 
             return (
-              <div ref={drawerBodyRef} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin animate-fade-in text-xs">
-                <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4">
-                  <h4 className="font-heading text-sm font-bold text-[#184C78] mb-1">
-                    Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
-                  </h4>
-                  <p className="text-slate-600 text-[11px] mb-3">
-                    Transparansi penggunaan anggaran {isAPBN ? 'APBN Kementerian PUPR & APBD Kab. Lamongan' : `APBD Kabupaten Lamongan Tahun Anggaran ${getJakartaYear()}`}.
-                  </p>
+              <div ref={drawerBodyRef} className="flex-1 overflow-y-auto px-4 sm:px-5 py-5 space-y-6 scrollbar-thin animate-fade-in text-xs bg-white">
+                {/* Section 1: Rincian Anggaran & Efisiensi LPSE */}
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="font-heading text-base font-bold text-[#0B1220] leading-snug">
+                      Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
+                    </h4>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      {isAPBN
+                        ? `APBN Kementerian PUPR & APBD Kab. Lamongan · Tahun Anggaran ${getJakartaYear()}`
+                        : `APBD Kabupaten Lamongan · Tahun Anggaran ${getJakartaYear()}`}
+                    </p>
+                  </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between py-1 border-b border-blue-100">
-                    <span className="text-slate-500">Pagu Anggaran Awal</span>
-                    <span className="font-bold text-slate-800">Rp {(currentProject.anggaran / 1000000000).toFixed(2)} Miliar</span>
+                  <div className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#525C6D]">Pagu anggaran awal</span>
+                        <span className="font-bold text-[#0B1220] tabular-nums">Rp {paguMiliar} Miliar</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                        <div className="h-full rounded-full bg-[#CBD5E1]" style={{ width: '100%' }} />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#525C6D]">Nilai kontrak terkoreksi</span>
+                        <span className="font-bold text-[#0B1220] tabular-nums">Rp {kontrakMiliar} Miliar</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                        <div className="h-full rounded-full bg-[#184C78]" style={{ width: '94%' }} />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#525C6D]">Realisasi pembayaran tahap ini ({currentProject.progres_persen}%)</span>
+                        <span className="font-bold text-[#0B1220] tabular-nums">Rp {realisasiMiliar} Miliar</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#176B39] transition-all duration-500"
+                          style={{ width: `${Math.min(100, Math.max(0, currentProject.progres_persen))}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between py-1 border-b border-blue-100">
-                    <span className="text-slate-500">Nilai Kontrak Terkoreksi</span>
-                    <span className="font-bold text-[#184C78]">Rp {((currentProject.anggaran * 0.94) / 1000000000).toFixed(2)} Miliar</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1 border-b border-blue-100">
-                    <span className="text-slate-500">Realisasi Pembayaran Tahap Ini</span>
-                    <span className="font-bold text-emerald-600">
-                      Rp {((currentProject.anggaran * currentProject.progres_persen / 100) / 1000000000).toFixed(2)} Miliar ({currentProject.progres_persen}%)
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-slate-500">Efisiensi Penghematan Dana</span>
-                    <span className="font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">
-                      Hemat 6.0% (Tender Terbuka)
-                    </span>
+
+                  <div className="pt-3 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
+                    <span className="text-[#525C6D]">Efisiensi lewat tender terbuka</span>
+                    <span className="font-bold text-[#176B39]">Hemat 6.0%</span>
                   </div>
                 </div>
-              </div>
 
-              {/* Tim Pelaksana & Kontraktor (100% Real LPSE & Berita Acara Lapangan) */}
-              {(() => {
-                const tech = getProjectTechnicalDetails(currentProject);
-                return (
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-heading text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Penyedia Jasa &amp; Tim Teknis Lapangan
-                      </h4>
-                      <span className="text-[9.5px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200">
-                        ✓ Terverifikasi LPSE
+                {/* Section 2: Penyedia jasa & tim teknis */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-3">
+                  <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                    Penyedia jasa &amp; tim teknis
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Kontraktor pelaksana</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.kontraktor_pelaksana}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Konsultan pengawas</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.konsultan_pengawas}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Kepala mandor / site manager</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.kepala_mandor}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Pejabat Pembuat Komitmen (PPK)</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.pejabat_pembuat_komitmen}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Instansi penanggung jawab</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.instansi_penanggung_jawab}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#64748B] block">Nomor kontrak LPSE</span>
+                      <span className="font-mono font-bold text-[#0B1220] mt-0.5 block break-all">{tech.nomor_kontrak_lpse}</span>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-[11px] text-[#64748B] block">Sumber pembiayaan</span>
+                      <span className="font-bold text-[#0B1220] mt-0.5 block">{tech.sumber_dana}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 3: Legalitas & sertifikasi teknis */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-2.5">
+                  <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                    Legalitas &amp; sertifikasi teknis
+                  </h4>
+                  <div className="divide-y divide-[#EEF2F8] text-xs">
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <span className="text-[#525C6D]">Dokumen Amdal / UKL-UPL</span>
+                      <span className="text-[#176B39] font-semibold inline-flex items-center gap-1 shrink-0">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Terverifikasi DLH</span>
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                      <div>
-                        <span className="text-slate-400 block">Kontraktor Pelaksana:</span>
-                        <span className="font-bold text-slate-800">{tech.kontraktor_pelaksana}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Konsultan Pengawas:</span>
-                        <span className="font-bold text-slate-800">{tech.konsultan_pengawas}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Kepala Mandor / Site Manager:</span>
-                        <span className="font-bold text-[#184C78]">{tech.kepala_mandor}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Pejabat Pembuat Komitmen (PPK):</span>
-                        <span className="font-bold text-slate-800">{tech.pejabat_pembuat_komitmen}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Instansi Penanggung Jawab:</span>
-                        <span className="font-bold text-slate-800">{tech.instansi_penanggung_jawab}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Nomor Kontrak LPSE:</span>
-                        <span className="font-mono text-slate-700">{tech.nomor_kontrak_lpse}</span>
-                      </div>
-                      <div className="sm:col-span-2 pt-1 border-t border-slate-200/70">
-                        <span className="text-slate-400 block">Sumber Pembiayaan:</span>
-                        <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] inline-block mt-0.5">
-                          {tech.sumber_dana}
-                        </span>
-                      </div>
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <span className="text-[#525C6D]">Surat Perintah Mulai Kerja (SPMK)</span>
+                      <span className="text-[#0B1220] font-bold shrink-0">
+                        {formatFullDateJakarta(currentProject.tanggal_mulai, 'Belum ditetapkan')}
+                      </span>
+                    </div>
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <span className="text-[#525C6D]">Uji tekan mutu beton / aspal</span>
+                      <span className="text-[#176B39] font-semibold inline-flex items-center gap-1 shrink-0">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Lolos Lab PU</span>
+                      </span>
                     </div>
                   </div>
-                );
-              })()}
-
-              {/* Dokumen Teknis & Perizinan */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
-                <h4 className="font-heading text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Legalitas & Sertifikasi Teknis
-                </h4>
-                <div className="space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Dokumen Amdal / UKL-UPL</span>
-                    <span className="text-emerald-600 font-bold flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> Terverifikasi DLH
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Surat Perintah Mulai Kerja (SPMK)</span>
-                    <span className="text-slate-800 font-semibold">
-                      {formatFullDateJakarta(currentProject.tanggal_mulai, 'Belum ditetapkan')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Uji Tekan Mutu Beton / Aspal</span>
-                    <span className="text-emerald-600 font-bold flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> Lolos Lab PU
-                    </span>
-                  </div>
                 </div>
-              </div>
 
-              <button
-                onClick={() => {
-                  setDetailTab('ringkasan');
-                  if (drawerBodyRef.current) {
-                    drawerBodyRef.current.scrollTop = 0;
-                  }
-                }}
-                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
-              >
-                Kembali ke Ringkasan Proyek
-              </button>
-            </div>
-          );
-        })()}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailTab('ringkasan');
+                    if (drawerBodyRef.current) {
+                      drawerBodyRef.current.scrollTop = 0;
+                    }
+                  }}
+                  className="w-full py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white font-bold rounded-full text-xs transition-colors cursor-pointer"
+                >
+                  ← Kembali ke Ringkasan Proyek
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Tab 3: Form Aduan Warga (Lapor Langsung dari Sidebar) */}
-          {detailTab === 'aduan' && (
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin animate-fade-in text-xs">
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-amber-800 text-[11px] leading-relaxed">
-                  Laporkan kendala lapangan, keterlambatan fisik, atau gangguan akses lalu lintas pada proyek ini. Laporan Anda langsung diteruskan ke PPK dinas terkait.
-                </p>
-              </div>
+                                              {detailTab === 'aduan' && (
+                                                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin animate-fade-in text-xs">
+                                                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5">
+                                                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                                    <p className="text-amber-800 text-[11px] leading-relaxed">
+                                                      Laporkan kendala lapangan, keterlambatan fisik, atau gangguan akses lalu lintas pada proyek ini. Laporan Anda langsung diteruskan ke PPK dinas terkait.
+                                                    </p>
+                                                  </div>
 
-              {reportSent ? (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2 animate-fade-in">
-                  <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
-                    <Check className="w-5 h-5" />
-                  </div>
-                  <h4 className="font-bold text-emerald-800 text-sm">Aduan Berhasil Terkirim!</h4>
-                  <p className="text-emerald-700 text-[11px]">
-                    Laporan telah dicatat ke sistem dan tiket pelacakan telah diterbitkan untuk tim pengawas lapangan.
-                  </p>
-                </div>
-              ) : (() => {
-                let existingReportInMap: any = null;
-                try {
-                  const saved = localStorage.getItem('civictrack_submitted_reports');
-                  if (saved) {
-                    const list = JSON.parse(saved);
-                    existingReportInMap = list.find((item: any) => item.proyek_id === currentProject.id) || null;
-                  }
-                } catch {}
+                                                  {reportSent ? (
+                                                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2 animate-fade-in">
+                                                      <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
+                                                        <Check className="w-5 h-5" />
+                                                      </div>
+                                                      <h4 className="font-bold text-emerald-800 text-sm">Aduan Berhasil Terkirim!</h4>
+                                                      <p className="text-emerald-700 text-[11px]">
+                                                        Laporan telah dicatat ke sistem dan tiket pelacakan telah diterbitkan untuk tim pengawas lapangan.
+                                                      </p>
+                                                    </div>
+                                                  ) : (() => {
+                                                    let existingReportInMap: any = null;
+                                                    try {
+                                                      const saved = localStorage.getItem('civictrack_submitted_reports');
+                                                      if (saved) {
+                                                        const list = JSON.parse(saved);
+                                                        existingReportInMap = list.find((item: any) => item.proyek_id === currentProject.id) || null;
+                                                      }
+                                                    } catch { }
 
-                if (existingReportInMap) {
-                  return (
-                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2">
-                      <div className="font-bold text-amber-900 flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Anda Sudah Mengajukan Aduan Pada Proyek Ini</span>
-                      </div>
-                      <p className="text-amber-800 text-[11px]">
-                        Judul Aduan: <strong>"{existingReportInMap.judul}"</strong>
-                      </p>
-                      <p className="text-[#6C757D] text-[11px] leading-relaxed">
-                        Setiap warga hanya diperkenankan memiliki 1 pengaduan aktif per proyek. Silakan buka Dashboard Warga untuk melihat tindak lanjut atau mengedit pengaduan Anda sebelum ditanggapi oleh dinas.
-                      </p>
-                    </div>
-                  );
-                }
+                                                    if (existingReportInMap) {
+                                                      return (
+                                                        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2">
+                                                          <div className="font-bold text-amber-900 flex items-center gap-2">
+                                                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                                                            <span>Anda Sudah Mengajukan Aduan Pada Proyek Ini</span>
+                                                          </div>
+                                                          <p className="text-amber-800 text-[11px]">
+                                                            Judul Aduan: <strong>"{existingReportInMap.judul}"</strong>
+                                                          </p>
+                                                          <p className="text-[#6C757D] text-[11px] leading-relaxed">
+                                                            Setiap warga hanya diperkenankan memiliki 1 pengaduan aktif per proyek. Silakan buka Dashboard Warga untuk melihat tindak lanjut atau mengedit pengaduan Anda sebelum ditanggapi oleh dinas.
+                                                          </p>
+                                                        </div>
+                                                      );
+                                                    }
 
-                return (
-                <form onSubmit={handleReportSubmit} className="space-y-3">
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">Kategori Aduan</label>
-                    <select
-                      value={reportCategory}
-                      onChange={(e) => setReportCategory(e.target.value)}
-                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
-                    >
-                      <option value="keterlambatan">Keterlambatan Pengerjaan Fisik</option>
-                      <option value="kerusakan">Jalan Rusak / Kualitas Aspal Buruk</option>
-                      <option value="lalu_lintas">Kemacetan / Pengalihan Rute Terganggu</option>
-                      <option value="debu">Debu &amp; Dampak Lingkungan Warga</option>
-                    </select>
-                  </div>
+                                                    return (
+                                                      <form onSubmit={handleReportSubmit} className="space-y-3">
+                                                        <div>
+                                                          <label className="font-bold text-slate-700 block mb-1">Kategori Aduan</label>
+                                                          <select
+                                                            value={reportCategory}
+                                                            onChange={(e) => setReportCategory(e.target.value)}
+                                                            className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
+                                                          >
+                                                            <option value="keterlambatan">Keterlambatan Pengerjaan Fisik</option>
+                                                            <option value="kerusakan">Jalan Rusak / Kualitas Aspal Buruk</option>
+                                                            <option value="lalu_lintas">Kemacetan / Pengalihan Rute Terganggu</option>
+                                                            <option value="debu">Debu &amp; Dampak Lingkungan Warga</option>
+                                                          </select>
+                                                        </div>
 
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">Judul Laporan</label>
-                    <input
-                      type="text"
-                      required
-                      value={reportTitle}
-                      onChange={(e) => setReportTitle(e.target.value)}
-                      placeholder="Contoh: Aspal bergelombang di km 2"
-                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
+                                                        <div>
+                                                          <label className="font-bold text-slate-700 block mb-1">Judul Laporan</label>
+                                                          <input
+                                                            type="text"
+                                                            required
+                                                            value={reportTitle}
+                                                            onChange={(e) => setReportTitle(e.target.value)}
+                                                            placeholder="Contoh: Aspal bergelombang di km 2"
+                                                            className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#2563EB]"
+                                                          />
+                                                        </div>
 
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">Detail Keterangan</label>
-                    <textarea
-                      required
-                      rows={4}
-                      value={reportDesc}
-                      onChange={(e) => setReportDesc(e.target.value)}
-                      placeholder="Jelaskan kondisi riil lapangan secara singkat dan jelas..."
-                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
+                                                        <div>
+                                                          <label className="font-bold text-slate-700 block mb-1">Detail Keterangan</label>
+                                                          <textarea
+                                                            required
+                                                            rows={4}
+                                                            value={reportDesc}
+                                                            onChange={(e) => setReportDesc(e.target.value)}
+                                                            placeholder="Jelaskan kondisi riil lapangan secara singkat dan jelas..."
+                                                            className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#2563EB]"
+                                                          />
+                                                        </div>
 
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 bg-[#184C78] hover:bg-[#0f3252] text-white rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Kirimkan Aduan ke Dinas</span>
-                  </button>
-                </form>
-              ); })()}
-            </div>
-          )}
-        </aside>
+                                                        <button
+                                                          type="submit"
+                                                          className="w-full py-2.5 bg-[#184C78] hover:bg-[#0f3252] text-white rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                                                        >
+                                                          <Send className="w-3.5 h-3.5" />
+                                                          <span>Kirimkan Aduan ke Dinas</span>
+                                                        </button>
+                                                      </form>
+                                                    );
+                                                  })()}
+                                                </div>
+                                              )}
+                                            </aside>
 
-        {/* ── FLOATING MAP CONTROLS (RIGHT CORNER) ── */}
-        {/* Dynamically shifts left when detail drawer is open so it's always accessible! */}
-        <div
-          className={`absolute bottom-5 z-[1000] flex flex-col gap-2 transition-all duration-500 ${
-            isDetailPanelOpen
-              ? 'right-4 sm:right-[500px] xl:right-[560px]'
-              : 'right-4'
-          }`}
-        >
-          {/* Fokus Seluruh Wilayah Kab. Lamongan (27 Kecamatan) */}
-          <button
-            onClick={handleFitAllLamongan}
-            className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-[#184C78] hover:text-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-all active:scale-95 cursor-pointer group"
-            title="Tampilkan Seluruh Wilayah Kab. Lamongan (27 Kecamatan)"
-          >
-            <Compass className="w-4 h-4 group-hover:rotate-45 transition-transform" />
-          </button>
+                                            {/* ── FLOATING MAP CONTROLS (RIGHT CORNER) ── */}
+                                            {/* Dynamically shifts left when detail drawer is open so it's always accessible! */}
+                                            <div
+                                              className={`absolute bottom-5 z-[1000] flex flex-col gap-2 transition-all duration-500 ${isDetailPanelOpen
+                                                ? 'right-4 sm:right-[500px] xl:right-[560px]'
+                                                : 'right-4'
+                                                }`}
+                                            >
+                                              {/* Fokus Seluruh Wilayah Kab. Lamongan (27 Kecamatan) */}
+                                              <button
+                                                onClick={handleFitAllLamongan}
+                                                className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-[#184C78] hover:text-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-all active:scale-95 cursor-pointer group"
+                                                title="Tampilkan Seluruh Wilayah Kab. Lamongan (27 Kecamatan)"
+                                              >
+                                                <Compass className="w-4 h-4 group-hover:rotate-45 transition-transform" />
+                                              </button>
 
-          {/* Toggle Satellite / Standard Layer */}
-          <button
-            onClick={() => setActiveLayer(activeLayer === 'standard' ? 'satellite' : 'standard')}
-            className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${
-              activeLayer === 'satellite'
-                ? 'bg-[#184C78] text-white border-[#184C78]'
-                : 'bg-white/95 backdrop-blur-md hover:bg-white text-[#184C78] border-slate-200/90'
-            }`}
-            title="Ganti Layer Peta (Standard / Satelit)"
-          >
-            <Layers className="w-4 h-4" />
-          </button>
+                                              {/* Toggle Satellite / Standard Layer */}
+                                              <button
+                                                onClick={() => setActiveLayer(activeLayer === 'standard' ? 'satellite' : 'standard')}
+                                                className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${activeLayer === 'satellite'
+                                                  ? 'bg-[#184C78] text-white border-[#184C78]'
+                                                  : 'bg-white/95 backdrop-blur-md hover:bg-white text-[#184C78] border-slate-200/90'
+                                                  }`}
+                                                title="Ganti Layer Peta (Standard / Satelit)"
+                                              >
+                                                <Layers className="w-4 h-4" />
+                                              </button>
 
-          {/* Toggle District Boundary Polygons */}
-          <button
-            onClick={() => setShowBoundaryPolygons(!showBoundaryPolygons)}
-            className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${
-              showBoundaryPolygons
-                ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                : 'bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 border-slate-200/90'
-            }`}
-            title="Tampilkan / Sembunyikan Poligon Batas Kecamatan"
-          >
-            <Building2 className="w-4 h-4" />
-          </button>
+                                              {/* Toggle District Boundary Polygons */}
+                                              <button
+                                                onClick={() => setShowBoundaryPolygons(!showBoundaryPolygons)}
+                                                className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${showBoundaryPolygons
+                                                  ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                                                  : 'bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 border-slate-200/90'
+                                                  }`}
+                                                title="Tampilkan / Sembunyikan Poligon Batas Kecamatan"
+                                              >
+                                                <Building2 className="w-4 h-4" />
+                                              </button>
 
-          {/* My Location (GPS) */}
-          <button
-            onClick={handleCenterUserLocation}
-            className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-transform active:scale-95 cursor-pointer"
-            title="Pusatkan ke Lokasi Saya (GPS)"
-          >
-            <Navigation className="w-4 h-4 text-[#2563EB]" />
-          </button>
+                                              {/* My Location (GPS) */}
+                                              <button
+                                                onClick={handleCenterUserLocation}
+                                                className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-transform active:scale-95 cursor-pointer"
+                                                title="Pusatkan ke Lokasi Saya (GPS)"
+                                              >
+                                                <Navigation className="w-4 h-4 text-[#2563EB]" />
+                                              </button>
 
-          {/* Zoom In & Out */}
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-md flex flex-col overflow-hidden">
-            <button
-              onClick={handleZoomIn}
-              className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors border-b border-slate-100 cursor-pointer"
-              title="Perbesar Peta"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleZoomOut}
-              className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Perkecil Peta"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+                                              {/* Zoom In & Out */}
+                                              <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-md flex flex-col overflow-hidden">
+                                                <button
+                                                  onClick={handleZoomIn}
+                                                  className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors border-b border-slate-100 cursor-pointer"
+                                                  title="Perbesar Peta"
+                                                >
+                                                  <Plus className="w-4 h-4" />
+                                                </button>
+                                                <button
+                                                  onClick={handleZoomOut}
+                                                  className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors cursor-pointer"
+                                                  title="Perkecil Peta"
+                                                >
+                                                  <Minus className="w-4 h-4" />
+                                                </button>
+                                              </div>
+                                            </div>
+                                          </div>
 
-      {/* MODAL GALERI & REKAP KESELURUHAN DOKUMENTASI PUBLIK (FOTO & VIDEO) */}
-      {isGalleryModalOpen && currentProject && (() => {
-        const allDocs = getAllProjectDocumentation(currentProject.id, currentProject.nama_proyek, currentProject.foto_url);
-        const filteredDocs = allDocs.filter((doc) => {
-          if (galleryFilter === 'foto') return doc.tipe_file !== 'video';
-          if (galleryFilter === 'video') return doc.tipe_file === 'video';
-          return true;
-        });
-        const photoCount = allDocs.filter((d) => d.tipe_file !== 'video').length;
-        const videoCount = allDocs.filter((d) => d.tipe_file === 'video').length;
+                                          {/* MODAL GALERI & REKAP KESELURUHAN DOKUMENTASI PUBLIK (FOTO & VIDEO) */}
+                                          {isGalleryModalOpen && currentProject && (() => {
+                                            const allDocs = getAllProjectDocumentation(currentProject.id, currentProject.nama_proyek, currentProject.foto_url);
+                                            const filteredDocs = allDocs.filter((doc) => {
+                                              if (galleryFilter === 'foto') return doc.tipe_file !== 'video';
+                                              if (galleryFilter === 'video') return doc.tipe_file === 'video';
+                                              return true;
+                                            });
+                                            const photoCount = allDocs.filter((d) => d.tipe_file !== 'video').length;
+                                            const videoCount = allDocs.filter((d) => d.tipe_file === 'video').length;
 
-        return (
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-            onClick={() => setIsGalleryModalOpen(false)}
-          >
-            <div
-              className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="bg-gradient-to-r from-[#184C78] via-[#1f5f96] to-[#2980B9] text-white p-4 sm:p-5 flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="bg-white/20 backdrop-blur-md text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 border border-white/20">
-                      <Radio className="w-2.5 h-2.5 text-emerald-300 animate-pulse" />
-                      Rekap Publik Transparan
-                    </span>
-                    <span className="text-[11px] text-blue-100 font-medium">
-                      Total {allDocs.length} Media Terarsip
-                    </span>
-                  </div>
-                  <h3 className="font-heading font-bold text-base sm:text-lg text-white leading-snug">
-                    {currentProject.nama_proyek}
-                  </h3>
-                  <p className="text-xs text-blue-100/90 flex items-center gap-1.5">
-                    <span>Arsip Keseluruhan Dokumentasi Lapangan (Foto & Video)</span>
-                    <span>&bull;</span>
-                    <span>{currentProject.nama_wilayah || 'Kabupaten Lamongan'}</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsGalleryModalOpen(false)}
-                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                  title="Tutup (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+                                            return (
+                                              <div
+                                                className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in"
+                                                onClick={() => setIsGalleryModalOpen(false)}
+                                              >
+                                                <div
+                                                  className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200"
+                                                  onClick={(e) => e.stopPropagation()}
+                                                >
+                                                  {/* Modal Header */}
+                                                  <div className="bg-gradient-to-r from-[#184C78] via-[#1f5f96] to-[#2980B9] text-white p-4 sm:p-5 flex items-start justify-between gap-4">
+                                                    <div className="space-y-1">
+                                                      <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="bg-white/20 backdrop-blur-md text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1 border border-white/20">
+                                                          <Radio className="w-2.5 h-2.5 text-emerald-300 animate-pulse" />
+                                                          Rekap Publik Transparan
+                                                        </span>
+                                                        <span className="text-[11px] text-blue-100 font-medium">
+                                                          Total {allDocs.length} Media Terarsip
+                                                        </span>
+                                                      </div>
+                                                      <h3 className="font-heading font-bold text-base sm:text-lg text-white leading-snug">
+                                                        {currentProject.nama_proyek}
+                                                      </h3>
+                                                      <p className="text-xs text-blue-100/90 flex items-center gap-1.5">
+                                                        <span>Arsip Keseluruhan Dokumentasi Lapangan (Foto & Video)</span>
+                                                        <span>&bull;</span>
+                                                        <span>{currentProject.nama_wilayah || 'Kabupaten Lamongan'}</span>
+                                                      </p>
+                                                    </div>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setIsGalleryModalOpen(false)}
+                                                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                                                      title="Tutup (Esc)"
+                                                    >
+                                                      <X className="w-5 h-5" />
+                                                    </button>
+                                                  </div>
 
-              {/* Filter Tabs & Quick Actions */}
-              <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('semua')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      galleryFilter === 'semua'
-                        ? 'bg-[#184C78] text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Semua ({allDocs.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('foto')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      galleryFilter === 'foto'
-                        ? 'bg-[#184C78] text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                    }`}
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>Foto ({photoCount})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('video')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      galleryFilter === 'video'
-                        ? 'bg-[#184C78] text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                    }`}
-                  >
-                    <Film className="w-3.5 h-3.5" />
-                    <span>Video ({videoCount})</span>
-                  </button>
-                </div>
+                                                  {/* Filter Tabs & Quick Actions */}
+                                                  <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setGalleryFilter('semua')}
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${galleryFilter === 'semua'
+                                                          ? 'bg-[#184C78] text-white shadow-xs'
+                                                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                                          }`}
+                                                      >
+                                                        <Layers className="w-3.5 h-3.5" />
+                                                        <span>Semua ({allDocs.length})</span>
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setGalleryFilter('foto')}
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${galleryFilter === 'foto'
+                                                          ? 'bg-[#184C78] text-white shadow-xs'
+                                                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                                          }`}
+                                                      >
+                                                        <Camera className="w-3.5 h-3.5" />
+                                                        <span>Foto ({photoCount})</span>
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setGalleryFilter('video')}
+                                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${galleryFilter === 'video'
+                                                          ? 'bg-[#184C78] text-white shadow-xs'
+                                                          : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                                          }`}
+                                                      >
+                                                        <Film className="w-3.5 h-3.5" />
+                                                        <span>Video ({videoCount})</span>
+                                                      </button>
+                                                    </div>
 
-                <a
-                  href={getGoogleStreetViewUrl(Number(currentProject.latitude) || -7.1197, Number(currentProject.longitude) || 112.4150)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-[#184C78] hover:text-[#0f3252] flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200 transition-colors"
-                >
-                  <Compass className="w-3.5 h-3.5 text-[#2980B9]" />
-                  <span>Buka Street View 360°</span>
-                  <ExternalLink className="w-3 h-3 opacity-70" />
-                </a>
-              </div>
+                                                    <a
+                                                      href={getGoogleStreetViewUrl(Number(currentProject.latitude) || -7.1197, Number(currentProject.longitude) || 112.4150)}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="text-xs font-semibold text-[#184C78] hover:text-[#0f3252] flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200 transition-colors"
+                                                    >
+                                                      <Compass className="w-3.5 h-3.5 text-[#2980B9]" />
+                                                      <span>Buka Street View 360°</span>
+                                                      <ExternalLink className="w-3 h-3 opacity-70" />
+                                                    </a>
+                                                  </div>
 
-              {/* Media Grid Scrollable */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
-                {filteredDocs.length === 0 ? (
-                  <div className="text-center py-12 flex flex-col items-center justify-center">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-                      {galleryFilter === 'video' ? <Film className="w-7 h-7" /> : <Camera className="w-7 h-7" />}
-                    </div>
-                    <p className="font-bold text-slate-700 text-sm">
-                      {galleryFilter === 'video'
-                        ? 'Belum ada video dokumentasi untuk proyek ini'
-                        : 'Belum ada foto dokumentasi untuk proyek ini'}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                      Pihak pengawas lapangan dapat mengunggah berkas video & foto baru melalui dashboard penanggung jawab.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredDocs.map((doc) => {
-                      const isVideo = doc.tipe_file === 'video';
-                      return (
-                        <div
-                          key={doc.id}
-                          className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col"
-                        >
-                          {/* Visual Media Container */}
-                          <div className="relative h-44 bg-slate-900 overflow-hidden group">
-                            {isVideo ? (
-                              <video
-                                src={doc.foto_url}
-                                controls
-                                preload="metadata"
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div
-                                className="w-full h-full cursor-zoom-in relative"
-                                onClick={() => setSelectedMediaPreview(doc)}
-                                title="Klik untuk memperbesar foto"
-                              >
-                                <img
-                                  src={doc.foto_url}
-                                  alt={doc.judul}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                />
-                                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-semibold">
-                                  <span>Perbesar Foto 🔍</span>
-                                </div>
-                              </div>
-                            )}
+                                                  {/* Media Grid Scrollable */}
+                                                  <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+                                                    {filteredDocs.length === 0 ? (
+                                                      <div className="text-center py-12 flex flex-col items-center justify-center">
+                                                        <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                                                          {galleryFilter === 'video' ? <Film className="w-7 h-7" /> : <Camera className="w-7 h-7" />}
+                                                        </div>
+                                                        <p className="font-bold text-slate-700 text-sm">
+                                                          {galleryFilter === 'video'
+                                                            ? 'Belum ada video dokumentasi untuk proyek ini'
+                                                            : 'Belum ada foto dokumentasi untuk proyek ini'}
+                                                        </p>
+                                                        <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                                                          Pihak pengawas lapangan dapat mengunggah berkas video & foto baru melalui dashboard penanggung jawab.
+                                                        </p>
+                                                      </div>
+                                                    ) : (
+                                                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                        {filteredDocs.map((doc) => {
+                                                          const isVideo = doc.tipe_file === 'video';
+                                                          return (
+                                                            <div
+                                                              key={doc.id}
+                                                              className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col"
+                                                            >
+                                                              {/* Visual Media Container */}
+                                                              <div className="relative h-44 bg-slate-900 overflow-hidden group">
+                                                                {isVideo ? (
+                                                                  <video
+                                                                    src={doc.foto_url}
+                                                                    controls
+                                                                    preload="metadata"
+                                                                    className="w-full h-full object-cover"
+                                                                  />
+                                                                ) : (
+                                                                  <div
+                                                                    className="w-full h-full cursor-zoom-in relative"
+                                                                    onClick={() => setSelectedMediaPreview(doc)}
+                                                                    title="Klik untuk memperbesar foto"
+                                                                  >
+                                                                    <img
+                                                                      src={doc.foto_url}
+                                                                      alt={doc.judul}
+                                                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                                    />
+                                                                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-semibold">
+                                                                      <span>Perbesar Foto 🔍</span>
+                                                                    </div>
+                                                                  </div>
+                                                                )}
 
-                            {/* Floating Media Tag */}
-                            <div className="absolute top-2.5 left-2.5 pointer-events-none">
-                              <span className="bg-black/75 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-md border border-white/10">
-                                {isVideo ? (
-                                  <>
-                                    <Film className="w-3 h-3 text-amber-400" />
-                                    <span>Video Dokumentasi</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Camera className="w-3 h-3 text-cyan-400" />
-                                    <span>Foto Lapangan</span>
-                                  </>
-                                )}
-                              </span>
-                            </div>
+                                                                {/* Floating Media Tag */}
+                                                                <div className="absolute top-2.5 left-2.5 pointer-events-none">
+                                                                  <span className="bg-black/75 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-md border border-white/10">
+                                                                    {isVideo ? (
+                                                                      <>
+                                                                        <Film className="w-3 h-3 text-amber-400" />
+                                                                        <span>Video Dokumentasi</span>
+                                                                      </>
+                                                                    ) : (
+                                                                      <>
+                                                                        <Camera className="w-3 h-3 text-cyan-400" />
+                                                                        <span>Foto Lapangan</span>
+                                                                      </>
+                                                                    )}
+                                                                  </span>
+                                                                </div>
 
-                            <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                              <span className="bg-black/70 backdrop-blur-md text-slate-200 text-[9.5px] font-mono px-2 py-0.5 rounded-full">
-                                {doc.tanggal_unggah}
-                              </span>
-                            </div>
-                          </div>
+                                                                <div className="absolute top-2.5 right-2.5 pointer-events-none">
+                                                                  <span className="bg-black/70 backdrop-blur-md text-slate-200 text-[9.5px] font-mono px-2 py-0.5 rounded-full">
+                                                                    {doc.tanggal_unggah}
+                                                                  </span>
+                                                                </div>
+                                                              </div>
 
-                          {/* Media Details */}
-                          <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5 bg-white">
-                            <div className="space-y-1">
-                              <span className="inline-block text-[10px] font-bold text-[#184C78] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/60">
-                                {doc.nama_tahap || 'Pekerjaan Lapangan'}
-                              </span>
-                              <h4 className="font-heading font-bold text-xs text-slate-900 line-clamp-2 leading-snug">
-                                {doc.judul}
-                              </h4>
-                              {doc.deskripsi && (
-                                <p className="text-[11px] text-slate-600 line-clamp-3 leading-relaxed italic bg-slate-50 p-2 rounded-lg border border-slate-100">
-                                  "{doc.deskripsi}"
-                                </p>
-                              )}
-                            </div>
+                                                              {/* Media Details */}
+                                                              <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5 bg-white">
+                                                                <div className="space-y-1">
+                                                                  <span className="inline-block text-[10px] font-bold text-[#184C78] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/60">
+                                                                    {doc.nama_tahap || 'Pekerjaan Lapangan'}
+                                                                  </span>
+                                                                  <h4 className="font-heading font-bold text-xs text-slate-900 line-clamp-2 leading-snug">
+                                                                    {doc.judul}
+                                                                  </h4>
+                                                                  {doc.deskripsi && (
+                                                                    <p className="text-[11px] text-slate-600 line-clamp-3 leading-relaxed italic bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                                                      "{doc.deskripsi}"
+                                                                    </p>
+                                                                  )}
+                                                                </div>
 
-                            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
-                              <span className="truncate max-w-[170px]" title={doc.diunggah_oleh}>
-                                Pengunggah: <strong className="text-slate-700">{doc.diunggah_oleh}</strong>
-                              </span>
-                              {!isVideo && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedMediaPreview(doc)}
-                                  className="text-[#184C78] hover:text-[#0f3252] font-bold text-[10.5px] underline cursor-pointer"
-                                >
-                                  Perbesar
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                                                                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                                                                  <span className="truncate max-w-[170px]" title={doc.diunggah_oleh}>
+                                                                    Pengunggah: <strong className="text-slate-700">{doc.diunggah_oleh}</strong>
+                                                                  </span>
+                                                                  {!isVideo && (
+                                                                    <button
+                                                                      type="button"
+                                                                      onClick={() => setSelectedMediaPreview(doc)}
+                                                                      className="text-[#184C78] hover:text-[#0f3252] font-bold text-[10.5px] underline cursor-pointer"
+                                                                    >
+                                                                      Perbesar
+                                                                    </button>
+                                                                  )}
+                                                                </div>
+                                                              </div>
+                                                            </div>
+                                                          );
+                                                        })}
+                                                      </div>
+                                                    )}
+                                                  </div>
 
-              {/* Modal Footer */}
-              <div className="bg-slate-50 border-t border-slate-200 p-4 px-6 flex items-center justify-between flex-wrap gap-2">
-                <p className="text-xs text-slate-500">
-                  Transparansi Dokumentasi Fisik & Spasial &bull; Pemerintah Kabupaten Lamongan
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsGalleryModalOpen(false)}
-                  className="px-5 py-2 bg-[#184C78] hover:bg-[#0f3252] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm"
-                >
-                  Tutup Rekap
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+                                                  {/* Modal Footer */}
+                                                  <div className="bg-slate-50 border-t border-slate-200 p-4 px-6 flex items-center justify-between flex-wrap gap-2">
+                                                    <p className="text-xs text-slate-500">
+                                                      Transparansi Dokumentasi Fisik & Spasial &bull; Pemerintah Kabupaten Lamongan
+                                                    </p>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setIsGalleryModalOpen(false)}
+                                                      className="px-5 py-2 bg-[#184C78] hover:bg-[#0f3252] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm"
+                                                    >
+                                                      Tutup Rekap
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            );
+                                          })()}
 
-      {/* LIGHTBOX PREVIEW MODAL FOR ZOOMED PHOTO */}
-      {selectedMediaPreview && (
-        <div
-          className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-          onClick={() => setSelectedMediaPreview(null)}
-        >
-          <div
-            className="max-w-4xl w-full flex flex-col items-center gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-full flex items-center justify-between text-white px-1">
-              <div className="space-y-0.5">
-                <span className="text-[11px] font-bold text-cyan-300">
-                  {selectedMediaPreview.nama_tahap || 'Dokumentasi Lapangan'}
-                </span>
-                <h4 className="font-bold text-sm sm:text-base leading-snug">
-                  {selectedMediaPreview.judul}
-                </h4>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedMediaPreview(null)}
-                className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors cursor-pointer"
-                title="Tutup (Esc)"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                                          {/* LIGHTBOX PREVIEW MODAL FOR ZOOMED PHOTO */}
+                                          {selectedMediaPreview && (
+                                            <div
+                                              className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in"
+                                              onClick={() => setSelectedMediaPreview(null)}
+                                            >
+                                              <div
+                                                className="max-w-4xl w-full flex flex-col items-center gap-3"
+                                                onClick={(e) => e.stopPropagation()}
+                                              >
+                                                <div className="w-full flex items-center justify-between text-white px-1">
+                                                  <div className="space-y-0.5">
+                                                    <span className="text-[11px] font-bold text-cyan-300">
+                                                      {selectedMediaPreview.nama_tahap || 'Dokumentasi Lapangan'}
+                                                    </span>
+                                                    <h4 className="font-bold text-sm sm:text-base leading-snug">
+                                                      {selectedMediaPreview.judul}
+                                                    </h4>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setSelectedMediaPreview(null)}
+                                                    className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                                    title="Tutup (Esc)"
+                                                  >
+                                                    <X className="w-5 h-5" />
+                                                  </button>
+                                                </div>
 
-            <div className="w-full max-h-[75vh] flex items-center justify-center overflow-hidden rounded-2xl bg-black border border-white/20 shadow-2xl">
-              <img
-                src={selectedMediaPreview.foto_url}
-                alt={selectedMediaPreview.judul}
-                className="max-w-full max-h-[75vh] object-contain"
-              />
-            </div>
+                                                <div className="w-full max-h-[75vh] flex items-center justify-center overflow-hidden rounded-2xl bg-black border border-white/20 shadow-2xl">
+                                                  <img
+                                                    src={selectedMediaPreview.foto_url}
+                                                    alt={selectedMediaPreview.judul}
+                                                    className="max-w-full max-h-[75vh] object-contain"
+                                                  />
+                                                </div>
 
-            <div className="w-full bg-white/10 backdrop-blur-md text-white p-3 rounded-xl border border-white/15 text-xs flex items-center justify-between flex-wrap gap-2">
-              <span className="italic text-slate-200">
-                "{selectedMediaPreview.deskripsi || 'Dokumentasi terverifikasi pengawas dinas.'}"
-              </span>
-              <span className="text-slate-300 font-mono text-[11px]">
-                {selectedMediaPreview.tanggal_unggah} &bull; {selectedMediaPreview.diunggah_oleh}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+                                                <div className="w-full bg-white/10 backdrop-blur-md text-white p-3 rounded-xl border border-white/15 text-xs flex items-center justify-between flex-wrap gap-2">
+                                                  <span className="italic text-slate-200">
+                                                    "{selectedMediaPreview.deskripsi || 'Dokumentasi terverifikasi pengawas dinas.'}"
+                                                  </span>
+                                                  <span className="text-slate-300 font-mono text-[11px]">
+                                                    {selectedMediaPreview.tanggal_unggah} &bull; {selectedMediaPreview.diunggah_oleh}
+                                                  </span>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                        );
 };
