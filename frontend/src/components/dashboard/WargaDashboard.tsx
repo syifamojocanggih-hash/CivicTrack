@@ -95,6 +95,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
   const [internalTab] = useState<string>('overview');
   const activeTab = (activeSection as any) || internalTab;
+  const [aduanSubTab, setAduanSubTab] = useState<'aduan' | 'evaluasi'>('aduan');
+  const resolvedAduanSubTab: 'aduan' | 'evaluasi' =
+    activeTab === 'evaluasi' ? 'evaluasi' : aduanSubTab;
 
   // Subscribed projects state (dynamically synced from backend /subscriptions + user cache + live events)
   const [subscribedProjectIds, setSubscribedProjectIds] = useState<number[]>([]);
@@ -2065,8 +2068,48 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         </div>
       )}
 
-      {/* ── TAB CONTENT 2: LAPORAN & ADUAN SAYA ── */}
-      {activeTab === 'laporan' && (
+      {/* ── TAB CONTENT 2: ADUAN & EVALUASI PROYEK (GABUNGAN) ── */}
+      {(activeTab === 'laporan' || activeTab === 'evaluasi') && (
+        <div
+          className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-[rgba(11,18,32,0.08)]"
+          role="tablist"
+          aria-label="Jenis Pelaporan Proyek"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={resolvedAduanSubTab === 'aduan'}
+            onClick={() => {
+              setAduanSubTab('aduan');
+              if (activeTab === 'evaluasi' && onSelectSection) {
+                onSelectSection('laporan');
+              }
+            }}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              resolvedAduanSubTab === 'aduan'
+                ? 'bg-[#184C78] text-white'
+                : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
+            }`}
+          >
+            Aduan Proyek Berjalan ({laporanList.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={resolvedAduanSubTab === 'evaluasi'}
+            onClick={() => setAduanSubTab('evaluasi')}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              resolvedAduanSubTab === 'evaluasi'
+                ? 'bg-[#184C78] text-white'
+                : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
+            }`}
+          >
+            Evaluasi Pasca-Proyek ({evaluasiList.length})
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'laporan' && resolvedAduanSubTab === 'aduan' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
             <div>
@@ -2668,7 +2711,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       )}
 
       {/* ── TAB CONTENT 4: EVALUASI CACAT PASCA PROYEK ── */}
-      {activeTab === 'evaluasi' && (
+      {(activeTab === 'evaluasi' || (activeTab === 'laporan' && resolvedAduanSubTab === 'evaluasi')) && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
             <div>

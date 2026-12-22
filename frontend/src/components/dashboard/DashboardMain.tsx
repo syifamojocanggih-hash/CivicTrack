@@ -77,7 +77,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
       case 'langganan':
         return 'Proyek Diikuti';
       case 'laporan':
-        return 'Kanal Aduan & Aspirasi Publik';
+        return 'Aduan & Evaluasi Proyek';
       case 'rating':
         return 'Rating & Ulasan Kepuasan Warga';
       case 'evaluasi':

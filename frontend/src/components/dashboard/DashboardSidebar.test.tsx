@@ -43,4 +43,22 @@ describe('DashboardSidebar', () => {
       expect(onSelectNavSection).toHaveBeenCalledWith('overview');
     }
   );
+
+  it('shows 5 merged pages for warga including Aduan & Evaluasi Proyek', () => {
+    const wargaUser: UserProfile = {
+      id: 11,
+      nama: 'Warga',
+      email: 'warga@civictrack.id',
+      role: 'warga',
+    };
+
+    render(<DashboardSidebar {...baseProps} currentUser={wargaUser} />);
+
+    expect(screen.getByRole('button', { name: /Overview & Ringkasan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Proyek Diikuti/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Aduan & Evaluasi Proyek/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Rating & Ulasan Kepuasan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Rute Alternatif AI/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Evaluasi Cacat Pasca-Proyek/i })).not.toBeInTheDocument();
+  });
 });

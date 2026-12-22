@@ -80,9 +80,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         return [
           { id: 'overview', label: 'Overview & Ringkasan', icon: LayoutDashboard, desc: 'Ringkasan utama & peta sebaran proyek' },
           { id: 'langganan', label: 'Proyek Diikuti (Subscribe)', icon: Bookmark, desc: 'Proyek yang dipantau & notifikasi' },
-          { id: 'laporan', label: 'Aduan & Aspirasi Saya', icon: MessageSquarePlus, desc: 'Kirim & pantau tanggapan dinas' },
+          { id: 'laporan', label: 'Aduan & Evaluasi Proyek', icon: MessageSquarePlus, desc: 'Kirim aduan proyek & evaluasi pasca-proyek' },
           { id: 'rating', label: 'Rating & Ulasan Kepuasan', icon: Star, desc: 'Beri penilaian mutu infrastruktur' },
-          { id: 'evaluasi', label: 'Evaluasi Cacat Pasca-Proyek', icon: AlertTriangle, desc: 'Lapor cacat fisik dengan skor AI' },
           { id: 'rute', label: 'Rute Alternatif AI', icon: Sparkles, desc: 'Pengalihan jalur cerdas proyek jalan' },
         ];
     }
@@ -143,8 +142,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       if (isMobileOpen) onCloseMobile();
                     }}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer group ${isActive
-                        ? 'bg-[#184C78] text-white font-semibold'
-                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#184C78] text-white font-semibold'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
                       }`}
                     title={isCollapsed ? item.label : undefined}
                   >
