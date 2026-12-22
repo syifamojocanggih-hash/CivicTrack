@@ -142,7 +142,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(11,18,32,0.08)] h-16 flex items-center px-4 sm:px-6">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(11,18,32,0.08)] h-[72px] flex items-center px-4 sm:px-6">
       <div className="w-full flex items-center justify-between">
         {/* Left: Mobile Sidebar Toggle + Breadcrumb */}
         <div className="flex items-center gap-2.5">
@@ -182,7 +182,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 bg-[#B81D1A] text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white tabular-nums">
+                  <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 bg-[#B81D1A] text-white text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white tabular-nums">
                     {unreadCount}
                   </span>
                 )}

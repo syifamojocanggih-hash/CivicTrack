@@ -45,6 +45,7 @@ import {
   getRealProjectImage,
   getGoogleStreetViewUrl,
   getAllProjectDocumentation,
+  getProjectLocationReference,
 } from '../utils/projectImages';
 import { generateProjectMilestones } from '../utils/projectConsistency';
 import {
@@ -2448,7 +2449,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             const tech = getProjectTechnicalDetails(currentProject);
             const projectDocs = getAllProjectDocumentation(currentProject.id, currentProject.nama_proyek, currentProject.foto_url);
             const latestDoc = projectDocs.length > 0 ? projectDocs[0] : null;
-            const displayMedia = latestDoc?.foto_url || getRealProjectImage(currentProject);
+            const firstDoc = projectDocs.length > 0 ? projectDocs[projectDocs.length - 1] : null;
+            const primaryProjectImage = getRealProjectImage(currentProject) || currentProject.foto_url || '';
+            const displayMedia = primaryProjectImage || firstDoc?.foto_url || '';
+            const isCoverVideo = !primaryProjectImage && firstDoc?.tipe_file === 'video';
             const streetViewUrl = getGoogleStreetViewUrl(
               Number(currentProject.latitude) || -7.1197,
               Number(currentProject.longitude) || 112.4150
@@ -2523,73 +2527,62 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     </div>
                   </div>
                 ) : displayMedia ? (
-                  <div className="rounded-2xl overflow-hidden bg-slate-900 relative h-48 sm:h-52 w-full group">
-                    {latestDoc?.tipe_file === 'video' ? (
-                      <video
-                        src={displayMedia}
-                        className="w-full h-full object-cover"
-                        muted
-                        playsInline
-                      />
-                    ) : (
-                      <img
-                        src={displayMedia}
-                        alt={latestDoc?.judul || currentProject.nama_proyek}
-                        onError={(e) => {
-                          const imgEl = e.currentTarget;
-                          if (imgEl.dataset.fallbackApplied) return;
-                          imgEl.dataset.fallbackApplied = '1';
-                          const fallbackSrc = getRealProjectImage(currentProject);
-                          if (fallbackSrc) {
-                            imgEl.src = fallbackSrc;
-                          }
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
-                      />
-                    )}
-
-                    {/* Top-Left: Status Rekap */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <span className="bg-black/70 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                        <Radio className="w-3 h-3 text-emerald-400" />
-                        <span>{latestDoc ? 'Rekap Unggahan Lapangan' : 'Dokumentasi Lapangan'}</span>
-                      </span>
+                  <div className="space-y-1.5">
+                    <div className="rounded-2xl overflow-hidden bg-slate-900 relative h-48 sm:h-52 w-full group">
+                      {isCoverVideo ? (
+                        <video
+                          src={displayMedia}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                        />
+                      ) : (
+                        <img
+                          src={displayMedia}
+                          alt={currentProject.nama_proyek}
+                          onError={(e) => {
+                            const imgEl = e.currentTarget;
+                            if (imgEl.dataset.fallbackApplied) return;
+                            imgEl.dataset.fallbackApplied = '1';
+                            const fallbackSrc = getRealProjectImage(currentProject);
+                            if (fallbackSrc) {
+                              imgEl.src = fallbackSrc;
+                            }
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
+                        />
+                      )}
                     </div>
-
-                    {/* Top-Right: Street View 360 */}
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                      <a
-                        href={streetViewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-black/70 hover:bg-black/90 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors"
-                        title="Buka titik koordinat proyek langsung di Google Street View 360°"
-                      >
-                        <Compass className="w-3 h-3 text-cyan-400" />
-                        <span>Street View 360°</span>
-                        <ExternalLink className="w-2.5 h-2.5 opacity-80" />
-                      </a>
-                    </div>
+                    {(() => {
+                      const locRef = getProjectLocationReference(currentProject.id);
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#64748B]">
+                          <span className="font-medium">
+                            Foto ilustrasi lokasi
+                            {locRef && locRef.matchType === 'mendekati' ? ' (referensi lokasi mendekati)' : ''}
+                          </span>
+                          {locRef && (
+                            <a
+                              href={locRef.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[#184C78] hover:underline font-semibold"
+                              title={locRef.summary}
+                            >
+                              <span>Referensi: {locRef.sourceLabel}</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 relative flex flex-col items-center justify-center text-center h-40">
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 flex flex-col items-center justify-center text-center h-40">
                     <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mb-2">
                       <Camera className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-700">Foto Dokumentasi Belum Diunggah</p>
-                    <div className="absolute top-2.5 right-2.5">
-                      <a
-                        href={streetViewUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 border border-slate-200 transition-colors"
-                        title="Buka titik koordinat proyek langsung di Google Street View 360°"
-                      >
-                        <Compass className="w-3 h-3 text-[#184C78]" />
-                        <span>Street View 360°</span>
-                        <ExternalLink className="w-2 h-2 opacity-70" />
-                      </a>
-                    </div>
                   </div>
                 )}
 

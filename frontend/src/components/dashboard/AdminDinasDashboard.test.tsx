@@ -631,7 +631,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     expect(screen.getByText(/Gerbang Akses Penanggung Jawab Proyek/i)).toBeInTheDocument();
 
     const codeInput = screen.getByPlaceholderText(/Contoh: SKD-SKD-001/i);
-    const pwInput = screen.getByPlaceholderText(/Contoh: PJ-17409/i);
+    const pwInput = screen.getByPlaceholderText(/Masukkan kunci akses/i);
     const unlockBtn = screen.getByRole('button', { name: /Buka Lembar Kerja Proyek/i });
 
     await user.type(codeInput, 'LMG-006');

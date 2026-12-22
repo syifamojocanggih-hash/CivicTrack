@@ -6,7 +6,6 @@ import {
   Star,
   CheckCircle,
   Send,
-  AlertCircle,
   Copy,
   Lock,
   Key,
@@ -66,7 +65,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       navigator.clipboard.writeText(text);
       setCopyFeedback(`${label} berhasil disalin!`);
       setTimeout(() => setCopyFeedback(null), 2500);
-    } catch {}
+    } catch { }
   };
 
   // Lock body scroll and handle Escape key when modal is open
@@ -114,13 +113,13 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     } else if (typeof apiService?.getProjectTahapan === 'function') {
       apiService.getProjectTahapan(projectId).then((stages) => {
         if (!isCancelled) setDetailStages(stages);
-      }).catch(() => {});
+      }).catch(() => { });
     } else if (typeof apiService?.getProjectDetail === 'function') {
       apiService.getProjectDetail(projectId).then((detail) => {
         if (!isCancelled && Array.isArray(detail?.tahapan_list)) {
           setDetailStages(detail.tahapan_list);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     if (typeof apiService?.getProjectDocumentation === 'function') {
@@ -141,7 +140,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             }))
           );
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     if (!currentUser) {
@@ -161,7 +160,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         if (!isCancelled) {
           setIsSubscribed(res.is_subscribed);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     if (typeof apiService?.getProjectReports === 'function') {
@@ -175,7 +174,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             });
           }
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     try {
@@ -193,7 +192,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
           });
         }
       }
-    } catch {}
+    } catch { }
 
     return () => {
       isCancelled = true;
@@ -222,7 +221,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       setIsSubscribing(false);
     }
   };
-  
+
   // Citizen report state
   const [reportCategory, setReportCategory] = useState<'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya'>('umum');
   const [reportTitle, setReportTitle] = useState('');
@@ -314,7 +313,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       if (onProjectUpdated) {
         apiService.getProjectDetail(project.id).then((updated) => {
           onProjectUpdated(updated);
-        }).catch(() => {});
+        }).catch(() => { });
       }
     } catch (err: any) {
       setRatingError(err.message || 'Gagal mengirimkan penilaian.');
@@ -350,6 +349,8 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               ? 'Selesai terlambat'
               : null;
 
+  const userInitial = (currentUser?.nama || 'W').trim().charAt(0).toUpperCase();
+
   const modalContent = (
     <div
       role="dialog"
@@ -357,9 +358,50 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       aria-labelledby="modal-project-detail-title"
       className="fixed inset-0 z-[9999] bg-[#F4F6FA] overflow-y-auto animate-fade-in"
     >
-      {/* ── FULL-PAGE HEADER (NO SIDEBAR, WITH BACK BUTTON) ── */}
-      <header className="bg-white border-b border-[rgba(11,18,32,0.08)] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+      {/* ── TOP HEADER BAR (FULL-WIDTH CLEAN WHITE) ── */}
+      <div className="sticky top-0 z-40 h-[72px] w-full bg-white/95 backdrop-blur-md border-b border-[rgba(11,18,32,0.08)] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs font-medium text-[#525C6D] hidden sm:inline shrink-0">CivicTrack /</span>
+            <span className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight truncate">
+              Detail Proyek
+            </span>
+          </div>
+          <p className="text-[11px] text-[#525C6D] hidden md:block leading-tight truncate">
+            Sistem Pengawasan &amp; Transparansi Pembangunan Daerah
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          {currentUser ? (
+            <div className="flex items-center gap-2.5 pl-3 border-l border-[#E2E8F0]">
+              <div className="w-9 h-9 rounded-full bg-[#184C78] text-white font-heading font-bold text-sm flex items-center justify-center shrink-0">
+                {userInitial}
+              </div>
+              <div className="hidden sm:block text-left leading-tight min-w-0">
+                <div className="text-xs font-bold text-[#0B1220] truncate max-w-[160px]">
+                  {currentUser.nama}
+                </div>
+                <div className="text-[11px] text-[#64748B] truncate max-w-[180px]">
+                  {currentUser.email}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="px-4 py-1.5 rounded-full bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Masuk
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── FULL-PAGE PROJECT HEADER (NO SIDEBAR, WITH BACK BUTTON) ── */}
+      <header className="bg-white border-b border-[rgba(11,18,32,0.08)]">
+        <div className="w-full px-4 sm:px-6 lg:px-8 pt-4">
           {/* Row 1: Back Button */}
           <button
             type="button"
@@ -424,11 +466,10 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                 type="button"
                 onClick={handleToggleSubscribe}
                 disabled={isSubscribing}
-                className={`text-xs px-3.5 py-2 rounded-xl font-semibold border transition-colors cursor-pointer ${
-                  isSubscribed
+                className={`text-xs px-3.5 py-2 rounded-xl font-semibold border transition-colors cursor-pointer ${isSubscribed
                     ? 'bg-[#DFF5E4] text-[#176B39] border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
                     : 'bg-white text-[#0B1220] border-[#DCE0E6] hover:bg-[#F8FAFC]'
-                } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
+                  } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
                 title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
               >
                 {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
@@ -462,44 +503,40 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('timeline')}
-              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-                activeTab === 'timeline'
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${activeTab === 'timeline'
                   ? 'border-[#184C78] text-[#184C78]'
                   : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-              }`}
+                }`}
             >
               Linimasa &amp; progres
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('gallery')}
-              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-                activeTab === 'gallery'
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${activeTab === 'gallery'
                   ? 'border-[#184C78] text-[#184C78]'
                   : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-              }`}
+                }`}
             >
               Dokumentasi
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('report')}
-              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-                activeTab === 'report'
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${activeTab === 'report'
                   ? 'border-[#184C78] text-[#184C78]'
                   : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-              }`}
+                }`}
             >
               Laporan warga
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('rating')}
-              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
-                activeTab === 'rating'
+              className={`py-2.5 px-3 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${activeTab === 'rating'
                   ? 'border-[#184C78] text-[#184C78]'
                   : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
-              }`}
+                }`}
             >
               Rating kepuasan
             </button>
@@ -509,7 +546,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
       {/* Toast Salin Kredensial */}
       {copyFeedback && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 pt-4">
           <div className="p-2.5 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center justify-between animate-fade-in">
             <span>{copyFeedback}</span>
             <button onClick={() => setCopyFeedback(null)} className="text-white/80 hover:text-white cursor-pointer">
@@ -520,7 +557,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
       )}
 
       {/* ── MAIN PAGE BODY ── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* TAB 1: LINIMASA & PROGRES (2-COLUMN LAYOUT) */}
         {activeTab === 'timeline' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -571,13 +608,12 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                       return (
                         <div key={step.id || idx} className="py-3.5 first:pt-1 last:pb-1 flex items-start gap-3">
                           <div
-                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold mt-0.5 ${
-                              isDone
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold mt-0.5 ${isDone
                                 ? 'bg-[#176B39] text-white'
                                 : isActive
                                   ? 'bg-[#184C78] text-white'
                                   : 'bg-white border border-[#CBD5E1] text-[#64748B]'
-                            }`}
+                              }`}
                           >
                             {step.nomor_tahap || idx + 1}
                           </div>
@@ -594,13 +630,12 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                               <span>Bobot {step.persentase_bobot}%</span>
                               <span>·</span>
                               <span
-                                className={`font-semibold ${
-                                  isDone
+                                className={`font-semibold ${isDone
                                     ? 'text-[#176B39]'
                                     : isActive
                                       ? 'text-[#184C78]'
                                       : 'text-[#525C6D]'
-                                }`}
+                                  }`}
                               >
                                 {isDone
                                   ? 'Selesai'
@@ -938,18 +973,108 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
           </div>
         )}
 
-          {/* TAB 3: LAPORAN WARGA */}
-          {activeTab === 'report' && (
-            <div className="space-y-4">
-              <div className="bg-[#FEF3E7] border border-[#fbd7b5] rounded-xl p-4 text-xs text-[#8c4608]">
-                <strong>Kanal Pengaduan &amp; Aspirasi Warga:</strong> Laporan Anda akan langsung diteruskan ke dasbor resmi instansi teknis penanggung jawab. Dilengkapi sensor otomatis kata tidak pantas.
-                <div className="mt-2 flex items-center gap-2">
-                  <label htmlFor="report-category-select" className="font-semibold text-[11px]">Kategori Aduan:</label>
+        {/* TAB 3: LAPORAN WARGA */}
+        {activeTab === 'report' && (
+          <div className="max-w-3xl mx-auto space-y-4">
+            {reportSubmitted ? (
+              <div className="bg-white border border-emerald-200 rounded-2xl p-6 flex items-center gap-3 text-emerald-800 text-xs font-medium">
+                <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <strong className="block font-bold text-sm">Laporan Berhasil Terkirim!</strong>
+                  Nomor tiket aduan Anda telah dicatat dalam sistem dan menunggu tanggapan resmi dinas.
+                </div>
+              </div>
+            ) : existingReport ? (() => {
+              const repStatus = String(existingReport.status || existingReport.status_tindak_lanjut || 'menunggu').toLowerCase();
+              const isDone = repStatus === 'selesai' || repStatus === 'ditanggapi' || Boolean(existingReport.tanggapan_dinas);
+              const isProcessing = repStatus === 'diproses';
+              const canEdit = !isDone && !isProcessing;
+
+              return (
+                <div className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-6 space-y-5">
+                  <div>
+                    <p className="text-xs text-[#64748B]">Aduan Anda untuk proyek ini</p>
+                    <h4 className="font-heading text-2xl font-extrabold text-[#0B1220] leading-snug mt-0.5">
+                      {existingReport.judul}
+                    </h4>
+                    <p className="text-xs text-[#525C6D] mt-1">
+                      {isDone
+                        ? 'Sudah ditanggapi dinas'
+                        : isProcessing
+                          ? 'Sedang diproses dinas'
+                          : 'Menunggu tanggapan dinas'}
+                    </p>
+                  </div>
+
+                  {/* 3-Step Horizontal Bar Stepper */}
+                  <div className="grid grid-cols-3 gap-3 pt-1">
+                    <div className="space-y-1.5">
+                      <div className="h-1 rounded-full bg-[#184C78]" />
+                      <div className="text-xs font-bold text-[#0B1220]">1. Terkirim</div>
+                      <div className="text-[11px] text-[#64748B] leading-snug">Masuk ke dasbor instansi teknis</div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className={`h-1 rounded-full ${isDone ? 'bg-[#176B39]' : 'bg-[#184C78]'}`} />
+                      <div className="text-xs font-bold text-[#0B1220]">
+                        {isDone ? '2. Ditelaah' : isProcessing ? '2. Diproses' : '2. Menunggu'}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] leading-snug">
+                        {canEdit ? 'Aduan masih bisa diedit' : 'Sedang ditindaklanjuti'}
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className={`h-1 rounded-full ${isDone ? 'bg-[#176B39]' : 'bg-[#E2E8F0]'}`} />
+                      <div className={`text-xs font-bold ${isDone ? 'text-[#0B1220]' : 'text-[#525C6D]'}`}>
+                        3. Ditanggapi
+                      </div>
+                      <div className="text-[11px] text-[#64748B] leading-snug">Respon dari dinas</div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-5 py-2.5 rounded-xl bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Lihat di Dashboard Warga
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="px-5 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Edit aduan
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })() : (
+              <form
+                onSubmit={handleReportSubmit}
+                className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-6 space-y-4"
+              >
+                <div>
+                  <h4 className="font-heading text-base font-extrabold text-[#0B1220]">
+                    Buat aduan baru
+                  </h4>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Sampaikan kendala lapangan, keterlambatan fisik, atau gangguan akses pada proyek ini.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="report-category-select" className="block text-xs font-semibold text-[#0B1220] mb-1.5">
+                    Kategori aduan
+                  </label>
                   <select
                     id="report-category-select"
                     value={reportCategory}
                     onChange={(e) => setReportCategory(e.target.value as any)}
-                    className="px-2 py-1 rounded border border-amber-300 bg-white text-xs text-slate-800"
+                    className="w-full px-3 py-2 rounded-xl border border-[#DCE0E6] bg-white text-xs text-[#0B1220] focus:border-[#184C78] outline-none"
                   >
                     <option value="umum">Umum</option>
                     <option value="keterlambatan">Keterlambatan Pekerjaan</option>
@@ -958,88 +1083,66 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                     <option value="lainnya">Lainnya</option>
                   </select>
                 </div>
-              </div>
 
-              {reportSubmitted ? (
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3 text-emerald-800 text-xs font-medium">
-                  <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <div>
-                    <strong className="block font-bold">Laporan Berhasil Terkirim!</strong>
-                    Nomor tiket aduan Anda telah dicatat dalam sistem dan menunggu tanggapan resmi dinas.
-                  </div>
-                </div>
-              ) : existingReport ? (
-                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-xs">
-                  <div className="font-bold text-amber-900 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Anda Sudah Memiliki Pengaduan Pada Proyek Ini</span>
-                  </div>
-                  <p className="text-amber-800">
-                    Judul Aduan: <strong>"{existingReport.judul}"</strong>
-                  </p>
-                  <p className="text-[#6C757D] leading-relaxed">
-                    Setiap warga hanya diperkenankan memiliki 1 pengaduan aktif per proyek. Anda dapat melihat perkembangan respon dinas atau mengedit pengaduan melalui Dashboard Warga sebelum ditanggapi oleh dinas.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleReportSubmit} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#184C78] mb-1">Judul Laporan</label>
-                    <input
-                      type="text"
-                      required
-                      value={reportTitle}
-                      onChange={(e) => setReportTitle(e.target.value)}
-                      placeholder="Contoh: Rambu penutup jalan kurang terlihat di malam hari"
-                      className="w-full px-3 py-2 text-xs border border-[#DCE0E6] rounded-lg focus:border-[#2980B9] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#184C78] mb-1">Rincian Laporan / Pertanyaan</label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={reportDesc}
-                      onChange={(e) => setReportDesc(e.target.value)}
-                      placeholder="Jelaskan kondisi lapangan secara objektif (minimal 10 karakter)..."
-                      className="w-full px-3 py-2 text-xs border border-[#DCE0E6] rounded-lg focus:border-[#2980B9] outline-none"
-                    />
-                  </div>
-
-                  {reportError && (
-                    <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
-                      {reportError}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={reportSubmitting}
-                    className="w-full py-2.5 bg-[#184C78] hover:bg-[#0f3252] text-white font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    {reportSubmitting ? 'Mengirimkan ke Database...' : 'Kirim Laporan ke Dinas'}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-
-          {/* TAB 4: RATING KEPUASAN */}
-          {activeTab === 'rating' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between bg-[#F5F7FA] p-4 rounded-xl border border-[#DCE0E6]">
                 <div>
-                  <div className="text-2xl font-bold font-heading text-[#184C78] flex items-center gap-1.5">
-                    {project.rata_rata_rating ?? 0}
-                    <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
+                  <label className="block text-xs font-semibold text-[#0B1220] mb-1.5">Judul laporan</label>
+                  <input
+                    type="text"
+                    required
+                    value={reportTitle}
+                    onChange={(e) => setReportTitle(e.target.value)}
+                    placeholder="Contoh: Rambu penutup jalan kurang terlihat di malam hari"
+                    className="w-full px-3 py-2 text-xs border border-[#DCE0E6] rounded-xl focus:border-[#184C78] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B1220] mb-1.5">Rincian laporan atau pertanyaan</label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={reportDesc}
+                    onChange={(e) => setReportDesc(e.target.value)}
+                    placeholder="Jelaskan kondisi lapangan secara objektif (minimal 10 karakter)..."
+                    className="w-full px-3 py-2 text-xs border border-[#DCE0E6] rounded-xl focus:border-[#184C78] outline-none"
+                  />
+                </div>
+
+                {reportError && (
+                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
+                    {reportError}
                   </div>
-                  <div className="text-xs text-[#6C757D]">Berdasarkan {project.jumlah_rating ?? 0} ulasan warga</div>
-                </div>
-                <div className="text-right text-xs text-[#6C757D]">
-                  Transparansi penilaian publik
-                </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={reportSubmitting}
+                  className="px-5 py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white font-bold rounded-xl text-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{reportSubmitting ? 'Mengirimkan...' : 'Kirim laporan ke dinas'}</span>
+                </button>
+              </form>
+            )}
+
+            <p className="text-[11px] text-[#64748B] leading-relaxed px-1">
+              Setiap warga hanya bisa memiliki 1 pengaduan aktif per proyek. Laporan diteruskan langsung ke dasbor resmi instansi teknis penanggung jawab dan disaring otomatis dari kata tidak pantas.
+            </p>
+          </div>
+        )}
+
+        {/* TAB 4: RATING KEPUASAN */}
+        {activeTab === 'rating' && (
+          <div className="max-w-3xl mx-auto">
+            <div className="bg-white rounded-2xl border border-[rgba(11,18,32,0.08)] p-6 space-y-5">
+              {/* Summary Score Row */}
+              <div className="flex items-baseline gap-2 pb-5 border-b border-[#EEF2F8]">
+                <span className="text-3xl sm:text-4xl font-heading font-extrabold text-[#184C78] tabular-nums leading-none">
+                  {Number(project.rata_rata_rating ?? 0).toFixed(1).replace('.', ',')}
+                </span>
+                <span className="text-xs text-[#64748B]">
+                  dari 5, berdasarkan {project.jumlah_rating ?? 0} ulasan warga
+                </span>
               </div>
 
               {ratingSubmitted ? (
@@ -1051,36 +1154,40 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleRatingSubmit} className="space-y-3 border border-[#DCE0E6] p-4 rounded-xl">
-                  <h5 className="text-xs font-bold text-[#184C78]">Beri Penilaian Anda:</h5>
-                  <div className="flex items-center gap-2">
+                <form onSubmit={handleRatingSubmit} className="space-y-4">
+                  <h5 className="text-sm font-bold text-[#0B1220]">Beri penilaian Anda</h5>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
                         type="button"
                         onClick={() => setUserRating(star)}
-                        className="p-1 cursor-pointer hover:scale-110 transition-transform"
+                        className="p-0.5 cursor-pointer hover:scale-110 transition-transform"
                       >
                         <Star
-                          className={`w-6 h-6 ${
-                            star <= userRating
-                              ? 'fill-amber-400 text-amber-400'
+                          className={`w-6 h-6 ${star <= userRating
+                              ? 'fill-[#F59E0B] text-[#F59E0B]'
                               : 'text-slate-300'
-                          }`}
+                            }`}
                         />
                       </button>
                     ))}
-                    <span className="text-xs font-semibold text-[#184C78] ml-2">{userRating} dari 5 Bintang</span>
+                    <span className="text-xs font-semibold text-[#0B1220] ml-2">
+                      {userRating} dari 5 bintang
+                    </span>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#184C78] mb-1">Ulasan / Masukan</label>
+                    <label className="block text-xs font-semibold text-[#0B1220] mb-1.5">
+                      Ulasan atau masukan
+                    </label>
                     <textarea
-                      rows={2}
+                      rows={3}
                       value={ratingComment}
                       onChange={(e) => setRatingComment(e.target.value)}
                       placeholder="Bagikan pengalaman atau hasil pengerjaan proyek ini..."
-                      className="w-full px-3 py-2 text-xs border border-[#DCE0E6] rounded-lg focus:border-[#2980B9] outline-none"
+                      className="w-full px-3 py-2.5 text-xs border border-[#DCE0E6] rounded-xl focus:border-[#184C78] outline-none"
                     />
                   </div>
 
@@ -1093,16 +1200,17 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   <button
                     type="submit"
                     disabled={ratingSubmitting}
-                    className="w-full py-2 bg-[#2980B9] hover:bg-[#1a6fa8] text-white font-bold rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {ratingSubmitting ? 'Menyimpan Penilaian...' : 'Kirim Penilaian'}
+                    {ratingSubmitting ? 'Menyimpan Penilaian...' : 'Kirim penilaian'}
                   </button>
                 </form>
               )}
             </div>
-          )}
-        </main>
-      </div>
+          </div>
+        )}
+      </main>
+    </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;

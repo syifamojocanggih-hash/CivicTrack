@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     # Groq AI
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-20b"
+
+    # Geocoding & Routing Engine (Nominatim & OSRM)
+    # Catatan: server demo OSRM hanya menyediakan profil 'driving' (mobil).
+    # Untuk profil motor & truk yang benar-benar terpisah, isi URL self-host / layanan lain di .env.
+    NOMINATIM_URL: str = "https://nominatim.openstreetmap.org"
+    NOMINATIM_USER_AGENT: str = "CivicTrack-Lamongan/1.0 (civictrack-route-finder)"
+    OSRM_CAR_URL: str = "https://router.project-osrm.org"
+    OSRM_MOTOR_URL: str = ""
+    OSRM_TRUCK_URL: str = ""
+    ROUTE_TIMEOUT_SEC: float = 12.0
     
     # Penyimpanan Berkas Media
     UPLOAD_DIR: str = "uploads"

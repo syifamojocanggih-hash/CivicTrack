@@ -78,14 +78,137 @@ export function getGoogleMapsLocationUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }
 
+export interface ProjectLocationReference {
+  matchType: 'cocok' | 'mendekati';
+  sourceLabel: string;
+  summary: string;
+  url: string;
+}
+
+/**
+ * Kurasi tautan referensi berita/sumber resmi per lokasi proyek Kabupaten Lamongan.
+ * Catatan: hanya URL yang lulus uji HTTP 200 yang dimasukkan. Foto berita tetap
+ * dilindungi hak cipta sehingga tidak di-hotlink langsung ke <img>; aplikasi
+ * tetap memakai foto lokal berlabel "Foto ilustrasi lokasi".
+ * - ID 15 (Mongabay) dikecualikan karena HTTP 403 Forbidden.
+ * - ID 17 (Corteva) dikecualikan karena HTTP 404 Not Found.
+ */
+export const PROJECT_LOCATION_REFERENCES: Record<number, ProjectLocationReference> = {
+  // Cocok lokasi / objek (6 link HTTP 200)
+  1: {
+    matchType: 'cocok',
+    sourceLabel: 'detikJatim',
+    summary: 'Foto spot di alun-alun (2022)',
+    url: 'https://www.detik.com/jatim/wisata/d-6482687/7-tempat-wisata-di-alun-alun-lamongan-bikin-budget-hemat-lho',
+  },
+  5: {
+    matchType: 'cocok',
+    sourceLabel: 'JatimTIMES',
+    summary: 'Persiapan cor Jalan Pucangro (2022)',
+    url: 'https://jatimtimes.com/amp/baca/269021/20220704/171700/privacy',
+  },
+  11: {
+    matchType: 'cocok',
+    sourceLabel: 'Suara Surabaya',
+    summary: 'Banjir di Kalitengah, bukan tanggulnya',
+    url: 'https://www.suarasurabaya.net/kelanakota/2026/luapan-sungai-bengawan-jero-lamongan-meluas-ribuan-rumah-terendam-banjir/',
+  },
+  14: {
+    matchType: 'cocok',
+    sourceLabel: 'JatimTIMES',
+    summary: 'Pompa Pintu Air Kuro',
+    url: 'https://jatimtimes.com/amp/baca/304503/20240122/201400/privacy',
+  },
+  18: {
+    matchType: 'cocok',
+    sourceLabel: 'detikJatim',
+    summary: 'Foto Waduk Gondang',
+    url: 'https://www.detik.com/jatim/budaya/d-5935952/waduk-gondang-dan-misteri-sungai-yang-hilang-di-lamongan',
+  },
+  26: {
+    matchType: 'cocok',
+    sourceLabel: 'TIMES Indonesia',
+    summary: 'Embung sebelum dinormalisasi',
+    url: 'https://timesindonesia.co.id/indonesia-positif/554254/inisiatif-berani-kasun-di-lamongan-normalisasi-embung-dan-mimpikan-tanggul-jadi-lapangan-futsal',
+  },
+
+  // Mendekati saja / objek berbeda (9 link HTTP 200)
+  2: {
+    matchType: 'mendekati',
+    sourceLabel: 'detikJatim',
+    summary: 'Jalan Lingkar Utara, berawal dari Deket',
+    url: 'https://www.detik.com/jatim/berita/d-7722607/ini-progres-pengerjaan-jalan-lingkar-utara-lamongan',
+  },
+  4: {
+    matchType: 'mendekati',
+    sourceLabel: 'ANTARA',
+    summary: 'Jalan Lingkar Selatan Babat, bukan flyover',
+    url: 'https://jatim.antaranews.com/berita/1065777/bupati-lamongan-sebut-jls-babat-diproyeksikan-tingkatkan-ekonomi',
+  },
+  6: {
+    matchType: 'mendekati',
+    sourceLabel: 'GridOto',
+    summary: 'Perbaikan Jembatan Plaosan, jalan Babat–Lamongan',
+    url: 'https://www.gridoto.com/read/223683220/ada-perbaikan-jalan-satlantas-polres-lamongan-berlakukan-rekayasa-lalu-lintas-hingga-maret-2023',
+  },
+  7: {
+    matchType: 'mendekati',
+    sourceLabel: 'TIMES Indonesia',
+    summary: 'Penertiban tambak liar di Rawa Sekaran',
+    url: 'https://timesindonesia.co.id/peristiwa-daerah/509027/satgasus-tertibkan-tambak-liar-di-rawa-lamongan',
+  },
+  12: {
+    matchType: 'mendekati',
+    sourceLabel: 'Jurnal Unram',
+    summary: 'Jurnal budidaya lele di Tambakploso, Turi',
+    url: 'https://journal.unram.ac.id/index.php/jppi/article/view/11323',
+  },
+  13: {
+    matchType: 'mendekati',
+    sourceLabel: 'beritajatim',
+    summary: 'Jalan rusak di Desa Soko, Glagah',
+    url: 'https://beritajatim.com/?p=777281',
+  },
+  16: {
+    matchType: 'mendekati',
+    sourceLabel: 'TIMES Indonesia',
+    summary: 'Kompleks makam Sunan Drajat, bukan jalannya',
+    url: 'https://timesindonesia.co.id/peristiwa-daerah/427888/revitalisasi-tuntas-komplek-wisata-religi-sunan-drajat-tawarkan-kenyamanan',
+  },
+  19: {
+    matchType: 'mendekati',
+    sourceLabel: 'beritajatim',
+    summary: 'Luapan saluran Waduk Prijetan',
+    url: 'https://beritajatim.com/saluran-air-waduk-prijetan-meluap-3-desa-di-kedungpring-lamongan-tergenang-banjir',
+  },
+  21: {
+    matchType: 'mendekati',
+    sourceLabel: 'beritajatim',
+    summary: 'RSUD Ngimbang, fasilitas yang berbeda',
+    url: 'https://beritajatim.com/nicu-rsud-ngimbang-lamongan-resmi-beroperasi',
+  },
+};
+
+export function getProjectLocationReference(projectId?: number | null): ProjectLocationReference | null {
+  if (!projectId) return null;
+  return PROJECT_LOCATION_REFERENCES[Number(projectId)] || null;
+}
+
 /**
  * Mengambil foto real proyek berdasarkan ID atau kategori proyek (100% Real Photo, No AI)
  */
 export function getRealProjectImage(project?: Pick<ProyekItem, 'id' | 'kategori' | 'nama_proyek'> | null): string {
   if (!project) return '';
 
-  // 0. Cek jika proyek memiliki foto_url / dokumentasi langsung yang diunggah
   const pAny = project as any;
+  const pId = Number(project.id);
+
+  // 1. Kunci foto utama baseline untuk proyek 1-35 agar tidak berubah saat ada unggahan baru
+  if (!isNaN(pId) && REAL_PROJECT_IMAGES[pId] && !pAny.is_new) {
+    return REAL_PROJECT_IMAGES[pId];
+  }
+
+  // 2. Proyek baru / custom: cek foto_url langsung yang diunggah
   if (pAny.foto_url && typeof pAny.foto_url === 'string' && pAny.foto_url.trim().length > 0) {
     return pAny.foto_url.trim();
   }
@@ -93,7 +216,7 @@ export function getRealProjectImage(project?: Pick<ProyekItem, 'id' | 'kategori'
     return pAny.dokumentasi_url.trim();
   }
 
-  // 0.1 Cek apakah ada unggahan dokumentasi foto di localStorage
+  // 3. Cek unggahan dokumentasi foto di localStorage untuk proyek baru
   try {
     const rawDocs = localStorage.getItem('civictrack_dokumentasi_proyek');
     if (rawDocs) {
@@ -113,8 +236,6 @@ export function getRealProjectImage(project?: Pick<ProyekItem, 'id' | 'kategori'
     }
   } catch {}
 
-  const pId = Number(project.id);
-
   // Jika proyek baru (ID >= 36 atau is_new atau ID tak terdaftar di baseline 1-35):
   // Alur CivicTrack: Proyek baru yang baru diinput memiliki foto kosong (empty state),
   // dan foto baru akan tampil setelah diunggah melalui menu edit proyek oleh aparatur dinas/pengawas.
@@ -122,10 +243,7 @@ export function getRealProjectImage(project?: Pick<ProyekItem, 'id' | 'kategori'
     return '';
   }
 
-  // 1. Cek pemetaan ID langsung ke daftar 35 proyek resmi (1-35)
-  if (!isNaN(pId) && REAL_PROJECT_IMAGES[pId]) {
-    return REAL_PROJECT_IMAGES[pId];
-  }
+  // Fallback baseline 1-35
   if (!isNaN(pId) && pId >= 1 && pId <= 35) {
     return `/assets/projects/proj-${String(pId).padStart(2, '0')}.jpg`;
   }

@@ -443,7 +443,7 @@ describe('PublicMapExplorer', () => {
 
     // Check that documentation section is present (without old bottom-of-image overlay pill)
     expect(screen.getByText(/Dokumentasi lapangan/i)).toBeInTheDocument();
-    expect(screen.getByAltText('Rekap Lapangan Proyek Desa A')).toBeInTheDocument();
+    expect(screen.getByAltText(/Proyek Desa A/i)).toBeInTheDocument();
 
     // Check "Lihat 1 media" button inside Dokumentasi lapangan section
     const cekBtn = screen.getByRole('button', { name: /Lihat 1 media/i });

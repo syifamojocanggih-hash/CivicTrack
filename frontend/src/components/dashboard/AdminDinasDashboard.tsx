@@ -19,7 +19,6 @@ import {
   Key,
   ShieldCheck,
   Lock,
-  Unlock,
   RefreshCw,
   Copy,
   CheckCheck,
@@ -1826,7 +1825,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   // ── GERBANG AKSES VERIFIKASI PENANGGUNG JAWAB PROYEK ──
   if (currentUser.role === 'penanggung_jawab' && !unlockedProject) {
     return (
-      <div className="max-w-2xl w-full mx-auto py-8 px-4 space-y-6 animate-fade-in">
+      <div className="max-w-5xl w-full mx-auto py-6 sm:py-8 px-4 space-y-7 animate-fade-in">
         {/* Toast Notifikasi Feedback Copy */}
         {copyFeedback && (
           <div className="fixed top-6 right-6 z-50 bg-[#184C78] text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-bounce">
@@ -1835,26 +1834,22 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           </div>
         )}
 
-        <div className="bg-white rounded-3xl border border-[#DCE0E6] shadow-xl overflow-hidden">
-          {/* Header Gerbang Bernuansa Keamanan Tinggi */}
-          <div className="bg-gradient-to-r from-[#0f3252] via-[#184C78] to-[#1f5f94] text-white p-7 sm:p-8 relative overflow-hidden">
-            <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-48 h-48 bg-white/5 rounded-full blur-2xl pointer-events-none" />
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/30 text-xs font-semibold mb-3">
-              <Lock className="w-3.5 h-3.5 text-amber-300" />
-              <span>Verifikasi Otorisasi Penanggung Jawab Proyek</span>
-            </div>
-            <h2 className="font-heading text-2xl font-bold tracking-tight">
+        {/* Split Card */}
+        <div className="bg-white rounded-3xl border border-[#DCE0E6] shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Panel: Navy Branding */}
+          <div className="lg:col-span-5 bg-gradient-to-br from-[#0B2540] via-[#10385C] to-[#184C78] text-white p-8 sm:p-10 flex flex-col justify-center">
+            <h2 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
               Gerbang Akses Penanggung Jawab Proyek
             </h2>
-            <p className="text-xs sm:text-sm text-white/80 mt-1 leading-relaxed">
-              Silakan masukkan <strong>Nomor Seri / Kode Registrasi Proyek</strong> dan <strong>Kunci Akses Khusus</strong> yang telah diberikan oleh Pimpinan Instansi / Dinas untuk membuka lembar kerja proyek Anda.
+            <p className="text-xs sm:text-sm text-white/80 mt-3 leading-relaxed">
+              Masukkan kode registrasi proyek dan kunci akses khusus dari Pimpinan Instansi / Dinas untuk membuka lembar kerja proyek Anda.
             </p>
           </div>
 
-          {/* Form Verifikasi */}
-          <form onSubmit={handleVerifyGate} autoComplete="off" className="p-6 sm:p-8 space-y-5">
+          {/* Right Panel: Verification Form */}
+          <form onSubmit={handleVerifyGate} autoComplete="off" className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center space-y-4">
             {gateError && (
-              <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-rose-800 text-xs animate-shake">
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-rose-800 text-xs">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">Akses Ditolak / Tidak Ditemukan</p>
@@ -1864,35 +1859,32 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
             )}
 
             <div>
-              <label htmlFor="gate_kode_proyek" className="block text-xs font-bold text-[#184C78] uppercase tracking-wider mb-2">
+              <label htmlFor="gate_kode_proyek" className="block text-xs font-bold text-[#0B1220] mb-1.5">
                 Nomor Seri / Kode Registrasi Proyek
               </label>
-              <div className="relative">
-                <input
-                  id="gate_kode_proyek"
-                  name="project_registration_code_noautofill"
-                  autoComplete="off"
-                  type="text"
-                  required
-                  value={gateCode}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase();
-                    if (!val.includes('@')) {
-                      setGateCode(val);
-                    }
-                  }}
-                  placeholder="Contoh: SKD-SKD-001 atau LMG-JTS-001"
-                  className="w-full pl-11 pr-4 py-3 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl font-mono text-sm uppercase tracking-wider font-bold text-[#212529] outline-none focus:border-[#2980B9] focus:bg-white transition-all shadow-inner"
-                />
-                <FolderKanban className="w-5 h-5 text-[#6C757D] absolute left-3.5 top-3.5 pointer-events-none" />
-              </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5">
-                Nomor registrasi unik lokasi proyek (Kecamatan - Desa - Urutan) yang diterbitkan saat penginputan proyek baru.
+              <input
+                id="gate_kode_proyek"
+                name="project_registration_code_noautofill"
+                autoComplete="off"
+                type="text"
+                required
+                value={gateCode}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase();
+                  if (!val.includes('@')) {
+                    setGateCode(val);
+                  }
+                }}
+                placeholder="Contoh: SKD-SKD-001 atau LMG-JTS-001"
+                className="w-full px-4 py-2.5 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl text-sm text-[#0B1220] placeholder:text-[#94A3B8] outline-none focus:border-[#184C78] focus:bg-white transition-colors"
+              />
+              <p className="text-[11px] text-[#64748B] mt-1">
+                Kecamatan - Desa - Urutan, diterbitkan saat proyek diinput.
               </p>
             </div>
 
             <div>
-              <label htmlFor="gate_password" className="block text-xs font-bold text-[#184C78] uppercase tracking-wider mb-2">
+              <label htmlFor="gate_password" className="block text-xs font-bold text-[#0B1220] mb-1.5">
                 Kunci Akses Khusus / Password Proyek
               </label>
               <div className="relative">
@@ -1904,27 +1896,27 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                   required
                   value={gatePassword}
                   onChange={(e) => setGatePassword(e.target.value)}
-                  placeholder="Contoh: PJ-17409"
-                  className="w-full pl-11 pr-11 py-3 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl font-mono text-sm font-bold text-[#212529] outline-none focus:border-[#2980B9] focus:bg-white transition-all shadow-inner"
+                  placeholder="Masukkan kunci akses"
+                  className="w-full px-4 pr-10 py-2.5 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl text-sm text-[#0B1220] placeholder:text-[#94A3B8] outline-none focus:border-[#184C78] focus:bg-white transition-colors"
                 />
-                <Key className="w-5 h-5 text-[#6C757D] absolute left-3.5 top-3.5 pointer-events-none" />
                 <button
                   type="button"
                   onClick={() => setShowGatePassword(!showGatePassword)}
-                  className="absolute right-3.5 top-3.5 text-[#6C757D] hover:text-[#184C78] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#184C78] cursor-pointer"
+                  aria-label="Tampilkan atau sembunyikan kunci akses"
                 >
-                  {showGatePassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showGatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5">
-                Password otorisasi khusus yang diserahkan oleh pimpinan kepada mandor / pelaksana sebelum memulai proyek.
+              <p className="text-[11px] text-[#64748B] mt-1">
+                Diserahkan pimpinan kepada mandor / pelaksana.
               </p>
             </div>
 
             <button
               type="submit"
               disabled={isVerifyingGate}
-              className="w-full py-3.5 bg-gradient-to-r from-[#184C78] to-[#2980B9] hover:from-[#0f3252] hover:to-[#184C78] text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+              className="w-full py-3 bg-[#184C78] hover:bg-[#12395b] text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-1"
             >
               {isVerifyingGate ? (
                 <>
@@ -1932,82 +1924,52 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                   <span>Memverifikasi Otorisasi Proyek...</span>
                 </>
               ) : (
-                <>
-                  <Unlock className="w-4 h-4 text-amber-300" />
-                  <span>Buka Lembar Kerja Proyek</span>
-                </>
+                <span>Buka Lembar Kerja Proyek</span>
               )}
             </button>
           </form>
+        </div>
 
-          {/* Bantuan Pengujian Cepat / Kunci Demo */}
-          <div className="bg-gradient-to-b from-[#F0F7FD] to-[#F8FAFC] border-t border-[#DCE0E6] p-6 sm:p-7 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-amber-600" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-[#184C78]">Pilihan Proyek Tersedia untuk Pengujian Langsung:</h3>
-                  <p className="text-[11px] text-[#6C757D]">Mode Demo Aktif: Klik salah satu proyek di bawah untuk langsung membuka lembar kerja (1-klik instan).</p>
-                </div>
-              </div>
+        {/* Pilihan Proyek Demo (tanpa menampilkan kunci akses) */}
+        <div className="space-y-3.5">
+          <div>
+            <h3 className="text-sm font-extrabold font-heading text-[#0B1220]">
+              Pilihan proyek untuk pengujian (mode demo)
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Gunakan data contoh. Kunci akses tidak ditampilkan.
+            </p>
+          </div>
 
-              {/* Dropdown 35 Proyek untuk Pengujian */}
-              <div className="shrink-0 w-full sm:w-auto">
-                <select
-                  onChange={(e) => {
-                    const selId = Number(e.target.value);
-                    const found = projectList.find((p) => p.id === selId);
-                    if (found) handleSelectDemoProject(found);
-                  }}
-                  defaultValue=""
-                  aria-label="Pilih Proyek Demo"
-                  className="w-full sm:w-64 text-xs font-medium py-2 px-3 bg-white border border-[#2980B9]/40 rounded-xl text-[#184C78] outline-none shadow-xs cursor-pointer hover:border-[#2980B9]"
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {projectList.slice(0, 4).map((demoProj) => {
+              const effCode = getProjectEffectiveCode(demoProj);
+              return (
+                <div
+                  key={demoProj.id}
+                  className="bg-white rounded-2xl border border-[#DCE0E6] p-4 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors"
                 >
-                  <option value="" disabled>-- Buka dari 35 Proyek Lamongan --</option>
-                  {projectList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      #{p.id} {p.nama_proyek} ({getProjectEffectiveCode(p)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {projectList.slice(0, 4).map((demoProj) => {
-                const effCode = getProjectEffectiveCode(demoProj);
-                const effPin = getProjectEffectivePin(demoProj);
-                return (
-                  <button
-                    key={demoProj.id}
-                    type="button"
-                    onClick={() => handleSelectDemoProject(demoProj)}
-                    className="text-left p-3.5 rounded-2xl border border-[#DCE0E6] bg-white hover:border-[#2980B9] hover:bg-[#EBF4FB] hover:shadow-md transition-all group cursor-pointer relative overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between text-xs font-mono font-bold text-[#184C78] mb-1.5">
-                      <span className="px-2 py-0.5 rounded-md bg-[#EBF4FB] group-hover:bg-[#184C78] group-hover:text-white transition-colors">
-                        {effCode}
-                      </span>
-                      <span className="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-bold">
-                        {effPin}
-                      </span>
+                  <div>
+                    <div className="text-[11px] font-mono font-bold text-[#184C78]">
+                      {effCode}
                     </div>
-                    <div className="text-xs font-semibold text-[#212529] line-clamp-1 group-hover:text-[#184C78] transition-colors">
+                    <div className="text-sm font-bold text-[#0B1220] leading-snug line-clamp-2 mt-1">
                       {demoProj.nama_proyek}
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-[#6C757D] mt-2 pt-2 border-t border-slate-100">
-                      <span>{demoProj.nama_wilayah || 'Kab. Lamongan'}</span>
-                      <span className="text-amber-600 font-bold group-hover:text-[#2980B9] flex items-center gap-1">
-                        <span>Buka Lembar Kerja</span>
-                        <span className="group-hover:translate-x-0.5 transition-transform">⚡</span>
-                      </span>
+                    <div className="text-xs text-[#64748B] mt-1 truncate">
+                      {demoProj.nama_wilayah || 'Kab. Lamongan'}
                     </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDemoProject(demoProj)}
+                    className="w-full py-2 rounded-xl border border-[#184C78]/40 bg-white hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Buka lembar kerja
                   </button>
-                );
-              })}
-            </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

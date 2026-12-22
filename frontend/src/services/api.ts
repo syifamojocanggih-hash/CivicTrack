@@ -1181,7 +1181,11 @@ export const apiService = {
   // Generate real AI/OSRM detour routes for a project
   async generateProjectAIRoutes(
     projectId: number,
-    payload?: { jenis_kendaraan?: 'semua' | 'mobil' | 'motor' }
+    payload?: {
+      jenis_kendaraan?: 'semua' | 'mobil' | 'motor';
+      origin_name?: string;
+      dest_name?: string;
+    }
   ): Promise<any[]> {
     const headers = getAuthHeaders();
     const res = await fetch(`${BASE_URL}/proyek/${projectId}/generate-rute`, {
@@ -1189,6 +1193,8 @@ export const apiService = {
       headers,
       body: JSON.stringify({
         jenis_kendaraan: payload?.jenis_kendaraan || 'semua',
+        ...(payload?.origin_name ? { origin_name: payload.origin_name } : {}),
+        ...(payload?.dest_name ? { dest_name: payload.dest_name } : {}),
       }),
     });
     if (!res.ok) {
