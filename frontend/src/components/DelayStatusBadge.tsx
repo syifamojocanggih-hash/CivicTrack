@@ -127,7 +127,7 @@ export const DelayProgressComparison: React.FC<DelayProgressComparisonProps> = (
           {/* Satu batang primary untuk aktual + penanda tegak gelap untuk rencana (DESIGN.md) */}
           <div className="relative w-full h-3 bg-[#EEF2F8] rounded-full overflow-visible">
             <div
-              className="h-full bg-[#1257E3] rounded-full transition-all duration-300"
+              className="h-full bg-[#184C78] rounded-full transition-all duration-300"
               style={{ width: `${actualClamped}%` }}
             />
             <div

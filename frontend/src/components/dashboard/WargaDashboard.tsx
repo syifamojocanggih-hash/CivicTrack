@@ -1615,9 +1615,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       {activeTab === 'overview' && (
         <>
           {/* ── TOP HERO BANNER WARGA ── */}
-          <div className="bg-[#1257E3] rounded-[24px] p-6 sm:p-8 text-white relative overflow-hidden">
+          <div className="bg-[#184C78] rounded-[24px] p-6 sm:p-8 text-white relative overflow-hidden">
             <div className="relative z-10 max-w-3xl">
-              <h1 className="font-heading text-2xl sm:text-3xl font-medium tracking-[-0.02em]">
+              <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-[-0.02em]">
                 Selamat Datang, {currentUser.nama}!
               </h1>
               <p className="text-white/85 text-xs sm:text-sm mt-2 leading-relaxed">
@@ -1628,9 +1628,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsNewReportModalOpen(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-white text-[#1257E3] font-semibold text-xs rounded-full hover:bg-[#DCEBFD] flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[42px]"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-white text-[#184C78] font-semibold text-xs rounded-full hover:bg-[#EBF4FB] flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[42px]"
                 >
-                  <Plus className="w-4 h-4 text-[#1257E3]" />
+                  <Plus className="w-4 h-4 text-[#184C78]" />
                   <span>Buat Laporan / Masukan Baru</span>
                 </button>
                 <button
@@ -1638,7 +1638,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                   onClick={() => onOpenAIRoute('Pelebaran Jalan Soekarno Hatta')}
                   className="w-full sm:w-auto px-5 py-2.5 bg-white/15 hover:bg-white/25 text-white font-semibold text-xs rounded-full flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[42px]"
                 >
-                  <Sparkles className="w-4 h-4 text-[#DCEBFD]" />
+                  <Sparkles className="w-4 h-4 text-[#EBF4FB]" />
                   <span>Cek Rute Alternatif AI</span>
                 </button>
                 {onOpenMapExplorer && (
@@ -1774,9 +1774,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div
               onClick={() => onSelectSection && onSelectSection('langganan')}
-              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
+              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
             >
-              <div className="w-12 h-12 rounded-2xl bg-[#DCEBFD] text-[#1257E3] flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
                 <Bookmark className="w-6 h-6" />
               </div>
               <div>
@@ -1789,7 +1789,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
             <div
               onClick={() => onSelectSection && onSelectSection('laporan')}
-              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
+              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
             >
               <div className="w-12 h-12 rounded-2xl bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
                 <MessageSquarePlus className="w-6 h-6" />

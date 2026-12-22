@@ -351,7 +351,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="bg-[#1257E3] text-white p-4 sm:p-6 relative shrink-0">
+          <div className="bg-[#184C78] text-white p-4 sm:p-6 relative shrink-0">
             <button
               onClick={onClose}
               className="absolute top-3 right-3 sm:top-4 sm:right-4 text-white/80 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
@@ -375,17 +375,17 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               </span>
             </div>
 
-            <h2 id="modal-project-detail-title" className="font-heading text-lg sm:text-2xl font-medium tracking-[-0.02em] mb-2 pr-8 sm:pr-0">
+            <h2 id="modal-project-detail-title" className="font-heading text-lg sm:text-2xl font-extrabold tracking-[-0.02em] mb-2 pr-8 sm:pr-0">
               {project.nama_proyek}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-white/85 pt-2.5 border-t border-white/20">
             <div className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#DCEBFD]" />
+              <MapPin className="w-3.5 h-3.5 text-[#EBF4FB]" />
               <span className="truncate">{project.nama_wilayah || 'Kab. Lamongan'}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-[#DCEBFD]" />
+              <Building className="w-3.5 h-3.5 text-[#EBF4FB]" />
               <span className="truncate">{project.nama_dinas || 'Dinas PUPR'}</span>
             </div>
             <div className="flex items-center gap-1.5 font-semibold text-white tabular-nums">
@@ -414,7 +414,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             <span className="text-xs font-semibold text-[#0B1220]">Progres fisik:</span>
             <div className="w-28 sm:w-44 h-2 bg-white rounded-full overflow-hidden border border-[rgba(11,18,32,0.08)]">
               <div
-                className="h-full bg-[#1257E3] rounded-full"
+                className="h-full bg-[#184C78] rounded-full"
                 style={{ width: `${project.progres_persen}%` }}
               />
             </div>
@@ -426,7 +426,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               aria-controls="scurve-panel"
               className={`text-[11px] px-3 py-1 rounded-full font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
                 showSCurve
-                  ? 'bg-[#DCEBFD] text-[#1257E3] border-[#1257E3]/30'
+                  ? 'bg-[#EBF4FB] text-[#184C78] border-[#184C78]/30'
                   : 'bg-white text-[#525C6D] border-[rgba(11,18,32,0.08)] hover:text-[#0B1220]'
               }`}
               title={showSCurve ? 'Sembunyikan grafik Kurva-S' : 'Tampilkan grafik Kurva-S'}
@@ -441,7 +441,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             {onNavigateToMap && (
               <button
                 onClick={() => onNavigateToMap(project)}
-                className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#1257E3] hover:bg-[#0E46BD] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#184C78] hover:bg-[#12395b] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Buka lokasi proyek di Peta Eksplorasi Spasial"
               >
                 <Compass className="w-3.5 h-3.5" />
@@ -455,7 +455,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               className={`text-xs px-3.5 py-1.5 rounded-full font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isSubscribed
                   ? 'bg-[#DFF5E4] text-[#176B39] border border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
-                  : 'bg-white text-[#0B1220] border border-[rgba(11,18,32,0.12)] hover:bg-[#DCEBFD] hover:text-[#1257E3]'
+                  : 'bg-white text-[#0B1220] border border-[rgba(11,18,32,0.12)] hover:bg-[#EBF4FB] hover:text-[#184C78]'
               } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
               title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
             >
@@ -465,7 +465,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
 
             <button
               onClick={() => onOpenAIRoute(project.nama_proyek)}
-              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#0B1220] hover:bg-[#1257E3] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#0B1220] hover:bg-[#184C78] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Cek & Generate Rute AI Alternatif"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -492,7 +492,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             onClick={() => setActiveTab('timeline')}
             className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'timeline'
-                ? 'border-[#1257E3] text-[#1257E3]'
+                ? 'border-[#184C78] text-[#184C78]'
                 : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
@@ -502,7 +502,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             onClick={() => setActiveTab('gallery')}
             className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'gallery'
-                ? 'border-[#1257E3] text-[#1257E3]'
+                ? 'border-[#184C78] text-[#184C78]'
                 : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
@@ -512,7 +512,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             onClick={() => setActiveTab('report')}
             className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'report'
-                ? 'border-[#1257E3] text-[#1257E3]'
+                ? 'border-[#184C78] text-[#184C78]'
                 : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
@@ -522,7 +522,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             onClick={() => setActiveTab('rating')}
             className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'rating'
-                ? 'border-[#1257E3] text-[#1257E3]'
+                ? 'border-[#184C78] text-[#184C78]'
                 : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >

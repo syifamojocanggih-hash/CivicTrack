@@ -59,7 +59,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
         return <span className="w-2.5 h-2.5 rounded-full bg-[#525C6D] shrink-0" />;
       case 'berjalan':
       default:
-        return <span className="w-2.5 h-2.5 rounded-full bg-[#1257E3] shrink-0" />;
+        return <span className="w-2.5 h-2.5 rounded-full bg-[#184C78] shrink-0" />;
     }
   };
 
@@ -68,7 +68,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
     if (key === 'selesai') return 'bg-[#176B39]';
     if (key === 'ditangguhkan') return 'bg-[#B81D1A]';
     if (key === 'rencana') return 'bg-[#525C6D]';
-    return 'bg-[#1257E3]';
+    return 'bg-[#184C78]';
   };
 
   return (
@@ -76,7 +76,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
       <div className="max-w-[1180px] mx-auto">
         <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-7 gap-4">
           <div>
-            <h2 className="font-heading text-2xl font-medium text-[#0B1220] tracking-[-0.02em]">
+            <h2 className="font-heading text-2xl font-extrabold text-[#0B1220] tracking-[-0.02em]">
               Proyek diperbarui baru-baru ini
             </h2>
             {(selectedCategory || searchQuery) && (
@@ -98,15 +98,15 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
           {onOpenMapExplorer ? (
             <button
               onClick={onOpenMapExplorer}
-              className="text-[13px] font-semibold text-[#0B1220] hover:text-[#1257E3] flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[rgba(11,18,32,0.12)] hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
+              className="text-[13px] font-semibold text-[#0B1220] hover:text-[#184C78] flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[rgba(11,18,32,0.12)] hover:border-[#184C78]/40 transition-colors cursor-pointer group"
             >
               <span>Buka di Peta Spasial (GIS)</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#1257E3] group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="w-3.5 h-3.5 text-[#184C78] group-hover:translate-x-0.5 transition-transform" />
             </button>
           ) : (
             <button
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="text-[13px] font-semibold text-[#1257E3] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-[13px] font-semibold text-[#184C78] hover:underline flex items-center gap-1 cursor-pointer"
             >
               Lihat semua proyek <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -120,7 +120,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
               <p className="font-medium">Tidak ada proyek yang sesuai dengan kriteria pencarian.</p>
               <button
                 onClick={onClearFilters}
-                className="mt-3 text-sm text-[#1257E3] font-semibold hover:underline"
+                className="mt-3 text-sm text-[#184C78] font-semibold hover:underline"
               >
                 Reset pencarian &amp; filter
               </button>
@@ -130,7 +130,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
               <div
                 key={proj.id}
                 onClick={() => onSelectProject(proj)}
-                className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-4 sm:px-5 sm:py-4 grid grid-cols-1 sm:grid-cols-[auto_1fr_auto] items-center gap-4 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
+                className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-4 sm:px-5 sm:py-4 grid grid-cols-1 sm:grid-cols-[auto_1fr_auto] items-center gap-4 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
               >
                 {/* Dot */}
                 <div className="hidden sm:block">
@@ -141,7 +141,7 @@ export const RecentProjectsSection: React.FC<RecentProjectsSectionProps> = ({
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="sm:hidden">{getStatusDot(proj.status)}</span>
-                    <h3 className="text-[15px] font-medium text-[#0B1220] group-hover:text-[#1257E3] transition-colors">
+                    <h3 className="text-[15px] font-extrabold text-[#0B1220] group-hover:text-[#184C78] transition-colors">
                       {proj.nama_proyek}
                     </h3>
                   </div>

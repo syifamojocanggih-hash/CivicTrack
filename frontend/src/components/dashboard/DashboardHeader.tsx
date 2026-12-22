@@ -163,7 +163,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#525C6D] hidden sm:inline">CivicTrack /</span>
-              <h1 className="font-heading font-medium text-base sm:text-lg text-[#0B1220] leading-tight">
+              <h1 className="font-heading font-extrabold text-base sm:text-lg text-[#0B1220] leading-tight">
                 {activeNavTitle}
               </h1>
             </div>
@@ -179,7 +179,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenMapExplorer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#EEF2F8] hover:bg-[#DCEBFD] text-[#1257E3] border border-[rgba(11,18,32,0.08)] rounded-full text-xs font-semibold transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] border border-[rgba(11,18,32,0.08)] rounded-full text-xs font-semibold transition-colors cursor-pointer group"
               title="Kembali ke Beranda Peta & Data Proyek"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
@@ -217,7 +217,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     {unreadCount > 0 && (
                       <button
                         onClick={handleMarkAllRead}
-                        className="text-[11px] font-semibold text-[#1257E3] hover:underline cursor-pointer flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#184C78] hover:underline cursor-pointer flex items-center gap-1"
                       >
                         <Check className="w-3 h-3" />
                         <span>Tandai Semua Dibaca</span>

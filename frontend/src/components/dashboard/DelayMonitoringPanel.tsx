@@ -283,7 +283,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,18,32,0.08)] pb-3">
         <div>
-          <h3 className="font-heading text-base font-medium text-[#0B1220] flex items-center gap-2">
+          <h3 className="font-heading text-base font-extrabold text-[#0B1220] flex items-center gap-2">
             <Clock className="w-4 h-4 text-[#8A5300]" />
             <span>Pemantauan Keterlambatan Proyek &amp; Eskalasi Kontraktor</span>
           </h3>

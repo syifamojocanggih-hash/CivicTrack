@@ -12,7 +12,7 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
     switch (type) {
       case 'map':
         return (
-          <div className="w-11 h-11 rounded-2xl bg-[#DCEBFD] flex items-center justify-center mb-4 shrink-0 text-[#1257E3]">
+          <div className="w-11 h-11 rounded-2xl bg-[#EBF4FB] flex items-center justify-center mb-4 shrink-0 text-[#184C78]">
             <Map className="w-5 h-5" />
           </div>
         );
@@ -30,7 +30,7 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
         );
       case 'ai':
         return (
-          <div className="w-11 h-11 rounded-2xl bg-[#DCEBFD] flex items-center justify-center mb-4 shrink-0 text-[#1257E3]">
+          <div className="w-11 h-11 rounded-2xl bg-[#EBF4FB] flex items-center justify-center mb-4 shrink-0 text-[#184C78]">
             <Sparkles className="w-5 h-5" />
           </div>
         );
@@ -52,7 +52,7 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
   return (
     <section id="features" className="max-w-[1180px] mx-auto px-6 sm:px-8 py-20">
       <div className="max-w-[540px] mb-12">
-        <h2 className="font-heading text-2xl sm:text-3xl font-medium text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-3">
+        <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-3">
           Semua yang perlu warga tahu, dalam satu platform
         </h2>
         <p className="text-[15px] text-[#525C6D] leading-[1.65]">
@@ -65,10 +65,10 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features, onOp
           <div
             key={feat.id}
             onClick={() => onOpenFeature && onOpenFeature(feat.id)}
-            className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-6 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
+            className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-6 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
           >
             {getIcon(feat.iconType)}
-            <h3 className="font-heading text-[16px] font-medium text-[#0B1220] mb-2 group-hover:text-[#1257E3] transition-colors">
+            <h3 className="font-heading text-[16px] font-extrabold text-[#0B1220] mb-2 group-hover:text-[#184C78] transition-colors">
               {feat.title}
             </h3>
             <p className="text-[14px] text-[#525C6D] leading-[1.6]">

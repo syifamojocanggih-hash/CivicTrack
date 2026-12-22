@@ -224,7 +224,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       if (isMobileOpen) onCloseMobile();
                     }}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer group ${isActive
-                        ? 'bg-[#1257E3] text-white font-semibold'
+                        ? 'bg-[#184C78] text-white font-semibold'
                         : 'text-slate-300 hover:bg-white/10 hover:text-white'
                       }`}
                     title={isCollapsed ? item.label : undefined}

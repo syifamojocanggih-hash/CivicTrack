@@ -547,7 +547,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-[#8A5300]" />
-              <h3 className="font-heading font-medium text-base text-[#0B1220]">
+              <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
                 Early Warning System (Peringatan Dini Proyek Kritis)
               </h3>
             </div>
@@ -1187,7 +1187,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           {/* Dynamic Executive Recommendations */}
           <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="font-heading font-medium text-base text-[#0B1220]">
+              <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
                 Rekomendasi Kebijakan Pimpinan Daerah Berbasis Data Wilayah
               </h3>
               <span className="text-[11px] font-medium text-[#525C6D] bg-[#EEF2F8] px-2.5 py-0.5 rounded-full">
@@ -1252,14 +1252,14 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#1257E3]" />
-                <h3 className="font-heading font-medium text-base text-[#0B1220]">
+                <Sparkles className="w-5 h-5 text-[#184C78]" />
+                <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
                   Analisis Aspirasi Publik &amp; Sentimen Partisipasi
                 </h3>
               </div>
               <p className="text-[11px] text-[#525C6D] mt-0.5">Disusun AI &amp; agregasi ulasan warga</p>
             </div>
-            <span className="text-xs bg-[#DCEBFD] text-[#1257E3] font-semibold px-3 py-1 rounded-full tabular-nums">
+            <span className="text-xs bg-[#EBF4FB] text-[#184C78] font-semibold px-3 py-1 rounded-full tabular-nums">
               Sampel: {sentimentSummary.totalSampel} Ulasan &amp; Aduan Warga
             </span>
           </div>

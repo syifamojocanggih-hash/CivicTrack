@@ -187,7 +187,7 @@ export const ProjectSCurveCard: React.FC<ProjectSCurveCardProps> = ({ stages, to
               Rencana
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-[3px] w-5 rounded-full bg-[#1257E3]" />
+              <span className="inline-block h-[3px] w-5 rounded-full bg-[#184C78]" />
               Realisasi aktual
             </span>
             <span className="ml-auto text-[11px] text-[#525C6D] tabular-nums">
@@ -239,10 +239,10 @@ export const ProjectSCurveCard: React.FC<ProjectSCurveCardProps> = ({ stages, to
                   type="monotone"
                   dataKey="actual"
                   name="Realisasi"
-                  stroke="#1257E3"
+                  stroke="#184C78"
                   strokeWidth={3}
-                  dot={{ r: 2.5, fill: '#1257E3', strokeWidth: 0 }}
-                  activeDot={{ r: 5, strokeWidth: 0, fill: '#1257E3' }}
+                  dot={{ r: 2.5, fill: '#184C78', strokeWidth: 0 }}
+                  activeDot={{ r: 5, strokeWidth: 0, fill: '#184C78' }}
                   connectNulls={false}
                   isAnimationActive={false}
                 />

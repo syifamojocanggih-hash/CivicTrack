@@ -1524,7 +1524,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       const hasRealCoords = Boolean(r.geografis_terverifikasi && r.coordinates && r.coordinates.length >= 2);
       if (!hasRealCoords || !r.coordinates) return;
 
-      let color = '#1257E3'; // Utama: Cobalt CivicTrack
+      let color = '#184C78'; // Utama: Cobalt CivicTrack
       let dashArray: string | undefined = undefined;
 
       if (idx === 1) {
@@ -1829,7 +1829,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               roadSchedule.is_active
                 ? 'bg-[#FDE7E5] border-[#B81D1A]/20 text-[#0B1220]'
                 : roadSchedule.is_upcoming
-                ? 'bg-[#DCEBFD] border-[#1257E3]/20 text-[#0B1220]'
+                ? 'bg-[#EBF4FB] border-[#184C78]/20 text-[#0B1220]'
                 : 'bg-[#DFF5E4] border-[#176B39]/20 text-[#0B1220]'
             }`}
           >

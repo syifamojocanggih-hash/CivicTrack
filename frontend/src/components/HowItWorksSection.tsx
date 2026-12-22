@@ -46,12 +46,12 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
         return (
           <div className="w-full max-w-[340px] bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-4">
             <div className="flex items-center gap-2 border border-[rgba(11,18,32,0.08)] rounded-xl px-3 py-2.5 text-[13px] font-medium text-[#0B1220] mb-3">
-              <Search className="w-4 h-4 text-[#1257E3] shrink-0" />
+              <Search className="w-4 h-4 text-[#184C78] shrink-0" />
               <span>Kec. Lamongan (Kota)</span>
             </div>
             <div className="divide-y divide-[rgba(11,18,32,0.08)]">
               <div className="flex items-center gap-2.5 py-2.5 text-[13px] font-medium text-[#0B1220]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1257E3] shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#184C78] shrink-0" />
                 <span className="truncate">Renovasi Alun-Alun</span>
                 <span className="ml-auto text-[#525C6D] font-medium tabular-nums">65%</span>
               </div>
@@ -106,7 +106,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
                 Bukti Foto
               </span>
               <span className="absolute left-2 bottom-2 inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-[#0B1220]/85 backdrop-blur-xs px-2.5 py-1 rounded-full tabular-nums">
-                <MapPin className="w-3 h-3 text-[#DCEBFD]" />
+                <MapPin className="w-3 h-3 text-[#EBF4FB]" />
                 -7.1167, 112.4167
               </span>
             </div>
@@ -133,7 +133,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
                 <small className="block text-[#525C6D] font-normal mt-0.5 text-xs">Hari ini, 13.40</small>
               </li>
               <li className="relative pl-7 font-medium text-[#0B1220]">
-                <span className="absolute left-0 top-[3px] w-3 h-3 rounded-full bg-[#1257E3] ring-4 ring-[#DCEBFD]" />
+                <span className="absolute left-0 top-[3px] w-3 h-3 rounded-full bg-[#184C78] ring-4 ring-[#EBF4FB]" />
                 Klarifikasi resmi diterbitkan
                 <small className="block text-[#525C6D] font-normal mt-0.5 text-xs">Sedang diproses</small>
               </li>
@@ -144,7 +144,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
               <b className="text-[#0B1220] tabular-nums">65%</b>
             </div>
             <div className="h-2 rounded-full bg-[#EEF2F8] mt-2 overflow-hidden">
-              <div className="h-full w-[65%] rounded-full bg-[#1257E3]" />
+              <div className="h-full w-[65%] rounded-full bg-[#184C78]" />
             </div>
           </div>
         );
@@ -157,7 +157,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-9">
           <div className="max-w-[620px]">
-            <h2 className="font-heading text-2xl sm:text-[32px] font-medium text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-2">
+            <h2 className="font-heading text-2xl sm:text-[32px] font-extrabold text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-2">
               Alur Partisipasi dan Pengawasan Proyek
             </h2>
             <p className="text-sm sm:text-[15.5px] text-[#525C6D] leading-[1.6] max-w-[56ch]">
@@ -169,7 +169,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
             <button
               type="button"
               onClick={onExploreClick}
-              className="px-5 py-2.5 bg-[#1257E3] hover:bg-[#0E46BD] text-white font-semibold text-xs rounded-full transition-colors shrink-0 cursor-pointer self-start md:self-end"
+              className="px-5 py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white font-semibold text-xs rounded-full transition-colors shrink-0 cursor-pointer self-start md:self-end"
             >
               Buka Peta Proyek
             </button>
@@ -182,7 +182,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
           <div className="absolute top-[20px] sm:top-[23px] left-[12.5%] right-[12.5%] h-[3px] rounded-full bg-[rgba(11,18,32,0.12)]" />
           {/* Active Progress Track */}
           <div
-            className="absolute top-[20px] sm:top-[23px] left-[12.5%] h-[3px] rounded-full bg-[#1257E3] transition-all duration-300"
+            className="absolute top-[20px] sm:top-[23px] left-[12.5%] h-[3px] rounded-full bg-[#184C78] transition-all duration-300"
             style={{ width: `${activeStep * 25}%` }}
           />
 
@@ -200,10 +200,10 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
                 <span
                   className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 grid place-items-center font-semibold text-sm sm:text-base transition-colors duration-200 tabular-nums ${
                     isCurrent
-                      ? 'bg-[#1257E3] border-[#1257E3] text-white ring-4 ring-[#DCEBFD]'
+                      ? 'bg-[#184C78] border-[#184C78] text-white ring-4 ring-[#EBF4FB]'
                       : isPast
-                      ? 'bg-[#1257E3] border-[#1257E3] text-white'
-                      : 'bg-white border-[rgba(11,18,32,0.16)] text-[#525C6D] group-hover:border-[#1257E3]/50'
+                      ? 'bg-[#184C78] border-[#184C78] text-white'
+                      : 'bg-white border-[rgba(11,18,32,0.16)] text-[#525C6D] group-hover:border-[#184C78]/50'
                   }`}
                 >
                   {step.num}
@@ -225,7 +225,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
           {/* Left Side: Description + Prev/Next Controls */}
           <div className="p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6">
             <div>
-              <h3 className="font-heading text-xl sm:text-[24px] font-medium text-[#0B1220] leading-[1.2] tracking-[-0.015em] mb-2.5">
+              <h3 className="font-heading text-xl sm:text-[24px] font-extrabold text-[#0B1220] leading-[1.2] tracking-[-0.015em] mb-2.5">
                 {currentStep.title}
               </h3>
               <p className="text-sm sm:text-[15px] text-[#525C6D] leading-[1.7] max-w-[44ch]">
@@ -251,7 +251,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
                   onClick={() =>
                     setActiveStep((prev) => (prev === CIVIC_STEPS.length - 1 ? 0 : prev + 1))
                   }
-                  className="px-5 py-2 rounded-full border border-[#1257E3] bg-[#1257E3] hover:bg-[#0E46BD] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="px-5 py-2 rounded-full border border-[#184C78] bg-[#184C78] hover:bg-[#12395b] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   {activeStep === CIVIC_STEPS.length - 1 ? 'Mulai dari awal' : 'Lanjut'}
                 </button>

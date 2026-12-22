@@ -137,7 +137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleNavClick('beranda', '#hero')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-              activeNav === 'beranda' && currentView === 'landing' ? 'text-[#1257E3] font-semibold bg-[#DCEBFD]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
+              activeNav === 'beranda' && currentView === 'landing' ? 'text-[#184C78] font-semibold bg-[#EBF4FB]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
             }`}
           >
             Beranda
@@ -146,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleNavClick('fitur', '#features')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-              activeNav === 'fitur' && currentView === 'landing' ? 'text-[#1257E3] font-semibold bg-[#DCEBFD]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
+              activeNav === 'fitur' && currentView === 'landing' ? 'text-[#184C78] font-semibold bg-[#EBF4FB]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
             }`}
           >
             Fitur
@@ -155,7 +155,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleNavClick('alur', '#how-it-works')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-              activeNav === 'alur' && currentView === 'landing' ? 'text-[#1257E3] font-semibold bg-[#DCEBFD]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
+              activeNav === 'alur' && currentView === 'landing' ? 'text-[#184C78] font-semibold bg-[#EBF4FB]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
             }`}
           >
             Alur Partisipasi
@@ -164,7 +164,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleNavClick('daftar', '#recent-projects')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-              activeNav === 'daftar' && currentView === 'landing' ? 'text-[#1257E3] font-semibold bg-[#DCEBFD]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
+              activeNav === 'daftar' && currentView === 'landing' ? 'text-[#184C78] font-semibold bg-[#EBF4FB]' : 'text-[#525C6D] hover:bg-[#EEF2F8] hover:text-[#0B1220]'
             }`}
           >
             Daftar Proyek
@@ -296,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <button
                 onClick={() => onNavigateView && onNavigateView('dashboard')}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer bg-[#1257E3] text-white hover:bg-[#0E46BD]"
+                className="px-4 py-1.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer bg-[#184C78] text-white hover:bg-[#12395b]"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Buka Dashboard</span>

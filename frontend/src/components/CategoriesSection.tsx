@@ -51,26 +51,26 @@ const CARD_STYLES: Record<string, { cardBg: string; border: string; accent: stri
   drainase: {
     cardBg: 'bg-white',
     border: 'border-[rgba(11,18,32,0.08)]',
-    accent: '#1257E3',
-    ring: 'ring-[#1257E3]',
+    accent: '#184C78',
+    ring: 'ring-[#184C78]',
   },
   jembatan: {
     cardBg: 'bg-white',
     border: 'border-[rgba(11,18,32,0.08)]',
     accent: '#0B1220',
-    ring: 'ring-[#1257E3]',
+    ring: 'ring-[#184C78]',
   },
   fasilitas: {
     cardBg: 'bg-white',
     border: 'border-[rgba(11,18,32,0.08)]',
     accent: '#525C6D',
-    ring: 'ring-[#1257E3]',
+    ring: 'ring-[#184C78]',
   },
   gedung_publik: {
     cardBg: 'bg-white',
     border: 'border-[rgba(11,18,32,0.08)]',
     accent: '#525C6D',
-    ring: 'ring-[#1257E3]',
+    ring: 'ring-[#184C78]',
   },
   taman: {
     cardBg: 'bg-white',
@@ -137,7 +137,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
       <div className="max-w-[1180px] mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div className="max-w-[520px]">
-          <h2 className="font-heading text-2xl sm:text-[28px] font-medium text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-1.5">
+          <h2 className="font-heading text-2xl sm:text-[28px] font-extrabold text-[#0B1220] tracking-[-0.02em] leading-[1.2] mb-1.5">
             Telusuri berdasarkan kategori
           </h2>
           <p className="text-sm sm:text-[15px] text-[#525C6D] leading-[1.6]">
@@ -168,8 +168,8 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-                className={`group relative overflow-hidden col-span-2 lg:row-span-2 flex flex-col justify-between text-left rounded-[20px] p-5 sm:p-6 text-white bg-[#1257E3] border border-[#1257E3] transition-colors duration-200 cursor-pointer hover:bg-[#0E46BD] ${
-                  isSelected ? 'ring-2 ring-[#DCEBFD] ring-offset-2' : ''
+                className={`group relative overflow-hidden col-span-2 lg:row-span-2 flex flex-col justify-between text-left rounded-[20px] p-5 sm:p-6 text-white bg-[#184C78] border border-[#184C78] transition-colors duration-200 cursor-pointer hover:bg-[#12395b] ${
+                  isSelected ? 'ring-2 ring-[#EBF4FB] ring-offset-2' : ''
                 }`}
               >
                 {/* Decorative Subtle Road Watermark */}
@@ -191,7 +191,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
                     {getCategoryIconSvg(cat.id, true)}
                   </span>
                   <span
-                    className={`w-7 h-7 rounded-full bg-white text-[#1257E3] flex items-center justify-center transition-all duration-200 ${
+                    className={`w-7 h-7 rounded-full bg-white text-[#184C78] flex items-center justify-center transition-all duration-200 ${
                       isSelected
                         ? 'opacity-100 translate-x-0 translate-y-0'
                         : 'opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0'
@@ -230,7 +230,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(isSelected ? null : cat.id)}
-              className={`group relative overflow-hidden flex flex-col justify-between text-left rounded-[20px] p-4 ${theme.cardBg} border ${theme.border} text-[#0B1220] transition-colors duration-200 cursor-pointer hover:border-[#1257E3]/40 ${
+              className={`group relative overflow-hidden flex flex-col justify-between text-left rounded-[20px] p-4 ${theme.cardBg} border ${theme.border} text-[#0B1220] transition-colors duration-200 cursor-pointer hover:border-[#184C78]/40 ${
                 isSelected ? `ring-2 ${theme.ring} ring-offset-2` : ''
               }`}
             >
