@@ -86,7 +86,7 @@ def seed_demo_accounts():
         proyek_list = db.query(Proyek).order_by(Proyek.id.asc()).limit(6).all()
         completed_list = [p for p in proyek_list if str(p.status.value if hasattr(p.status, "value") else p.status) == "selesai"]
         admin_user = db.query(User).filter(User.role == UserRole.admin_dinas).first()
-        warga_demo_emails = ["budi.santoso@civictrack.demo", "warga@civictrack.demo"]
+        warga_demo_emails = ["budi.santoso@civictrack.demo"]
 
         if proyek_list:
             for email in warga_demo_emails:
