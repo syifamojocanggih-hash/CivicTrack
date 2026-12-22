@@ -45,6 +45,7 @@ import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
 import { type RouteConsultationResult } from '../../utils/aiRouteConsultation';
 import { formatRelativeTimeJakarta } from '../../utils/dateFormat';
+import { calculateDistanceKm } from '../../utils/spatial';
 import {
   ResponsiveContainer,
   BarChart,
@@ -315,6 +316,60 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   const [ratingSuccessMessage, setRatingSuccessMessage] = useState('');
   const [ratingErrorMessage, setRatingErrorMessage] = useState('');
   const [isEditingRating, setIsEditingRating] = useState(false);
+  const [shortcutPreviewTab, setShortcutPreviewTab] = useState<'aduan' | 'evaluasi'>('aduan');
+  const [userCoords, setUserCoords] = useState<[number, number]>([-7.1191, 112.4167]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let cancelled = false;
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!cancelled && pos?.coords) {
+            setUserCoords([pos.coords.latitude, pos.coords.longitude]);
+          }
+        },
+        () => {
+          // Fallback diam ke pusat Kabupaten Lamongan jika izin lokasi ditolak
+        },
+        { timeout: 5000, maximumAge: 300000 }
+      );
+    } catch {
+      // Abaikan pada environment tanpa dukungan penuh geolocation
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const nearestProject = useMemo(() => {
+    if (!projects.length) return null;
+    let best: ProyekItem | null = null;
+    let bestDist = Infinity;
+    for (const p of projects) {
+      const dist = calculateDistanceKm(userCoords[0], userCoords[1], p.latitude, p.longitude);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = p;
+      }
+    }
+    return best || projects[0];
+  }, [projects, userCoords]);
+
+  const nearestCompletedProject = useMemo(() => {
+    const done = projects.filter((p) => p.status === 'selesai');
+    if (!done.length) return nearestProject;
+    let best: ProyekItem | null = null;
+    let bestDist = Infinity;
+    for (const p of done) {
+      const dist = calculateDistanceKm(userCoords[0], userCoords[1], p.latitude, p.longitude);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = p;
+      }
+    }
+    return best || done[0];
+  }, [projects, userCoords, nearestProject]);
 
   // Check whether current user already submitted a rating for the selected project
   const userExistingRating = useMemo(() => {
@@ -1763,65 +1818,157 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
             )}
 
             {/* ── METRIC CARDS ── */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div
-                onClick={() => onSelectSection && onSelectSection('langganan')}
-                className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
-                  <Bookmark className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="text-2xl font-heading font-semibold text-[#0B1220] tabular-nums">
-                    {subscribedList.length}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {/* 1. Proyek diikuti */}
+              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#184C78]/30 transition-colors">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 64 64"
+                  className="pointer-events-none select-none absolute -top-3 left-14 w-24 h-24 opacity-[0.07]"
+                >
+                  <path d="M18 4h28v56l-14-10-14 10V4z" fill="#D97706" />
+                </svg>
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0B1220]">Proyek diikuti</div>
+                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                      {subscribedList.length}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#525C6D] font-medium">Proyek Diikuti</div>
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                    <path d="M6 14l16-6v36L6 50V14z" fill="#EBF4FB" />
+                    <path d="M22 8l18 6v36l-18-6V8z" fill="#DCE8F5" />
+                    <path d="M40 14l18-6v36l-18 6V14z" fill="#EBF4FB" />
+                    <path
+                      d="M12 36c6-2 10-8 16-4s10 4 20-8"
+                      fill="none"
+                      stroke="#184C78"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeDasharray="3.5 4"
+                    />
+                    <path d="M44 4h11v20l-5.5-4L44 24V4z" fill="#F59E0B" />
+                  </svg>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => (onOpenMapExplorer ? onOpenMapExplorer() : onSelectSection && onSelectSection('langganan'))}
+                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Cari proyek
+                </button>
               </div>
 
-              <div
-                onClick={() => onSelectSection && onSelectSection('laporan')}
-                className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#184C78]/40 transition-colors cursor-pointer group"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
-                  <MessageSquarePlus className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="text-2xl font-heading font-semibold text-[#0B1220] tabular-nums">
-                    {laporanList.length}
+              {/* 2. Laporan terkirim */}
+              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#D97706]/30 transition-colors">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 80 64"
+                  className="pointer-events-none select-none absolute -bottom-2 left-4 w-28 h-24 opacity-[0.07]"
+                >
+                  <rect x="4" y="10" width="52" height="36" rx="8" fill="#D97706" />
+                  <path d="M16 46v12l12-12H16z" fill="#D97706" />
+                </svg>
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0B1220]">Laporan terkirim</div>
+                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                      {laporanList.length}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#525C6D] font-medium">Laporan Terkirim</div>
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                    <rect x="20" y="6" width="36" height="24" rx="6" fill="#EAB308" />
+                    <path d="M46 30v8l-8-8h8z" fill="#EAB308" />
+                    <rect x="8" y="18" width="38" height="24" rx="6" fill="#FEF3C7" stroke="#FDE68A" strokeWidth="1" />
+                    <path d="M16 42v8l8-8h-8z" fill="#FEF3C7" />
+                    <rect x="15" y="25" width="18" height="2.5" rx="1.25" fill="#1E293B" />
+                    <rect x="15" y="30" width="24" height="2.5" rx="1.25" fill="#1E293B" opacity="0.7" />
+                    <rect x="15" y="35" width="12" height="2.5" rx="1.25" fill="#1E293B" opacity="0.5" />
+                  </svg>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsNewReportModalOpen(true)}
+                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Buat laporan
+                </button>
               </div>
 
-              <div
-                onClick={() => onSelectSection && onSelectSection('rating')}
-                className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs flex items-center gap-4 hover:border-[#1A9E6E]/40 transition-all cursor-pointer group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-[#E6F7F1] text-[#1A9E6E] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Star className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529]">
-                    {ratingList.length}
+              {/* 3. Rating diberikan */}
+              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#1A9E6E]/30 transition-colors">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 64 64"
+                  className="pointer-events-none select-none absolute -top-2 left-10 w-24 h-24 opacity-[0.09]"
+                >
+                  <path
+                    d="M32 6l7.8 15.8L57 24.3 44.5 36.5 47.4 54 32 45.8 16.6 54l2.9-17.5L7 24.3l17.2-2.5L32 6z"
+                    fill="#EAB308"
+                  />
+                </svg>
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0B1220]">Rating diberikan</div>
+                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                      {ratingList.length}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#6C757D] font-medium">Rating Diberikan</div>
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                    <path
+                      d="M36 4l5.4 10.9L53.4 16.6 44.7 25.1 46.8 37 36 31.3 25.2 37l2.1-11.9-8.7-8.5 12-1.7L36 4z"
+                      fill="#EAB308"
+                    />
+                    <path
+                      d="M16 30l2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8L16 30z"
+                      fill="#86C8A3"
+                    />
+                    <path
+                      d="M49 38l1.7 3.4 3.8.5-2.7 2.7.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.7 3.8-.5L49 38z"
+                      fill="#86C8A3"
+                    />
+                  </svg>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectSection && onSelectSection('rating')}
+                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Lihat rating
+                </button>
               </div>
 
-              <div
-                onClick={() => onSelectSection && onSelectSection('evaluasi')}
-                className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs flex items-center gap-4 hover:border-[#E74C3C]/40 transition-all cursor-pointer group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-[#FDEDEC] text-[#E74C3C] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <AlertTriangle className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529]">
-                    {evaluasiList.length}
+              {/* 4. Evaluasi cacat fisik */}
+              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#E74C3C]/30 transition-colors">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 64 64"
+                  className="pointer-events-none select-none absolute -bottom-3 left-8 w-24 h-24 opacity-[0.07]"
+                >
+                  <path d="M24 8h16l10 46H14L24 8z" fill="#991B1B" />
+                  <rect x="6" y="52" width="52" height="6" rx="3" fill="#991B1B" />
+                </svg>
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0B1220]">Evaluasi cacat fisik</div>
+                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                      {evaluasiList.length}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#6C757D] font-medium">Evaluasi Cacat Fisik</div>
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                    <path d="M26 8h12l10 38H16L26 8z" fill="#B91C1C" />
+                    <path d="M23.5 19h17l1.8 7H21.7l1.8-7z" fill="#FDE68A" />
+                    <path d="M19.8 33h24.4l1.8 7H18l1.8-7z" fill="#FEE2E2" />
+                    <rect x="10" y="45" width="44" height="5" rx="2.5" fill="#CBD5E1" />
+                  </svg>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectSection && onSelectSection('evaluasi')}
+                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Lihat evaluasi
+                </button>
               </div>
             </div>
 
@@ -2142,106 +2289,312 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <span className="text-xs text-[#525C6D]">Akses cepat ringkasan tiap fitur</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Pintasan 1: Aduan & Evaluasi Proyek */}
-                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="w-10 h-10 rounded-2xl bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
-                        <MessageSquarePlus className="w-5 h-5" />
+              {(() => {
+                const hasAduan = laporanList.length > 0;
+                const hasEval = evaluasiList.length > 0;
+                const hasRating = ratingList.length > 0;
+                const hasRoute = savedRoutes.length > 0;
+
+                const latestAduan = hasAduan ? laporanList[0] : null;
+                const latestEval = hasEval ? evaluasiList[0] : null;
+                const activeShortcutTab =
+                  shortcutPreviewTab === 'evaluasi' ? 'evaluasi' : 'aduan';
+
+                const previewProjName =
+                  nearestProject?.nama_proyek || 'Renovasi Alun-Alun & Taman Centennial Lamongan';
+                const shortProjName =
+                  previewProjName.length > 26
+                    ? `${previewProjName.slice(0, 26)}…`
+                    : previewProjName;
+
+                const latestRating = hasRating ? ratingList[0] : null;
+                const ratingScore = latestRating ? Number(latestRating.bintang) : 5.0;
+                const ratingMutu = latestRating ? Number(latestRating.aspek_kualitas || latestRating.bintang) : 5;
+                const ratingWaktu = latestRating ? Number(latestRating.aspek_ketepatan_waktu || latestRating.bintang) : 5;
+                const ratingManfaat = latestRating ? Number(latestRating.aspek_manfaat || latestRating.bintang) : 5;
+
+                const latestRoute = hasRoute ? savedRoutes[0] : null;
+                const routeModeLabel = (latestRoute?.moda_transportasi || 'motor').toUpperCase();
+                const routeNameLabel = latestRoute
+                  ? latestRoute.nama_rute
+                  : `Lokasi Anda → ${shortProjName}`;
+
+                const aduanStatus = latestAduan?.status || 'selesai';
+                const aduanBadgeClass =
+                  aduanStatus === 'selesai'
+                    ? 'bg-[#DFF5E4] text-[#176B39]'
+                    : aduanStatus === 'diproses'
+                      ? 'bg-[#FFEFCC] text-[#8A5300]'
+                      : 'bg-[#EEF2F8] text-[#525C6D]';
+                const aduanBadgeLabel =
+                  aduanStatus === 'selesai'
+                    ? 'Selesai'
+                    : aduanStatus === 'diproses'
+                      ? 'Diproses'
+                      : 'Menunggu';
+
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Pintasan 1: Aduan & Evaluasi Proyek */}
+                    <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-4 flex flex-col justify-between gap-4 hover:border-[#184C78]/30 transition-colors">
+                      <div className="space-y-3">
+                        {/* Preview Box */}
+                        <div className="rounded-2xl bg-[#F4F6FA] p-3 space-y-2.5 min-h-[156px] flex flex-col justify-between">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setShortcutPreviewTab('aduan')}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                                activeShortcutTab === 'aduan'
+                                  ? 'bg-[#184C78] text-white'
+                                  : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
+                              }`}
+                            >
+                              Aduan berjalan ({laporanList.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShortcutPreviewTab('evaluasi')}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                                activeShortcutTab === 'evaluasi'
+                                  ? 'bg-[#184C78] text-white'
+                                  : 'bg-white text-[#525C6D] border border-[#E2E8F0] hover:text-[#0B1220]'
+                              }`}
+                            >
+                              Evaluasi ({evaluasiList.length})
+                            </button>
+                          </div>
+
+                          {activeShortcutTab === 'aduan' ? (
+                            <div className="bg-white rounded-xl p-3 space-y-1.5 border border-[rgba(11,18,32,0.05)]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${aduanBadgeClass}`}>
+                                  {aduanStatus === 'selesai' ? (
+                                    <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                                  ) : (
+                                    <Clock className="w-2.5 h-2.5" />
+                                  )}
+                                  <span>{aduanBadgeLabel}</span>
+                                </span>
+                                <span className="text-[10px] text-[#64748B] shrink-0">
+                                  {latestAduan?.tanggal_lapor
+                                    ? formatRelativeTimeJakarta(latestAduan.tanggal_lapor)
+                                    : 'Contoh terdekat'}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold text-[#0B1220] truncate">
+                                {latestAduan
+                                  ? latestAduan.judul
+                                  : `Mohon rambu pembatas di area ${shortProjName}`}
+                              </div>
+                              <div className="text-[11px] text-[#64748B] truncate">
+                                {latestAduan ? latestAduan.nama_proyek : previewProjName}
+                              </div>
+                              <div className="mt-1 rounded-lg bg-[#EEF2F8] px-2.5 py-1.5 text-[10px] text-[#334155] truncate">
+                                <span className="font-bold text-[#0B1220]">
+                                  {latestAduan?.petugas_penjawab || 'Admin Dinas PU'}:{' '}
+                                </span>
+                                <span>
+                                  {latestAduan?.tanggapan_dinas ||
+                                    (latestAduan
+                                      ? 'Menunggu tanggapan resmi petugas dinas.'
+                                      : 'Terima kasih atas masukannya.')}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="bg-white rounded-xl p-3 space-y-1.5 border border-[rgba(11,18,32,0.05)]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FDE7E5] text-[#B81D1A]">
+                                  <AlertTriangle className="w-2.5 h-2.5" />
+                                  <span>
+                                    {latestEval
+                                      ? latestEval.skor_urgensi_ai >= 4
+                                        ? 'Tinggi'
+                                        : latestEval.skor_urgensi_ai >= 3
+                                          ? 'Sedang'
+                                          : 'Rendah'
+                                      : 'Sedang'}
+                                  </span>
+                                </span>
+                                <span className="text-[10px] text-[#64748B] shrink-0">
+                                  {latestEval?.tanggal_lapor
+                                    ? formatRelativeTimeJakarta(latestEval.tanggal_lapor)
+                                    : 'Contoh terdekat'}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold text-[#0B1220] truncate">
+                                {latestEval
+                                  ? latestEval.kategori_cacat
+                                  : `Retak permukaan di ${shortProjName}`}
+                              </div>
+                              <div className="text-[11px] text-[#64748B] truncate">
+                                {latestEval ? latestEval.nama_proyek : previewProjName}
+                              </div>
+                              <div className="mt-1 rounded-lg bg-[#EEF2F8] px-2.5 py-1.5 text-[10px] text-[#334155] truncate">
+                                <span className="font-bold text-[#0B1220]">Status: </span>
+                                <span>
+                                  {latestEval?.status_verifikasi || 'Menunggu inspeksi lapangan dinas.'}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="px-1">
+                          <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                            Aduan &amp; Evaluasi Proyek
+                          </h3>
+                          <p className="text-xs text-[#525C6D] mt-0.5 tabular-nums">
+                            {laporanList.length} aduan · {evaluasiList.length} evaluasi
+                          </p>
+                        </div>
                       </div>
-                      <span className="text-[11px] font-semibold text-[#525C6D] bg-[#EEF2F8] px-2.5 py-1 rounded-full tabular-nums">
-                        {laporanList.length} aduan • {evaluasiList.length} evaluasi
-                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSelectSection &&
+                          onSelectSection(activeShortcutTab === 'evaluasi' ? 'evaluasi' : 'laporan')
+                        }
+                        className="w-full py-2.5 px-4 rounded-full border border-[#DCE0E6] bg-white hover:bg-[#F8FAFC] text-[#184C78] text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        Buka Aduan &amp; Evaluasi
+                      </button>
                     </div>
-                    <div>
-                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
-                        Aduan &amp; Evaluasi Proyek
-                      </h3>
-                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
-                        {laporanList[0]
-                          ? `Terbaru: "${laporanList[0].judul}" (${laporanList[0].nama_proyek})`
-                          : 'Laporkan kendala lapangan atau kerusakan pasca-proyek dengan foto bukti.'}
-                      </p>
+
+                    {/* Pintasan 2: Rating & Ulasan Kepuasan */}
+                    <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-4 flex flex-col justify-between gap-4 hover:border-[#184C78]/30 transition-colors">
+                      <div className="space-y-3">
+                        {/* Preview Box */}
+                        <div className="rounded-2xl bg-[#F4F6FA] p-3 space-y-2.5 min-h-[156px] flex flex-col justify-between">
+                          <div className="bg-white rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 border border-[rgba(11,18,32,0.05)]">
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-4 h-4 ${
+                                    s <= Math.round(ratingScore)
+                                      ? 'text-[#F59E0B] fill-[#F59E0B]'
+                                      : 'text-[#CBD5E1]'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <div className="flex items-baseline gap-0.5 tabular-nums">
+                              <span className="text-lg font-extrabold text-[#184C78] leading-none">
+                                {ratingScore.toFixed(1)}
+                              </span>
+                              <span className="text-[11px] text-[#64748B]">/5.0</span>
+                            </div>
+                          </div>
+
+                          <div className="bg-white rounded-xl p-3 space-y-2 border border-[rgba(11,18,32,0.05)]">
+                            {[
+                              { label: 'Mutu', val: ratingMutu },
+                              { label: 'Waktu', val: ratingWaktu },
+                              { label: 'Manfaat', val: ratingManfaat },
+                            ].map((row) => (
+                              <div key={row.label} className="flex items-center gap-2.5">
+                                <span className="text-[11px] font-medium text-[#525C6D] w-12 shrink-0">
+                                  {row.label}
+                                </span>
+                                <div className="flex-1 h-1.5 rounded-full bg-[#E2E8F0] relative overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-[#184C78]"
+                                    style={{ width: `${Math.min(100, Math.max(0, (row.val / 5) * 100))}%` }}
+                                  />
+                                </div>
+                                <span className="px-1.5 py-0.5 rounded bg-[#184C78] text-white text-[10px] font-bold tabular-nums shrink-0 leading-none">
+                                  {row.val}/5
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="px-1">
+                          <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                            Rating &amp; Ulasan Kepuasan
+                          </h3>
+                          <p className="text-xs text-[#525C6D] mt-0.5 tabular-nums truncate">
+                            {hasRating
+                              ? `${ratingList.length} ulasan`
+                              : `0 ulasan · Terdekat: ${
+                                  (nearestCompletedProject?.nama_proyek || previewProjName).slice(0, 22)
+                                }`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectSection && onSelectSection('rating')}
+                        className="w-full py-2.5 px-4 rounded-full border border-[#DCE0E6] bg-white hover:bg-[#F8FAFC] text-[#184C78] text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        Buka Rating &amp; Ulasan
+                      </button>
+                    </div>
+
+                    {/* Pintasan 3: Rute Alternatif AI */}
+                    <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-4 flex flex-col justify-between gap-4 hover:border-[#184C78]/30 transition-colors">
+                      <div className="space-y-3">
+                        {/* Preview Box */}
+                        <div className="rounded-2xl bg-[#F4F6FA] p-3 space-y-2.5 min-h-[156px] flex flex-col justify-between">
+                          <div className="rounded-xl bg-[#E8F1FA] overflow-hidden h-[92px] relative flex items-center justify-center">
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 280 92"
+                              className="w-full h-full"
+                              preserveAspectRatio="none"
+                            >
+                              <path d="M0 30H280M0 64H280M60 0V92M165 0V92M235 0V92" stroke="#FFFFFF" strokeWidth="6" />
+                              <path d="M95 0L135 92M190 0L215 92" stroke="#FFFFFF" strokeWidth="4" />
+                              <path
+                                d="M60 66V20H185V66H235"
+                                fill="none"
+                                stroke="#184C78"
+                                strokeWidth="3.5"
+                                strokeDasharray="7 5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <circle cx="60" cy="66" r="6" fill="#184C78" />
+                              <circle cx="235" cy="66" r="6" fill="#F59E0B" />
+                            </svg>
+                          </div>
+
+                          <div className="bg-white rounded-xl px-3 py-2 flex items-center gap-2 border border-[rgba(11,18,32,0.05)]">
+                            <span className="px-2 py-0.5 rounded bg-[#FFEFCC] text-[#8A5300] text-[10px] font-bold shrink-0">
+                              {routeModeLabel}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#0B1220] truncate">
+                              {routeNameLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="px-1">
+                          <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                            Rute Alternatif AI
+                          </h3>
+                          <p className="text-xs text-[#525C6D] mt-0.5 tabular-nums">
+                            {savedRoutes.length}/3 rute tersimpan
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectSection && onSelectSection('rute')}
+                        className="w-full py-2.5 px-4 rounded-full bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        Buka Rute Alternatif AI
+                      </button>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectSection && onSelectSection('laporan')}
-                    className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Aduan &amp; Evaluasi</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Pintasan 2: Rating & Ulasan Kepuasan */}
-                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="w-10 h-10 rounded-2xl bg-[#DFF5E4] text-[#176B39] flex items-center justify-center shrink-0">
-                        <Star className="w-5 h-5" />
-                      </div>
-                      <span className="text-[11px] font-semibold text-[#176B39] bg-[#DFF5E4] px-2.5 py-1 rounded-full tabular-nums">
-                        {ratingList.length} ulasan
-                      </span>
-                    </div>
-                    <div>
-                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
-                        Rating &amp; Ulasan Kepuasan
-                      </h3>
-                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
-                        {ratingList[0]
-                          ? `Terbaru: ${ratingList[0].nama_proyek} (${ratingList[0].bintang}/5 bintang)`
-                          : 'Beri penilaian mutu, ketepatan waktu, dan manfaat proyek yang selesai.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectSection && onSelectSection('rating')}
-                    className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Rating &amp; Ulasan</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Pintasan 3: Rute Alternatif AI */}
-                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="w-10 h-10 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
-                        <Sparkles className="w-5 h-5" />
-                      </div>
-                      <span className="text-[11px] font-semibold text-[#184C78] bg-[#EBF4FB] px-2.5 py-1 rounded-full tabular-nums">
-                        {savedRoutes.length}/3 rute tersimpan
-                      </span>
-                    </div>
-                    <div>
-                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
-                        Rute Alternatif AI
-                      </h3>
-                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
-                        {savedRoutes[0]
-                          ? `Rute tersimpan: ${savedRoutes[0].nama_rute}`
-                          : 'Cari jalur pengalihan berbasis peta OSM untuk menghindari area konstruksi.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectSection && onSelectSection('rute')}
-                    className="w-full py-2.5 px-4 rounded-full bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Rute Alternatif AI</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+                );
+              })()}
             </div>
           </>
         )}

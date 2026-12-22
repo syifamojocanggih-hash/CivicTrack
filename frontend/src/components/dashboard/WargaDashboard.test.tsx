@@ -529,7 +529,7 @@ describe('WargaDashboard', () => {
       />
     );
 
-    await screen.findByText('Laporan Terkirim');
+    await screen.findByText(/Laporan terkirim/i);
     expect(screen.queryByText('Aduan Orang Lain')).not.toBeInTheDocument();
     // All 4 overview counters (Proyek Diikuti, Laporan Terkirim, Rating Diberikan, Evaluasi Cacat Fisik) should be 0
     const zeroCounters = screen.getAllByText('0');
