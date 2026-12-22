@@ -20,7 +20,7 @@ import {
   RefreshCw,
   Radio,
   Phone,
-  Heart,
+  Bookmark,
   ChevronDown,
   Building2,
   Check,
@@ -212,7 +212,39 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     selectedProjectIdRef.current = selectedProjectId;
   }, [selectedProjectId]);
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(!!initialProjectId);
-  const [bookmarkedIds, setBookmarkedIds] = useState<number[]>([]);
+  const [subscribedIds, setSubscribedIds] = useState<number[]>([]);
+  const [isTogglingFollow, setIsTogglingFollow] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setSubscribedIds([]);
+      return;
+    }
+    let mounted = true;
+    apiService
+      .getSubscribedProjectIds(currentUser.id)
+      .then((ids) => {
+        if (mounted) setSubscribedIds(ids);
+      })
+      .catch(() => {});
+
+    const onSubChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ proyek_id: number; is_subscribed: boolean }>).detail;
+      if (!detail) return;
+      setSubscribedIds((prev) =>
+        detail.is_subscribed
+          ? prev.includes(detail.proyek_id)
+            ? prev
+            : [...prev, detail.proyek_id]
+          : prev.filter((id) => id !== detail.proyek_id)
+      );
+    };
+    window.addEventListener('civictrack_subscription_changed', onSubChanged);
+    return () => {
+      mounted = false;
+      window.removeEventListener('civictrack_subscription_changed', onSubChanged);
+    };
+  }, [currentUser]);
 
   // UX & Visual states (Legenda peta & Responsivitas Mobile)
   const [isLegendOpen, setIsLegendOpen] = useState(false);
@@ -719,11 +751,28 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     return count;
   }, [selectedCategory, selectedStatus, selectedKecamatan, selectedDesaId, budgetMin, budgetMax, searchQuery]);
 
-  const toggleBookmark = (id: number, e?: React.MouseEvent) => {
+  const handleToggleFollow = async (id: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setBookmarkedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    if (!currentUser) {
+      onOpenAuth('login');
+      return;
+    }
+    if (isTogglingFollow) return;
+    const isCurrentlyFollowed = subscribedIds.includes(id);
+    setIsTogglingFollow(true);
+    try {
+      if (isCurrentlyFollowed) {
+        await apiService.unsubscribeProject(id);
+        setSubscribedIds((prev) => prev.filter((item) => item !== id));
+      } else {
+        await apiService.subscribeProject(id);
+        setSubscribedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      }
+    } catch {
+      // Abaikan jika gagal jaringan; status tetap konsisten dengan server
+    } finally {
+      setIsTogglingFollow(false);
+    }
   };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
@@ -2197,7 +2246,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
               <div className="space-y-2">
                 {filteredProjects.map((p) => {
-                  const isFavorited = bookmarkedIds.includes(p.id);
+                  const isFollowed = subscribedIds.includes(p.id);
 
                   return (
                     <div
@@ -2220,13 +2269,18 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                         </div>
 
                         <button
-                          onClick={(e) => toggleBookmark(p.id, e)}
-                          className="text-slate-300 hover:text-rose-500 transition-colors p-1"
-                          title="Simpan Proyek"
+                          type="button"
+                          onClick={(e) => handleToggleFollow(p.id, e)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                            isFollowed
+                              ? 'bg-[#DFF5E4] text-[#176B39]'
+                              : 'bg-[#EEF2F8] text-[#184C78] hover:bg-[#EBF4FB]'
+                          }`}
+                          title={isFollowed ? 'Mengikuti proyek (Klik untuk berhenti)' : 'Ikuti / Simpan Proyek'}
+                          aria-label={isFollowed ? 'Mengikuti' : 'Ikuti'}
                         >
-                          <Heart
-                            className={`w-4 h-4 ${isFavorited ? 'fill-rose-500 text-rose-500' : ''}`}
-                          />
+                          <Bookmark className={`w-3 h-3 ${isFollowed ? 'fill-[#176B39]' : ''}`} />
+                          <span>{isFollowed ? 'Mengikuti' : 'Ikuti'}</span>
                         </button>
                       </div>
 
@@ -2771,28 +2825,31 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   </div>
                 </div>
 
-                {/* Contractor Contact Button & Heart Bookmark */}
+                {/* Contractor Contact Button & Follow/Save Button */}
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => alert(`Hotline Pengawas Proyek: +62 (322) 321-450 (Dinas Bina Marga & Cipta Karya Lamongan)`)}
-                  className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-black text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm active:scale-98"
+                  className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-black text-white rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   <span>+62 (322) 321-450 • Hubungi PPK</span>
                 </button>
 
                 <button
-                  onClick={(e) => toggleBookmark(currentProject.id, e)}
-                  className={`p-2.5 rounded-2xl border transition-all cursor-pointer ${
-                    bookmarkedIds.includes(currentProject.id)
-                      ? 'border-rose-200 bg-rose-50 text-rose-600'
-                      : 'border-slate-200 bg-white text-slate-400 hover:text-slate-600'
-                  }`}
-                  title="Simpan Proyek Favorit"
+                  type="button"
+                  disabled={isTogglingFollow}
+                  onClick={(e) => handleToggleFollow(currentProject.id, e)}
+                  className={`px-3.5 py-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                    subscribedIds.includes(currentProject.id)
+                      ? 'border-[#176B39]/25 bg-[#DFF5E4] text-[#176B39]'
+                      : 'border-[rgba(11,18,32,0.12)] bg-[#EEF2F8] text-[#184C78] hover:bg-[#EBF4FB]'
+                  } ${isTogglingFollow ? 'opacity-60 cursor-wait' : ''}`}
+                  title={subscribedIds.includes(currentProject.id) ? 'Berhenti mengikuti proyek ini' : 'Ikuti & simpan proyek ini'}
                 >
-                  <Heart
-                    className={`w-4 h-4 ${bookmarkedIds.includes(currentProject.id) ? 'fill-rose-500' : ''}`}
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${subscribedIds.includes(currentProject.id) ? 'fill-[#176B39]' : ''}`}
                   />
+                  <span>{subscribedIds.includes(currentProject.id) ? 'Mengikuti' : 'Ikuti'}</span>
                 </button>
               </div>
 
