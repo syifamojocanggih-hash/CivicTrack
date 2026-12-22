@@ -126,7 +126,7 @@ export const RaporEvaluasiDocument: React.FC<RaporEvaluasiDocumentProps> = ({ da
                 <th className="border border-slate-300 px-1.5 py-1 text-right">Bobot</th>
                 <th className="border border-slate-300 px-1.5 py-1 text-right">Aktual</th>
                 <th className="border border-slate-300 px-1.5 py-1 text-right">Rencana</th>
-                <th className="border border-slate-300 px-1.5 py-1 text-right">Selisih</th>
+                <th className="border border-slate-300 px-1.5 py-1 text-right">Selisih (R−A)</th>
                 <th className="border border-slate-300 px-1.5 py-1">Status Deviasi</th>
                 <th className="border border-slate-300 px-1.5 py-1">Jadwal Rencana</th>
               </tr>

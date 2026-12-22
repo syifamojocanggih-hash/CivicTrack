@@ -250,6 +250,10 @@ def test_rapor_evaluasi_rbac_dan_kelengkapan_data(client, print_ctx):
     assert tahap["bobot_persen"] == 100
     assert tahap["status_deviasi"] in ("terlambat", "sesuai_jadwal", "lebih_cepat")
     assert "status_deviasi_label" in tahap
+    # Konsistensi tanda: selisih_progres = rencana - aktual (positif = terlambat)
+    if tahap["progres_rencana"] is not None:
+        expected_selisih = round(tahap["progres_rencana"] - tahap["progres_persen"], 2)
+        assert tahap["selisih_progres"] == expected_selisih
 
     assert len(body["eskalasi"]) == 2
     assert {e["jenis"] for e in body["eskalasi"]} == {"teguran_tertulis", "teguran_lisan"}

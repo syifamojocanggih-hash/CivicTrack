@@ -151,17 +151,18 @@ def _status_deviasi_tahapan(stage: TahapanProgres, ref_date: date) -> Dict[str, 
     if stage.tanggal_rencana_mulai and ref_date < stage.tanggal_rencana_mulai:
         return {
             "progres_rencana": 0.0,
-            "selisih_progres": round(float(progres), 2),
+            "selisih_progres": round(0.0 - float(progres), 2),
             "status_deviasi": "belum_mulai",
             "status_deviasi_label": "Belum Dimulai",
         }
 
     planned_pct = round(planned_fraction * 100.0, 2)
-    selisih = round(float(progres) - planned_pct, 2)
-    if selisih <= -5.0:
+    # Konsisten dengan delay_service.py: selisih = rencana - aktual (positif = terlambat).
+    selisih = round(planned_pct - float(progres), 2)
+    if selisih >= 5.0:
         code, label = "terlambat", f"Terlambat ({abs(selisih):.1f} poin)"
-    elif selisih >= 5.0:
-        code, label = "lebih_cepat", f"Lebih Cepat (+{selisih:.1f} poin)"
+    elif selisih <= -5.0:
+        code, label = "lebih_cepat", f"Lebih Cepat (+{abs(selisih):.1f} poin)"
     else:
         code, label = "sesuai_jadwal", "Sesuai Jadwal"
 

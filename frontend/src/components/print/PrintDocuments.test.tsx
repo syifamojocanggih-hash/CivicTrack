@@ -113,7 +113,7 @@ const raporData: RaporProyekData = {
       bobot_persen: 100,
       progres_persen: 30,
       progres_rencana: 50,
-      selisih_progres: -20,
+      selisih_progres: 20,
       status_deviasi: 'terlambat',
       status_deviasi_label: 'Terlambat (20.0 poin)',
       tanggal_rencana_mulai: '2026-12-01',
