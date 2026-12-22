@@ -193,23 +193,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const currentGateway = LOGIN_GATEWAY_CONFIG[selectedRole];
 
   return (
-    <div className="min-h-screen lg:h-dvh lg:overflow-hidden w-full flex flex-col lg:flex-row bg-white selection:bg-[#184C78] selection:text-white">
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden w-full flex flex-col lg:flex-row bg-[#FCFCFE] selection:bg-[#1257E3] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
-          LEFT PANEL: SIGNATURE CIVIC NAVY (#184C78) MATCHING LANDING PAGE
+          LEFT PANEL: SIGNATURE CIVIC COBALT (#1257E3)
           ───────────────────────────────────────────────────────────── */}
       <section
         aria-label="Informasi CivicTrack"
-        className="w-full lg:w-1/2 bg-[#184C78] text-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 relative overflow-hidden select-none min-h-[420px] lg:min-h-0 lg:h-full"
+        className="w-full lg:w-1/2 bg-[#1257E3] text-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 relative overflow-hidden select-none min-h-[420px] lg:min-h-0 lg:h-full"
       >
-        {/* Subtle Decorative Background Radial Glows */}
-        <div
-          className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[rgba(41,128,185,0.25)] blur-3xl pointer-events-none"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute -bottom-20 -right-20 w-96 h-96 rounded-full bg-[#0f3252]/70 blur-3xl pointer-events-none"
-          aria-hidden="true"
-        />
 
         {/* 1. TOP HEADER: BRAND LOGO */}
         <div className="relative z-10 flex items-center justify-between">

@@ -982,21 +982,21 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           // If a desa is selected, parent district provides outer context boundary
           if (selectedDesaId !== 'all') {
             return {
-              color: '#2563EB',
+              color: '#1257E3',
               weight: 2.2,
               opacity: 0.85,
-              fillColor: '#3B82F6',
+              fillColor: '#1257E3',
               fillOpacity: 0.05,
               dashArray: '5, 5',
             };
           }
           // Highlighted district style when no specific desa is selected
           return {
-            color: '#1D4ED8',
+            color: '#1257E3',
             weight: 2.8,
             opacity: 0.95,
-            fillColor: '#3B82F6',
-            fillOpacity: 0.22,
+            fillColor: '#1257E3',
+            fillOpacity: 0.18,
             dashArray: undefined,
           };
         } else if (isAnySelected) {

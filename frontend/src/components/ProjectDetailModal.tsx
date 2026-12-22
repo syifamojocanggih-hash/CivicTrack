@@ -39,7 +39,8 @@ import { getProjectTimelineStages } from '../utils/projectConsistency';
 import { ProjectLocationMiniMap } from './ProjectLocationMiniMap';
 import { ProjectStructuredDescription } from './ProjectStructuredDescription';
 import { ProjectSCurveCard } from './ProjectSCurveCard';
-import { DelayProgressComparison } from './DelayStatusBadge';
+import { DelayProgressComparison, DelayStatusBadge } from './DelayStatusBadge';
+import { ProjectStatusBadge } from './ProjectStatusBadge';
 
 interface ProjectDetailModalProps {
   project: ProyekItem | null;
@@ -350,54 +351,45 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="bg-[#184C78] text-white p-4 sm:p-6 relative shrink-0">
+          <div className="bg-[#1257E3] text-white p-4 sm:p-6 relative shrink-0">
             <button
               onClick={onClose}
-              className="absolute top-3 right-3 sm:top-4 sm:right-4 text-white/70 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 text-white/80 hover:text-white p-1.5 rounded-full hover:bg-white/15 transition-colors cursor-pointer"
               aria-label="Tutup Detail Proyek"
               title="Tutup Detail Proyek"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 mb-2 pr-8 sm:pr-0">
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                project.status === 'selesai'
-                  ? 'bg-[#E6F7F1] text-[#1A9E6E]'
-                  : project.status === 'ditangguhkan'
-                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                  : project.status === 'rencana' || project.status === 'direncanakan' || project.status === 'planned'
-                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                  : 'bg-[#FEF3E7] text-[#E67E22]'
-              }`}>
-                {project.status === 'selesai'
-                  ? 'Selesai'
-                  : project.status === 'ditangguhkan'
-                  ? 'Ditangguhkan'
-                  : project.status === 'rencana' || project.status === 'direncanakan' || project.status === 'planned'
-                  ? 'Rencana'
-                  : 'Sedang Berjalan'}
-              </span>
-              <span className="font-mono text-xs font-bold bg-white/20 px-2 py-0.5 rounded border border-white/30 text-white">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5 pr-8 sm:pr-0">
+              <ProjectStatusBadge status={project.status} compact />
+              {project.status_keterlambatan && (
+                <DelayStatusBadge
+                  status={project.status_keterlambatan}
+                  hariTerlambat={project.hari_terlambat}
+                  compact
+                />
+              )}
+              <span className="font-mono text-xs font-semibold bg-white/15 px-2.5 py-0.5 rounded-full border border-white/25 text-white tabular-nums">
                 {getProjectEffectiveCode(project)}
               </span>
             </div>
 
-            <h2 id="modal-project-detail-title" className="font-heading text-lg sm:text-2xl font-bold tracking-tight mb-2 pr-8 sm:pr-0">
+            <h2 id="modal-project-detail-title" className="font-heading text-lg sm:text-2xl font-medium tracking-[-0.02em] mb-2 pr-8 sm:pr-0">
               {project.nama_proyek}
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-white/80 pt-2 border-t border-white/15">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-white/85 pt-2.5 border-t border-white/20">
             <div className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#2980B9]" />
-              <span className="truncate">{project.nama_wilayah || 'Kota Malang'}</span>
+              <MapPin className="w-3.5 h-3.5 text-[#DCEBFD]" />
+              <span className="truncate">{project.nama_wilayah || 'Kab. Lamongan'}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-[#2980B9]" />
+              <Building className="w-3.5 h-3.5 text-[#DCEBFD]" />
               <span className="truncate">{project.nama_dinas || 'Dinas PUPR'}</span>
             </div>
-            <div className="flex items-center gap-1.5 font-semibold text-emerald-300">
-              <DollarSign className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-1.5 font-semibold text-white tabular-nums">
+              <DollarSign className="w-3.5 h-3.5 text-[#DFF5E4]" />
               <span>{formatRupiah(project.anggaran)}</span>
             </div>
           </div>
@@ -417,25 +409,25 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         )}
 
         {/* Action quick bar */}
-        <div className="bg-[#F5F7FA] border-b border-[#DCE0E6] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between flex-wrap gap-2.5 shrink-0">
+        <div className="bg-[#EEF2F8] border-b border-[rgba(11,18,32,0.08)] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between flex-wrap gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-            <span className="text-xs font-semibold text-[#184C78]">Progres Fisik:</span>
-            <div className="w-28 sm:w-44 h-2 bg-[#DCE0E6] rounded-full overflow-hidden">
+            <span className="text-xs font-semibold text-[#0B1220]">Progres fisik:</span>
+            <div className="w-28 sm:w-44 h-2 bg-white rounded-full overflow-hidden border border-[rgba(11,18,32,0.08)]">
               <div
-                className="h-full bg-gradient-to-r from-[#2980B9] to-[#184C78] rounded-full"
+                className="h-full bg-[#1257E3] rounded-full"
                 style={{ width: `${project.progres_persen}%` }}
               />
             </div>
-            <span className="text-xs font-bold text-[#184C78]">{project.progres_persen}%</span>
+            <span className="text-xs font-semibold text-[#0B1220] tabular-nums">{project.progres_persen}%</span>
             <button
               type="button"
               onClick={() => setShowSCurve((prev) => !prev)}
               aria-expanded={showSCurve}
               aria-controls="scurve-panel"
-              className={`text-[11px] px-2 py-1 rounded-lg font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`text-[11px] px-3 py-1 rounded-full font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
                 showSCurve
-                  ? 'bg-[#EBF4FB] text-[#184C78] border-[#c5def2]'
-                  : 'bg-white text-[#6C757D] border-[#DCE0E6] hover:text-[#184C78]'
+                  ? 'bg-[#DCEBFD] text-[#1257E3] border-[#1257E3]/30'
+                  : 'bg-white text-[#525C6D] border-[rgba(11,18,32,0.08)] hover:text-[#0B1220]'
               }`}
               title={showSCurve ? 'Sembunyikan grafik Kurva-S' : 'Tampilkan grafik Kurva-S'}
             >
@@ -449,7 +441,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             {onNavigateToMap && (
               <button
                 onClick={() => onNavigateToMap(project)}
-                className="text-xs px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold bg-[#184C78] hover:bg-[#0f3252] text-white flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#1257E3] hover:bg-[#0E46BD] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Buka lokasi proyek di Peta Eksplorasi Spasial"
               >
                 <Compass className="w-3.5 h-3.5" />
@@ -460,20 +452,20 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             <button
               onClick={handleToggleSubscribe}
               disabled={isSubscribing}
-              className={`text-xs px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`text-xs px-3.5 py-1.5 rounded-full font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isSubscribed
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200'
-                  : 'bg-white text-[#184C78] border border-[#DCE0E6] hover:bg-[#EBF4FB]'
+                  ? 'bg-[#DFF5E4] text-[#176B39] border border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
+                  : 'bg-white text-[#0B1220] border border-[rgba(11,18,32,0.12)] hover:bg-[#DCEBFD] hover:text-[#1257E3]'
               } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
               title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
             >
-              <Bell className={`w-3.5 h-3.5 ${isSubscribed ? 'fill-emerald-700' : ''}`} />
-              {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti Notifikasi'}
+              <Bell className={`w-3.5 h-3.5 ${isSubscribed ? 'fill-[#176B39]' : ''}`} />
+              {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
             </button>
 
             <button
               onClick={() => onOpenAIRoute(project.nama_proyek)}
-              className="text-xs px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold bg-[#7C3AED] hover:bg-[#6D28D9] text-white flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#0B1220] hover:bg-[#1257E3] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Cek & Generate Rute AI Alternatif"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -485,7 +477,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                 setReportCategory('keterlambatan');
                 setActiveTab('report');
               }}
-              className="text-xs px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="text-xs px-3.5 py-1.5 rounded-full font-semibold bg-[#FFEFCC] hover:bg-[#FFEFCC]/80 text-[#8A5300] border border-[#8A5300]/20 flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
             >
               <AlertCircle className="w-3.5 h-3.5" />
@@ -495,46 +487,46 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-[#DCE0E6] bg-white px-3 sm:px-6 shrink-0 overflow-x-auto scrollbar-thin whitespace-nowrap">
+        <div className="flex border-b border-[rgba(11,18,32,0.08)] bg-white px-3 sm:px-6 shrink-0 overflow-x-auto scrollbar-thin whitespace-nowrap">
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-bold font-heading transition-colors border-b-2 cursor-pointer ${
+            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'timeline'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#6C757D] hover:text-[#184C78]'
+                ? 'border-[#1257E3] text-[#1257E3]'
+                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            Linimasa &amp; Progres
+            Linimasa &amp; progres
           </button>
           <button
             onClick={() => setActiveTab('gallery')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-bold font-heading transition-colors border-b-2 cursor-pointer ${
+            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'gallery'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#6C757D] hover:text-[#184C78]'
+                ? 'border-[#1257E3] text-[#1257E3]'
+                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            Dokumentasi Foto
+            Dokumentasi
           </button>
           <button
             onClick={() => setActiveTab('report')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-bold font-heading transition-colors border-b-2 cursor-pointer ${
+            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'report'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#6C757D] hover:text-[#184C78]'
+                ? 'border-[#1257E3] text-[#1257E3]'
+                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            Laporan Warga
+            Laporan warga
           </button>
           <button
             onClick={() => setActiveTab('rating')}
-            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-bold font-heading transition-colors border-b-2 cursor-pointer ${
+            className={`py-2.5 sm:py-3 px-3 sm:px-4 text-xs font-semibold font-heading transition-colors border-b-2 cursor-pointer ${
               activeTab === 'rating'
-                ? 'border-[#184C78] text-[#184C78]'
-                : 'border-transparent text-[#6C757D] hover:text-[#184C78]'
+                ? 'border-[#1257E3] text-[#1257E3]'
+                : 'border-transparent text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            Rating Kepuasan ⭐
+            Rating kepuasan
           </button>
         </div>
 

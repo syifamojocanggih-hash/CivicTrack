@@ -1524,14 +1524,14 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       const hasRealCoords = Boolean(r.geografis_terverifikasi && r.coordinates && r.coordinates.length >= 2);
       if (!hasRealCoords || !r.coordinates) return;
 
-      let color = '#059669'; // Utama: Hijau Emerald
+      let color = '#1257E3'; // Utama: Cobalt CivicTrack
       let dashArray: string | undefined = undefined;
 
       if (idx === 1) {
-        color = '#2563EB'; // Kedua: Biru
+        color = '#176B39'; // Kedua: Hijau
         dashArray = isSelected ? undefined : '6, 8';
       } else if (idx === 2) {
-        color = '#D97706'; // Tambahan: Amber/Oranye
+        color = '#8A5300'; // Tambahan: Amber
         dashArray = isSelected ? undefined : '4, 6';
       }
 
@@ -1827,10 +1827,10 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
           <div
             className={`px-4 sm:px-6 py-3 border-b text-xs shrink-0 animate-fade-in ${
               roadSchedule.is_active
-                ? 'bg-rose-50 border-rose-200 text-rose-950'
+                ? 'bg-[#FDE7E5] border-[#B81D1A]/20 text-[#0B1220]'
                 : roadSchedule.is_upcoming
-                ? 'bg-sky-50 border-sky-200 text-sky-950'
-                : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                ? 'bg-[#DCEBFD] border-[#1257E3]/20 text-[#0B1220]'
+                : 'bg-[#DFF5E4] border-[#176B39]/20 text-[#0B1220]'
             }`}
           >
             <div className="flex items-start gap-2.5">
@@ -2666,9 +2666,12 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                     )}
 
                     {/* AI Justification */}
-                    <p className="text-[11px] text-slate-600 mt-2.5 leading-relaxed bg-white/80 p-2.5 rounded-xl border border-slate-200/60">
-                      💡 {r.alasan_rekomendasi}
-                    </p>
+                    <div className="text-[11px] text-[#525C6D] mt-2.5 leading-relaxed bg-[#FCFCFE] p-2.5 rounded-xl border border-[rgba(11,18,32,0.08)]">
+                      <p>{r.alasan_rekomendasi}</p>
+                      <span className="inline-block mt-1 text-[10px] font-medium text-[#525C6D]">
+                        Disusun AI • Berdasarkan jaringan jalan OSM
+                      </span>
+                    </div>
 
                     {/* Panduan Navigasi & Petunjuk Arah Langkah-demi-Langkah */}
                     {r.petunjuk_langkah && r.petunjuk_langkah.length > 0 && isSelected && (
