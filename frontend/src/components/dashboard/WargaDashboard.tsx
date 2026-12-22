@@ -1015,7 +1015,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
   return (
     <div className="space-y-6 animate-hero-in">
-      {/* ── MODAL 1: DETAIL ADUAN WARGA (GAYA ETHOL DETAIL TUGAS) ── */}
+      {/* ── MODAL 1: DETAIL ADUAN WARGA ── */}
       {selectedAduanDetail && !showFullDetailView && renderPortal(
         <div
           role="dialog"
@@ -1026,166 +1026,164 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         >
           <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
             <div
-              className="relative w-full max-w-lg sm:max-w-2xl lg:max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+              className="relative w-full max-w-lg sm:max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: Dark Blue #184C78 */}
-              <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <MessageSquare className="w-4 h-4 text-sky-300" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 id="modal-detail-aduan-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                        Detail Aduan &amp; Tanggapan Warga
-                      </h3>
-                      <span className="text-[10px] font-mono bg-white/15 px-2 py-0.5 rounded text-sky-200">
-                        #ADUAN-{selectedAduanDetail.id}
-                      </span>
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                      Informasi lengkap aduan publik dan tindak lanjut dinas teknis Kabupaten Lamongan.
-                    </p>
-                  </div>
+              {/* Header: Clean White */}
+              <div className="px-6 pt-6 pb-4 shrink-0">
+                <div className="flex items-center justify-between gap-3">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                      selectedAduanDetail.status === 'selesai'
+                        ? 'bg-[#DFF5E4] text-[#176B39]'
+                        : selectedAduanDetail.status === 'diproses'
+                          ? 'bg-[#FFEFCC] text-[#8A5300]'
+                          : 'bg-[#EEF2F8] text-[#525C6D]'
+                    }`}
+                  >
+                    {selectedAduanDetail.status === 'selesai' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {selectedAduanDetail.status === 'selesai'
+                        ? 'Selesai ditanggapi'
+                        : selectedAduanDetail.status === 'diproses'
+                          ? 'Sedang diproses'
+                          : 'Menunggu telaah'}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAduanDetail(null)}
+                    className="p-1.5 rounded-lg text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8] transition-colors cursor-pointer shrink-0"
+                    title="Tutup Detail Aduan"
+                    aria-label="Tutup Detail Aduan"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedAduanDetail(null)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
-                  title="Tutup Detail Aduan"
-                  aria-label="Tutup Detail Aduan"
+
+                <h3
+                  id="modal-detail-aduan-title"
+                  className="font-heading text-lg sm:text-xl font-bold text-[#0B1220] leading-snug mt-3"
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  {selectedAduanDetail.judul}
+                </h3>
+                <p className="text-xs text-[#525C6D] mt-1 leading-relaxed">
+                  {selectedAduanDetail.nama_proyek} · {selectedAduanDetail.kategori_aduan} · {selectedAduanDetail.tanggal_lapor}
+                </p>
               </div>
 
-              {/* Scrollable Body: ETHOL key-value layout */}
-              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                {/* Stepper Status Mini */}
-                <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#6C757D] mb-2">
-                    <span>Status Alur Penanganan</span>
-                    <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${selectedAduanDetail.status === 'selesai'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : selectedAduanDetail.status === 'diproses'
-                          ? 'bg-amber-50 text-amber-700 border-amber-200'
-                          : 'bg-slate-100 text-slate-700 border-slate-300'
-                      }`}>
-                      {selectedAduanDetail.status === 'selesai'
-                        ? 'Selesai & Ditanggapi'
-                        : selectedAduanDetail.status === 'diproses'
-                          ? 'Sedang Ditindaklanjuti'
-                          : 'Menunggu Telaah Dinas'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
-                    <div className="p-1.5 rounded-lg bg-emerald-100/80 text-emerald-800 font-semibold">
-                      1. Masuk
+              {/* Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-6 pb-6 space-y-5 scrollbar-thin">
+                {/* 4-Step Horizontal Stepper */}
+                {(() => {
+                  const completedIndex =
+                    selectedAduanDetail.status === 'selesai'
+                      ? 3
+                      : selectedAduanDetail.status === 'diproses'
+                        ? 2
+                        : 0;
+                  const steps = ['Masuk', 'Telaah', 'Lapangan', 'Selesai'];
+                  return (
+                    <div className="pt-1 pb-2">
+                      <div className="flex items-start justify-between">
+                        {steps.map((label, idx) => {
+                          const isDone = idx <= completedIndex;
+                          const isNextDone = idx + 1 <= completedIndex;
+                          return (
+                            <div key={label} className="flex-1 flex flex-col items-center relative">
+                              <div className="w-full flex items-center justify-center relative">
+                                {idx > 0 && (
+                                  <div
+                                    className={`absolute right-1/2 left-0 h-0.5 -translate-y-1/2 top-1/2 ${
+                                      isDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
+                                    }`}
+                                  />
+                                )}
+                                {idx < steps.length - 1 && (
+                                  <div
+                                    className={`absolute left-1/2 right-0 h-0.5 -translate-y-1/2 top-1/2 ${
+                                      isNextDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
+                                    }`}
+                                  />
+                                )}
+                                <div
+                                  className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+                                    isDone
+                                      ? 'bg-[#176B39] text-white'
+                                      : 'bg-[#EEF2F8] border border-[#DCE0E6] text-[#7C8799]'
+                                  }`}
+                                >
+                                  {isDone ? (
+                                    <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                                  ) : (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#7C8799]" />
+                                  )}
+                                </div>
+                              </div>
+                              <span
+                                className={`mt-1.5 text-[11px] font-medium ${
+                                  isDone ? 'text-[#525C6D]' : 'text-[#7C8799]'
+                                }`}
+                              >
+                                {label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className={`p-1.5 rounded-lg font-semibold ${selectedAduanDetail.status !== 'menunggu'
-                        ? 'bg-emerald-100/80 text-emerald-800'
-                        : 'bg-slate-200/70 text-slate-600'
-                      }`}>
-                      2. Telaah
-                    </div>
-                    <div className={`p-1.5 rounded-lg font-semibold ${selectedAduanDetail.status === 'diproses' || selectedAduanDetail.status === 'selesai'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-slate-200/70 text-slate-600'
-                      }`}>
-                      3. Lapangan
-                    </div>
-                    <div className={`p-1.5 rounded-lg font-semibold ${selectedAduanDetail.status === 'selesai'
-                        ? 'bg-emerald-100/80 text-emerald-800'
-                        : 'bg-slate-200/70 text-slate-600'
-                      }`}>
-                      4. Selesai
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()}
 
-                {/* Detail Aduan Format ETHOL */}
-                <div className="bg-white border border-[#DCE0E6] rounded-xl p-4 sm:p-5 space-y-3">
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs">
-                    <span className="font-semibold text-slate-700">Judul</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <span className="text-slate-900 font-bold">{selectedAduanDetail.judul}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs">
-                    <span className="font-semibold text-slate-700">Proyek Terkait</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <span className="text-slate-800 font-medium">{selectedAduanDetail.nama_proyek}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs">
-                    <span className="font-semibold text-slate-700">Kategori</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <div>
-                      <span className="inline-block bg-[#EBF4FB] text-[#184C78] border border-[#c5def2] px-2.5 py-0.5 rounded text-[11px] font-semibold">
-                        {selectedAduanDetail.kategori_aduan}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs">
-                    <span className="font-semibold text-slate-700">Waktu Pengajuan</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <span className="text-slate-700 font-mono text-[11px]">{selectedAduanDetail.tanggal_lapor}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs">
-                    <span className="font-semibold text-slate-700">Status</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <div>
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${selectedAduanDetail.status === 'selesai'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : selectedAduanDetail.status === 'diproses'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-slate-100 text-slate-700 border-slate-300'
-                        }`}>
-                        {selectedAduanDetail.status === 'selesai' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                        {selectedAduanDetail.status === 'diproses' && <Clock className="w-3.5 h-3.5 text-amber-600" />}
-                        {selectedAduanDetail.status === 'selesai'
-                          ? 'Selesai & Ditanggapi'
-                          : selectedAduanDetail.status === 'diproses'
-                            ? 'Sedang Ditindaklanjuti'
-                            : 'Menunggu Telaah Dinas'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-[120px_16px_1fr] items-start text-xs pt-2 border-t border-slate-100">
-                    <span className="font-semibold text-slate-700">Deskripsi</span>
-                    <span className="text-slate-400 font-semibold">:</span>
-                    <p className="text-slate-800 leading-relaxed bg-[#F8FAFC] p-3 rounded-lg border border-slate-200/80">
-                      "{selectedAduanDetail.isi_laporan}"
-                    </p>
-                  </div>
-                </div>
-
-                {/* Tanggapan Resmi Dinas (Section Tanggapan seperti Upload Jawaban ETHOL) */}
+                {/* Isi aduan */}
                 <div>
-                  <h4 className="font-bold text-[#184C78] mb-1.5 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Tindak Lanjut &amp; Tanggapan Resmi Dinas Teknis:</span>
+                  <h4 className="text-xs font-bold text-[#0B1220] mb-1.5">
+                    Isi aduan
+                  </h4>
+                  <p className="text-sm text-[#334155] leading-relaxed">
+                    {selectedAduanDetail.isi_laporan}
+                  </p>
+                </div>
+
+                {/* Tanggapan dinas */}
+                <div>
+                  <h4 className="text-xs font-bold text-[#0B1220] mb-2">
+                    Tanggapan dinas
                   </h4>
                   {selectedAduanDetail.tanggapan_dinas ? (
-                    <div className="p-4 bg-[#EBF4FB]/80 rounded-xl border border-[#c5def2] space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                        <span className="font-bold text-[#184C78] flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Dijawab oleh: {selectedAduanDetail.petugas_penjawab || 'Admin Pengawas Dinas Teknis'}</span>
-                        </span>
-                        <span className="text-[#6C757D] font-mono">{selectedAduanDetail.tanggal_tanggapan}</span>
+                    <div className="p-4 sm:p-5 bg-[#EEF2F8] rounded-2xl space-y-2.5">
+                      <div className="flex items-start gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-[#184C78] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs leading-snug">
+                            <span className="font-bold text-[#0B1220]">
+                              {selectedAduanDetail.petugas_penjawab || 'Admin Pengawas Dinas Teknis'}
+                            </span>
+                            <span className="text-[#525C6D]"> · Admin Dinas Teknis</span>
+                          </div>
+                          {selectedAduanDetail.tanggal_tanggapan && (
+                            <p className="text-[11px] text-[#525C6D] mt-0.5">
+                              {selectedAduanDetail.tanggal_tanggapan}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-slate-800 leading-relaxed text-xs pt-1 border-t border-[#c5def2]/70">
+                      <p className="text-sm text-[#1E293B] leading-relaxed">
                         {selectedAduanDetail.tanggapan_dinas}
                       </p>
                     </div>
                   ) : (
-                    <div className="p-4 bg-amber-50/80 rounded-xl border border-amber-200 text-amber-800 space-y-1">
-                      <div className="font-bold flex items-center gap-1.5 text-xs text-amber-900">
-                        <Clock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Belum Ada Tanggapan Dinas</span>
+                    <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#DCE0E6] space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#525C6D]">
+                        <Clock className="w-3.5 h-3.5 text-[#8A5300]" />
+                        <span>Belum ada tanggapan dinas</span>
                       </div>
-                      <p className="text-[11px] leading-relaxed text-amber-800/90">
-                        Laporan Anda sudah masuk dalam sistem dan sedang dalam antrean verifikasi petugas dinas. Pengawas teknis lapangan akan meninjau dan menyampaikan tanggapan di sini.
+                      <p className="text-xs text-[#64748B] leading-relaxed">
+                        Laporan Anda sudah masuk dalam sistem dan sedang dalam antrean verifikasi petugas dinas.
                       </p>
                     </div>
                   )}
@@ -1193,13 +1191,13 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               </div>
 
               {/* Footer */}
-              <div className="px-4 sm:px-6 py-3 sm:py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+              <div className="px-6 py-4 border-t border-[#EEF2F8] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowFullDetailView(true)}
-                  className="text-xs font-semibold text-[#184C78] hover:text-[#2980B9] flex items-center justify-center sm:justify-start gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#184C78] hover:text-[#2980B9] flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer"
                 >
-                  <span>Buka Halaman Audit Trail Lengkap</span>
+                  <span>Riwayat lengkap</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
 
@@ -1215,16 +1213,16 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                         setEditIsi(cur.isi_laporan);
                         setEditError(null);
                       }}
-                      className="flex-1 sm:flex-none px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#EBF4FB] text-[#184C78] hover:bg-[#d8eaf7] border border-[#c5def2] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="flex-1 sm:flex-none px-4 py-2 text-xs font-semibold rounded-full bg-[#EEF2F8] text-[#184C78] hover:bg-[#dfe6f0] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-[#2980B9]" />
+                      <Edit3 className="w-3.5 h-3.5 text-[#184C78]" />
                       <span>Edit Pengaduan</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setSelectedAduanDetail(null)}
-                    className="flex-1 sm:flex-none px-5 py-2 text-xs font-bold text-white bg-[#184C78] hover:bg-[#12395b] rounded-xl shadow-xs transition-colors cursor-pointer text-center"
+                    className="flex-1 sm:flex-none px-6 py-2 text-xs font-bold text-white bg-[#184C78] hover:bg-[#12395b] rounded-full transition-colors cursor-pointer text-center"
                   >
                     Tutup
                   </button>
@@ -1654,8 +1652,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
             {(routeOverlapAlert || earlyWarningProjects.length > 0) && (
               <div
                 className={`rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden transition-all duration-300 animate-fade-in ${routeOverlapAlert
-                    ? 'bg-gradient-to-r from-red-950 via-rose-950 to-neutral-900 text-white border-2 border-red-500/80 shadow-red-950/40'
-                    : 'bg-gradient-to-r from-purple-900/90 via-indigo-950 to-slate-900 text-white border border-purple-500/30 shadow-lg'
+                  ? 'bg-gradient-to-r from-red-950 via-rose-950 to-neutral-900 text-white border-2 border-red-500/80 shadow-red-950/40'
+                  : 'bg-gradient-to-r from-purple-900/90 via-indigo-950 to-slate-900 text-white border border-purple-500/30 shadow-lg'
                   }`}
               >
                 <div
@@ -1666,8 +1664,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                   <div className="flex items-start gap-3">
                     <div
                       className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${routeOverlapAlert
-                          ? 'bg-red-500/25 border-red-400/50 shadow-md shadow-red-500/30'
-                          : 'bg-purple-500/20 border-purple-400/30'
+                        ? 'bg-red-500/25 border-red-400/50 shadow-md shadow-red-500/30'
+                        : 'bg-purple-500/20 border-purple-400/30'
                         }`}
                     >
                       {routeOverlapAlert ? (
@@ -1726,8 +1724,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                         }
                       }}
                       className={`flex-1 md:flex-initial px-4 py-2.5 font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all hover:scale-102 cursor-pointer active:scale-98 ${routeOverlapAlert
-                          ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700 hover:from-red-500 hover:to-rose-500 text-white shadow-red-950/40 ring-2 ring-red-400/40'
-                          : 'bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white'
+                        ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700 hover:from-red-500 hover:to-rose-500 text-white shadow-red-950/40 ring-2 ring-red-400/40'
+                        : 'bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white'
                         }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -2028,8 +2026,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                             type="button"
                             onClick={() => handleToggleNotification(sub.id)}
                             className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${sub.notifikasi_aktif
-                                ? 'bg-[#EBF4FB] text-[#184C78] hover:bg-[#dcebf7]'
-                                : 'bg-[#F1F5F9] text-[#94A3B8] hover:bg-[#E2E8F0] hover:text-[#64748B]'
+                              ? 'bg-[#EBF4FB] text-[#184C78] hover:bg-[#dcebf7]'
+                              : 'bg-[#F1F5F9] text-[#94A3B8] hover:bg-[#E2E8F0] hover:text-[#64748B]'
                               }`}
                             title={sub.notifikasi_aktif ? 'Mengikuti (Klik untuk senyapkan)' : 'Tidak Mengikuti (Klik untuk ikuti)'}
                             aria-label={sub.notifikasi_aktif ? 'Mengikuti' : 'Tidak Mengikuti'}
@@ -2256,8 +2254,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                             type="button"
                             onClick={() => handleToggleNotification(sub.id)}
                             className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${sub.notifikasi_aktif
-                                ? 'bg-[#EBF4FB] text-[#184C78] hover:bg-[#dcebf7]'
-                                : 'bg-[#F1F5F9] text-[#94A3B8] hover:bg-[#E2E8F0] hover:text-[#64748B]'
+                              ? 'bg-[#EBF4FB] text-[#184C78] hover:bg-[#dcebf7]'
+                              : 'bg-[#F1F5F9] text-[#94A3B8] hover:bg-[#E2E8F0] hover:text-[#64748B]'
                               }`}
                             title={sub.notifikasi_aktif ? 'Mengikuti (Klik untuk senyapkan)' : 'Tidak Mengikuti (Klik untuk ikuti)'}
                             aria-label={sub.notifikasi_aktif ? 'Mengikuti' : 'Tidak Mengikuti'}
@@ -2362,8 +2360,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 }
               }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${resolvedAduanSubTab === 'aduan'
-                  ? 'bg-[#184C78] text-white'
-                  : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
+                ? 'bg-[#184C78] text-white'
+                : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
                 }`}
             >
               Aduan Proyek Berjalan ({laporanList.length})
@@ -2374,8 +2372,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               aria-selected={resolvedAduanSubTab === 'evaluasi'}
               onClick={() => setAduanSubTab('evaluasi')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${resolvedAduanSubTab === 'evaluasi'
-                  ? 'bg-[#184C78] text-white'
-                  : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
+                ? 'bg-[#184C78] text-white'
+                : 'text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8]'
                 }`}
             >
               Evaluasi Pasca-Proyek ({evaluasiList.length})
@@ -2402,8 +2400,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                       key={filterKey}
                       onClick={() => setReportFilter(filterKey)}
                       className={`px-2.5 py-1 text-xs rounded-md font-medium capitalize transition-all cursor-pointer ${reportFilter === filterKey
-                          ? 'bg-white text-[#184C78] font-bold shadow-xs'
-                          : 'text-[#6C757D] hover:text-[#212529]'
+                        ? 'bg-white text-[#184C78] font-bold shadow-xs'
+                        : 'text-[#6C757D] hover:text-[#212529]'
                         }`}
                     >
                       {filterKey}
@@ -2421,130 +2419,130 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               </div>
             </div>
 
-          {/* Sub-bar Filter & Urutan Aduan */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-[20px] border border-[rgba(11,18,32,0.08)]">
-            <div className="flex items-center gap-2 text-xs text-[#525C6D]">
-              <span className="font-heading font-bold text-[#0B1220] text-sm tabular-nums">
-                {filteredLaporan.length}
-              </span>
-              <span className="font-medium">Laporan ditampilkan</span>
-              {reportFilter !== 'semua' && (
-                <span className="text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-full capitalize">
-                  Status: {reportFilter}
+            {/* Sub-bar Filter & Urutan Aduan */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-[20px] border border-[rgba(11,18,32,0.08)]">
+              <div className="flex items-center gap-2 text-xs text-[#525C6D]">
+                <span className="font-heading font-bold text-[#0B1220] text-sm tabular-nums">
+                  {filteredLaporan.length}
                 </span>
-              )}
-            </div>
+                <span className="font-medium">Laporan ditampilkan</span>
+                {reportFilter !== 'semua' && (
+                  <span className="text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-full capitalize">
+                    Status: {reportFilter}
+                  </span>
+                )}
+              </div>
 
-            <div className="flex items-center gap-2.5">
-              <label htmlFor="sort-laporan-select" className="text-xs font-semibold text-[#525C6D] flex items-center gap-1.5 shrink-0">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#184C78]" />
-                <span>Urutkan:</span>
-              </label>
+              <div className="flex items-center gap-2.5">
+                <label htmlFor="sort-laporan-select" className="text-xs font-semibold text-[#525C6D] flex items-center gap-1.5 shrink-0">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#184C78]" />
+                  <span>Urutkan:</span>
+                </label>
 
-              <div className="relative min-w-[220px]">
-                <select
-                  id="sort-laporan-select"
-                  aria-label="Urutkan Riwayat Laporan"
-                  value={reportSortBy}
-                  onChange={(e) => setReportSortBy(e.target.value as any)}
-                  className="w-full text-xs font-semibold bg-white border border-[rgba(11,18,32,0.12)] text-[#0B1220] rounded-xl pl-3 pr-8 py-2 appearance-none focus:outline-none focus:border-[#184C78] cursor-pointer"
-                >
-                  <option value="terbaru">Terbaru (Paling Baru)</option>
-                  <option value="terlama">Terlama (Laporan Awal)</option>
-                  <option value="terbanyak">Paling Banyak Terdapat Aduan</option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-[#525C6D] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div className="relative min-w-[220px]">
+                  <select
+                    id="sort-laporan-select"
+                    aria-label="Urutkan Riwayat Laporan"
+                    value={reportSortBy}
+                    onChange={(e) => setReportSortBy(e.target.value as any)}
+                    className="w-full text-xs font-semibold bg-white border border-[rgba(11,18,32,0.12)] text-[#0B1220] rounded-xl pl-3 pr-8 py-2 appearance-none focus:outline-none focus:border-[#184C78] cursor-pointer"
+                  >
+                    <option value="terbaru">Terbaru (Paling Baru)</option>
+                    <option value="terlama">Terlama (Laporan Awal)</option>
+                    <option value="terbanyak">Paling Banyak Terdapat Aduan</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#525C6D] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="space-y-3">
-            {filteredLaporan.map((lap) => {
-              const getStatusBadge = (st: string) => {
-                switch (st) {
-                  case 'selesai':
-                    return { bg: 'bg-[#DFF5E4] text-[#176B39]', text: 'Selesai' };
-                  case 'diproses':
-                    return { bg: 'bg-[#FFEFCC] text-[#8A5300]', text: 'Ditindaklanjuti' };
-                  case 'menunggu':
-                  default:
-                    return { bg: 'bg-[#EEF2F8] text-[#525C6D]', text: 'Menunggu' };
-                }
-              };
-              const statusInfo = getStatusBadge(lap.status);
-              const canEdit = !lap.tanggapan_dinas && lap.status === 'menunggu';
-              const similarCount = projectReportCounts[lap.proyek_id] || 0;
+            <div className="space-y-3">
+              {filteredLaporan.map((lap) => {
+                const getStatusBadge = (st: string) => {
+                  switch (st) {
+                    case 'selesai':
+                      return { bg: 'bg-[#DFF5E4] text-[#176B39]', text: 'Selesai' };
+                    case 'diproses':
+                      return { bg: 'bg-[#FFEFCC] text-[#8A5300]', text: 'Ditindaklanjuti' };
+                    case 'menunggu':
+                    default:
+                      return { bg: 'bg-[#EEF2F8] text-[#525C6D]', text: 'Menunggu' };
+                  }
+                };
+                const statusInfo = getStatusBadge(lap.status);
+                const canEdit = !lap.tanggapan_dinas && lap.status === 'menunggu';
+                const similarCount = projectReportCounts[lap.proyek_id] || 0;
 
-              return (
-                <div
-                  key={lap.id}
-                  onClick={() => setSelectedAduanDetail(lap)}
-                  className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 hover:border-[#184C78]/40 transition-colors space-y-3 cursor-pointer group"
-                >
-                  {/* Top row: status pill + relative time */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${statusInfo.bg}`}>
-                      {lap.status === 'selesai' ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{statusInfo.text}</span>
-                    </span>
-                    <span className="text-xs text-[#525C6D] tabular-nums">
-                      {formatRelativeTimeJakarta(lap.tanggal_lapor)}
-                    </span>
-                  </div>
+                return (
+                  <div
+                    key={lap.id}
+                    onClick={() => setSelectedAduanDetail(lap)}
+                    className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 hover:border-[#184C78]/40 transition-colors space-y-3 cursor-pointer group"
+                  >
+                    {/* Top row: status pill + relative time */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${statusInfo.bg}`}>
+                        {lap.status === 'selesai' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{statusInfo.text}</span>
+                      </span>
+                      <span className="text-xs text-[#525C6D] tabular-nums">
+                        {formatRelativeTimeJakarta(lap.tanggal_lapor)}
+                      </span>
+                    </div>
 
-                  {/* Title & project name */}
-                  <div>
-                    <h3 className="font-heading font-bold text-[15px] text-[#0B1220] group-hover:text-[#184C78] transition-colors leading-snug">
-                      {lap.judul}
-                    </h3>
-                    <div className="text-xs text-[#525C6D] mt-1">
-                      {lap.nama_proyek}
+                    {/* Title & project name */}
+                    <div>
+                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220] group-hover:text-[#184C78] transition-colors leading-snug">
+                        {lap.judul}
+                      </h3>
+                      <div className="text-xs text-[#525C6D] mt-1">
+                        {lap.nama_proyek}
+                      </div>
+                    </div>
+
+                    {/* Compact official reply snippet */}
+                    {lap.tanggapan_dinas && (
+                      <div className="bg-[#EEF2F8] rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#0B1220]">
+                        <MessageSquare className="w-3.5 h-3.5 text-[#184C78] shrink-0" />
+                        <p className="truncate">
+                          <strong className="font-semibold">{lap.petugas_penjawab || 'Dinas Terkait'}:</strong>{' '}
+                          <span className="text-[#525C6D]">{lap.tanggapan_dinas}</span>
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Bottom row: similar count / edit + subtle chevron */}
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-2">
+                        {similarCount > 1 && (
+                          <span className="text-xs text-[#525C6D] tabular-nums">
+                            {similarCount} aduan serupa
+                          </span>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingAduan(lap);
+                              setEditJudul(lap.judul);
+                              setEditIsi(lap.isi_laporan);
+                              setEditError(null);
+                            }}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#EBF4FB] text-[#184C78] hover:bg-[#d8eaf7] flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Edit Pengaduan</span>
+                          </button>
+                        )}
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-[#525C6D] group-hover:text-[#184C78] group-hover:translate-x-0.5 transition-all ml-auto shrink-0" />
                     </div>
                   </div>
-
-                  {/* Compact official reply snippet */}
-                  {lap.tanggapan_dinas && (
-                    <div className="bg-[#EEF2F8] rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#0B1220]">
-                      <MessageSquare className="w-3.5 h-3.5 text-[#184C78] shrink-0" />
-                      <p className="truncate">
-                        <strong className="font-semibold">{lap.petugas_penjawab || 'Dinas Terkait'}:</strong>{' '}
-                        <span className="text-[#525C6D]">{lap.tanggapan_dinas}</span>
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Bottom row: similar count / edit + subtle chevron */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <div className="flex items-center gap-2">
-                      {similarCount > 1 && (
-                        <span className="text-xs text-[#525C6D] tabular-nums">
-                          {similarCount} aduan serupa
-                        </span>
-                      )}
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingAduan(lap);
-                            setEditJudul(lap.judul);
-                            setEditIsi(lap.isi_laporan);
-                            setEditError(null);
-                          }}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#EBF4FB] text-[#184C78] hover:bg-[#d8eaf7] flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                          <span>Edit Pengaduan</span>
-                        </button>
-                      )}
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#525C6D] group-hover:text-[#184C78] group-hover:translate-x-0.5 transition-all ml-auto shrink-0" />
-                  </div>
-                </div>
                 );
               })}
             </div>
@@ -2862,8 +2860,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                                       key={step}
                                       onClick={() => handleParameterChange(param.key, step)}
                                       className={`w-6 h-5.5 flex items-center justify-center rounded font-bold text-xs transition-all cursor-pointer ${isActive
-                                          ? 'bg-[#184C78] text-white shadow-2xs scale-105 ring-2 ring-[#184C78]/25'
-                                          : 'bg-[#F8FAFC] text-gray-500 border border-gray-200 hover:border-[#184C78] hover:text-[#184C78]'
+                                        ? 'bg-[#184C78] text-white shadow-2xs scale-105 ring-2 ring-[#184C78]/25'
+                                        : 'bg-[#F8FAFC] text-gray-500 border border-gray-200 hover:border-[#184C78] hover:text-[#184C78]'
                                         }`}
                                       title={`Pilih nilai ${step} untuk ${param.label}`}
                                     >
@@ -3001,8 +2999,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
                     <div className="flex items-center gap-2">
                       <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${item.skor_urgensi_ai >= 4
-                          ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                          : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
+                        ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
+                        : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
                         }`}>
                         ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
                       </span>
