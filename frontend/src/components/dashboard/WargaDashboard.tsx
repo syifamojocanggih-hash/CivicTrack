@@ -1615,10 +1615,10 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       {activeTab === 'overview' && (
         <>
           {/* ── TOP HERO BANNER WARGA ── */}
-          <div className="bg-gradient-to-r from-[#184C78] via-[#1a6fa8] to-[#2980B9] rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+          <div className="bg-[#1257E3] rounded-[24px] p-6 sm:p-8 text-white relative overflow-hidden">
             <div className="relative z-10 max-w-3xl">
-              <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Selamat Datang, {currentUser.nama}! 👋
+              <h1 className="font-heading text-2xl sm:text-3xl font-medium tracking-[-0.02em]">
+                Selamat Datang, {currentUser.nama}!
               </h1>
               <p className="text-white/85 text-xs sm:text-sm mt-2 leading-relaxed">
                 Pantau perkembangan proyek infrastruktur di sekitar tempat tinggalmu secara transparan, kirimkan tanggapan langsung ke dinas pengawas, serta berikan penilaian kepuasan pembangunan.
@@ -1628,17 +1628,17 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsNewReportModalOpen(true)}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-white text-[#184C78] font-bold text-xs rounded-xl shadow-xs hover:bg-slate-100 flex items-center justify-center gap-2 transition-all hover:scale-102 cursor-pointer active:scale-98 min-h-[42px]"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-white text-[#1257E3] font-semibold text-xs rounded-full hover:bg-[#DCEBFD] flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[42px]"
                 >
-                  <Plus className="w-4 h-4 text-[#184C78]" />
+                  <Plus className="w-4 h-4 text-[#1257E3]" />
                   <span>Buat Laporan / Masukan Baru</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAIRoute('Pelebaran Jalan Soekarno Hatta')}
-                  className="w-full sm:w-auto px-4 py-2.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-xs rounded-xl backdrop-blur-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98 min-h-[42px]"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-white/15 hover:bg-white/25 text-white font-semibold text-xs rounded-full flex items-center justify-center gap-2 transition-colors cursor-pointer min-h-[42px]"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4 text-[#DCEBFD]" />
                   <span>Cek Rute Alternatif AI</span>
                 </button>
                 {onOpenMapExplorer && (
@@ -1774,31 +1774,31 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div
               onClick={() => onSelectSection && onSelectSection('langganan')}
-              className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs flex items-center gap-4 hover:border-[#184C78]/40 transition-all cursor-pointer group"
+              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-[#DCEBFD] text-[#1257E3] flex items-center justify-center shrink-0">
                 <Bookmark className="w-6 h-6" />
               </div>
               <div>
-                <div className="text-2xl font-heading font-extrabold text-[#184C78]">
+                <div className="text-2xl font-heading font-semibold text-[#0B1220] tabular-nums">
                   {subscribedList.length}
                 </div>
-                <div className="text-xs text-[#6C757D] font-medium">Proyek Diikuti</div>
+                <div className="text-xs text-[#525C6D] font-medium">Proyek Diikuti</div>
               </div>
             </div>
 
             <div
               onClick={() => onSelectSection && onSelectSection('laporan')}
-              className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs flex items-center gap-4 hover:border-[#E67E22]/40 transition-all cursor-pointer group"
+              className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex items-center gap-4 hover:border-[#1257E3]/40 transition-colors cursor-pointer group"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#FEF3E7] text-[#E67E22] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
                 <MessageSquarePlus className="w-6 h-6" />
               </div>
               <div>
-                <div className="text-2xl font-heading font-extrabold text-[#212529]">
+                <div className="text-2xl font-heading font-semibold text-[#0B1220] tabular-nums">
                   {laporanList.length}
                 </div>
-                <div className="text-xs text-[#6C757D] font-medium">Laporan Terkirim</div>
+                <div className="text-xs text-[#525C6D] font-medium">Laporan Terkirim</div>
               </div>
             </div>
 

@@ -5388,9 +5388,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     </p>
                   </div>
 
-                  <div className="p-3 bg-[#f4f9fd] rounded-xl border-l-3 border-[#2980B9] text-xs">
-                    <div className="font-bold text-[#184C78]">Rekomendasi Analisis AI:</div>
-                    <p className="text-[#495057] text-[11px] mt-0.5">{item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}</p>
+                  <div className="p-3 bg-[#EEF2F8] rounded-xl border-l-3 border-[#1257E3] text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0B1220]">Rekomendasi Analisis AI:</span>
+                      <span className="text-[10px] font-medium text-[#525C6D]">Disusun AI</span>
+                    </div>
+                    <p className="text-[#525C6D] text-[11px] mt-0.5">{item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}</p>
                   </div>
 
                   {item.status_verifikasi !== 'menunggu_verifikasi' && item.catatan_dinas ? (

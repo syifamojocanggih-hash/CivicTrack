@@ -530,7 +530,7 @@ export function App() {
           {isOfflineMode && (
             <div
               role="status"
-              className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs font-medium text-center"
+              className="bg-[#FFEFCC] border-b border-[#8A5300]/20 text-[#8A5300] px-4 py-2 text-xs font-medium text-center"
             >
               Mode Offline / Data Contoh: Server backend belum terhubung, menampilkan data cadangan lokal.
             </div>

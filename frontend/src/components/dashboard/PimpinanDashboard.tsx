@@ -542,15 +542,18 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       </div>
 
       {/* ── EARLY WARNING SYSTEM (EWS) ── */}
-      <div className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-[#E67E22]" />
-            <h3 className="font-heading font-bold text-base text-[#184C78]">
-              Early Warning System (Peringatan Dini Proyek Kritis)
-            </h3>
+      <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-[#8A5300]" />
+              <h3 className="font-heading font-medium text-base text-[#0B1220]">
+                Early Warning System (Peringatan Dini Proyek Kritis)
+              </h3>
+            </div>
+            <p className="text-[11px] text-[#525C6D] mt-0.5">Berdasarkan aturan keterlambatan jadwal vs realisasi</p>
           </div>
-          <span className="text-[11px] font-bold bg-[#FEF3E7] text-[#9A4C08] px-2.5 py-0.5 rounded-full border border-[#FBD8B3]">
+          <span className="text-[11px] font-semibold bg-[#FFEFCC] text-[#8A5300] px-2.5 py-0.5 rounded-full tabular-nums">
             {alertsList.length} Atensi Terdeteksi
           </span>
         </div>
@@ -1182,10 +1185,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           </div>
 
           {/* Dynamic Executive Recommendations */}
-          <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-4">
-            <h3 className="font-heading font-bold text-base text-[#184C78]">
-              Rekomendasi Kebijakan Pimpinan Daerah Berbasis Data Wilayah
-            </h3>
+          <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="font-heading font-medium text-base text-[#0B1220]">
+                Rekomendasi Kebijakan Pimpinan Daerah Berbasis Data Wilayah
+              </h3>
+              <span className="text-[11px] font-medium text-[#525C6D] bg-[#EEF2F8] px-2.5 py-0.5 rounded-full">
+                Berdasarkan aturan
+              </span>
+            </div>
             {(() => {
               const withProjects = wilayahStats.filter((w) => w.total_proyek > 0);
               const delayedKec = [...withProjects].sort(
@@ -1240,15 +1248,18 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── TAB CONTENT 3: SENTIMEN & ASPIRASI AI ── */}
       {activeTab === 'sentimen_ai' && (
-        <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-5">
+        <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#2980B9]" />
-              <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Analisis Aspirasi Publik &amp; Sentimen Partisipasi
-              </h3>
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#1257E3]" />
+                <h3 className="font-heading font-medium text-base text-[#0B1220]">
+                  Analisis Aspirasi Publik &amp; Sentimen Partisipasi
+                </h3>
+              </div>
+              <p className="text-[11px] text-[#525C6D] mt-0.5">Disusun AI &amp; agregasi ulasan warga</p>
             </div>
-            <span className="text-xs bg-[#EBF4FB] text-[#184C78] font-bold px-3 py-1 rounded-full">
+            <span className="text-xs bg-[#DCEBFD] text-[#1257E3] font-semibold px-3 py-1 rounded-full tabular-nums">
               Sampel: {sentimentSummary.totalSampel} Ulasan &amp; Aduan Warga
             </span>
           </div>

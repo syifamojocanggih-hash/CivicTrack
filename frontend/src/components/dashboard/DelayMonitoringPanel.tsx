@@ -280,19 +280,19 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,18,32,0.08)] pb-3">
         <div>
-          <h3 className="font-heading text-base font-bold text-[#184C78] flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#E67E22]" />
+          <h3 className="font-heading text-base font-medium text-[#0B1220] flex items-center gap-2">
+            <Clock className="w-4 h-4 text-[#8A5300]" />
             <span>Pemantauan Keterlambatan Proyek &amp; Eskalasi Kontraktor</span>
           </h3>
-          <p className="text-[11px] text-[#6C757D]">Status dihitung otomatis dari jadwal vs progres</p>
+          <p className="text-[11px] text-[#525C6D]">Status dihitung otomatis dari jadwal vs progres • Berdasarkan aturan</p>
         </div>
         <button
           type="button"
           onClick={loadMonitoringData}
-          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-[#184C78] hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-1.5 rounded-full border border-[rgba(11,18,32,0.12)] text-xs font-semibold text-[#0B1220] hover:bg-[#EEF2F8] flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span>Muat Ulang</span>

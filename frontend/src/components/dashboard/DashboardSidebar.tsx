@@ -223,20 +223,20 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       onSelectNavSection(item.id);
                       if (isMobileOpen) onCloseMobile();
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer group ${isActive
-                        ? 'bg-gradient-to-r from-[#2980B9] to-[#184C78] text-white shadow-md font-bold'
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer group ${isActive
+                        ? 'bg-[#1257E3] text-white font-semibold'
                         : 'text-slate-300 hover:bg-white/10 hover:text-white'
                       }`}
                     title={isCollapsed ? item.label : undefined}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${isActive ? 'text-cyan-300' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                     {!isCollapsed && (
                       <div className="text-left flex-1 min-w-0">
                         <div className="truncate leading-tight">{item.label}</div>
                       </div>
                     )}
                     {!isCollapsed && isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-sm" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
                     )}
                   </button>
                 );
