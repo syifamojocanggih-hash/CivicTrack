@@ -45,6 +45,15 @@ import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
 import { type RouteConsultationResult } from '../../utils/aiRouteConsultation';
 import { formatRelativeTimeJakarta } from '../../utils/dateFormat';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 
 interface WargaDashboardProps {
   currentUser: UserProfile;
@@ -1810,6 +1819,163 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* ── RINGKASAN VISUAL PROGRES & STATUS PROYEK DAERAH ── */}
+            {projects.length > 0 && (() => {
+              const catMap: Record<string, { label: string; count: number; totalProg: number }> = {
+                jalan: { label: 'Jalan', count: 0, totalProg: 0 },
+                drainase: { label: 'Drainase', count: 0, totalProg: 0 },
+                jembatan: { label: 'Jembatan', count: 0, totalProg: 0 },
+                taman: { label: 'Taman', count: 0, totalProg: 0 },
+                fasilitas: { label: 'Fasilitas', count: 0, totalProg: 0 },
+              };
+              let tepatWaktu = 0;
+              let berisiko = 0;
+              let terlambat = 0;
+              let totalProgAll = 0;
+
+              for (const p of projects) {
+                const kat = (p.kategori || '').toLowerCase();
+                const key = kat === 'gedung_publik' ? 'fasilitas' : kat;
+                if (catMap[key]) {
+                  catMap[key].count += 1;
+                  catMap[key].totalProg += Number(p.progres_persen || 0);
+                }
+                totalProgAll += Number(p.progres_persen || 0);
+                if (p.status_keterlambatan === 'terlambat' || p.status_keterlambatan === 'selesai_terlambat') {
+                  terlambat += 1;
+                } else if (p.status_keterlambatan === 'berisiko') {
+                  berisiko += 1;
+                } else if (p.status_keterlambatan === 'tepat_waktu' || p.status_keterlambatan === 'selesai_tepat_waktu') {
+                  tepatWaktu += 1;
+                }
+              }
+
+              const chartData = Object.values(catMap)
+                .filter((c) => c.count > 0)
+                .map((c) => ({
+                  kategori: c.label,
+                  proyek: c.count,
+                  rataProgres: Math.round(c.totalProg / c.count),
+                }));
+
+              const avgProg = Math.round(totalProgAll / projects.length);
+              const totalTracked = Math.max(1, tepatWaktu + berisiko + terlambat);
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  {/* Left: Grafik Rata-rata Progres per Kategori */}
+                  <div className="lg:col-span-7 bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-extrabold font-heading text-[#0B1220]">
+                          Rata-Rata Progres Proyek per Kategori
+                        </h2>
+                        <p className="text-xs text-[#525C6D]">
+                          Pantauan realisasi fisik dari {projects.length} proyek aktif &amp; selesai
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-3 py-1 rounded-full tabular-nums">
+                        Rata-rata: {avgProg}%
+                      </span>
+                    </div>
+
+                    <div className="w-full h-[185px] min-w-0">
+                      <ResponsiveContainer width="100%" height={185} minWidth={0}>
+                        <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(11,18,32,0.06)" vertical={false} />
+                          <XAxis
+                            dataKey="kategori"
+                            tick={{ fontSize: 11, fill: '#525C6D' }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            domain={[0, 100]}
+                            tick={{ fontSize: 11, fill: '#525C6D' }}
+                            axisLine={false}
+                            tickLine={false}
+                            unit="%"
+                          />
+                          <Tooltip
+                            formatter={(value: any) => [`${value}%`, 'Rata-rata Progres']}
+                            contentStyle={{
+                              borderRadius: '12px',
+                              border: '1px solid rgba(11,18,32,0.08)',
+                              fontSize: '12px',
+                            }}
+                          />
+                          <Bar dataKey="rataProgres" fill="#184C78" radius={[8, 8, 0, 0]} maxBarSize={38} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* Right: Distribusi Ketepatan Jadwal & Progres */}
+                  <div className="lg:col-span-5 bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4">
+                    <div>
+                      <h2 className="text-sm font-extrabold font-heading text-[#0B1220]">
+                        Ketepatan Jadwal Proyek Daerah
+                      </h2>
+                      <p className="text-xs text-[#525C6D] mt-0.5">
+                        Berdasarkan aturan jadwal rencana vs progres aktual
+                      </p>
+
+                      {/* Segmented Bar */}
+                      <div className="h-3 rounded-full bg-[#EEF2F8] overflow-hidden flex mt-4">
+                        {tepatWaktu > 0 && (
+                          <div
+                            className="bg-[#176B39] h-full"
+                            style={{ width: `${(tepatWaktu / totalTracked) * 100}%` }}
+                            title={`Tepat waktu: ${tepatWaktu}`}
+                          />
+                        )}
+                        {berisiko > 0 && (
+                          <div
+                            className="bg-[#8A5300] h-full"
+                            style={{ width: `${(berisiko / totalTracked) * 100}%` }}
+                            title={`Berisiko: ${berisiko}`}
+                          />
+                        )}
+                        {terlambat > 0 && (
+                          <div
+                            className="bg-[#B81D1A] h-full"
+                            style={{ width: `${(terlambat / totalTracked) * 100}%` }}
+                            title={`Terlambat: ${terlambat}`}
+                          />
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 mt-4">
+                        <div className="rounded-xl bg-[#DFF5E4] px-3 py-2">
+                          <div className="text-[11px] font-medium text-[#176B39]">Tepat waktu</div>
+                          <div className="text-lg font-extrabold text-[#176B39] tabular-nums">{tepatWaktu}</div>
+                        </div>
+                        <div className="rounded-xl bg-[#FFEFCC] px-3 py-2">
+                          <div className="text-[11px] font-medium text-[#8A5300]">Berisiko</div>
+                          <div className="text-lg font-extrabold text-[#8A5300] tabular-nums">{berisiko}</div>
+                        </div>
+                        <div className="rounded-xl bg-[#FDE7E5] px-3 py-2">
+                          <div className="text-[11px] font-medium text-[#B81D1A]">Terlambat</div>
+                          <div className="text-lg font-extrabold text-[#B81D1A] tabular-nums">{terlambat}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {onOpenMapExplorer && (
+                      <button
+                        type="button"
+                        onClick={onOpenMapExplorer}
+                        className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <span>Lihat Sebaran Lengkap di Peta Spasial</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* ── RINGKASAN PROYEK DI IKUTI (PREVIEW SINGKAT PADA DASHBOARD OVERVIEW) ── */}
             <div className="space-y-4">
