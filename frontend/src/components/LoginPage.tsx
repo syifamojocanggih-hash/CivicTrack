@@ -10,7 +10,6 @@ import {
   Check,
   ChevronDown,
   HelpCircle,
-  ShieldCheck,
 } from 'lucide-react';
 import { CivicTrackLogo } from './CivicTrackLogo';
 import { PrivacyPolicyPage } from './PrivacyPolicyPage';
@@ -359,13 +358,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1 text-[#184C78]" />
             <span>Kembali ke Beranda CivicTrack</span>
           </button>
-
-          {mode === 'login' && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF4FB] text-[#184C78] text-[11px] font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{currentGateway.portalBadge}</span>
-            </span>
-          )}
         </div>
 
         {/* Form Container */}

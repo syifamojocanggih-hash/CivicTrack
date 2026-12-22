@@ -4,7 +4,6 @@ import {
   Bell,
   LogOut,
   Check,
-  ArrowLeft,
   Sparkles,
   ChevronRight,
   AlertTriangle,
@@ -31,7 +30,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onOpenAIRoute,
   onToggleMobileSidebar,
   activeNavTitle = 'Dashboard Utama',
-  onOpenMapExplorer,
+  onOpenMapExplorer: _onOpenMapExplorer,
 }) => {
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -173,21 +172,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Notifications, Back to Map, Profile & Logout */}
+        {/* Right: Notifications, Profile & Logout */}
         <div className="flex items-center gap-2.5 sm:gap-3">
-          {onOpenMapExplorer && (
-            <button
-              type="button"
-              onClick={onOpenMapExplorer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] border border-[rgba(11,18,32,0.08)] rounded-full text-xs font-semibold transition-colors cursor-pointer group"
-              title="Kembali ke Beranda Peta & Data Proyek"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-              <span className="hidden sm:inline">Peta &amp; Data Proyek</span>
-              <span className="sm:hidden">Peta</span>
-            </button>
-          )}
-
           {/* Notification Bell with Dynamic Feed */}
             <div className="relative" ref={notifRef}>
               <button

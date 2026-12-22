@@ -28,7 +28,6 @@ import {
   Car,
   Bike,
   RotateCcw,
-  ArrowLeft,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -94,15 +93,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     }
   }, [activeAuditTrailId]);
 
-  const [internalTab, setInternalTab] = useState<string>('overview');
+  const [internalTab] = useState<string>('overview');
   const activeTab = (activeSection as any) || internalTab;
-
-  const handleBackToOverview = () => {
-    if (onSelectSection) {
-      onSelectSection('overview');
-    }
-    setInternalTab('overview');
-  };
 
   // Subscribed projects state (dynamically synced from backend /subscriptions + user cache + live events)
   const [subscribedProjectIds, setSubscribedProjectIds] = useState<number[]>([]);
@@ -1593,24 +1585,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
       {/* ── KONTEN UTAMA DASHBOARD ── */}
       <div className="space-y-6">
-        {/* ── TOP NAVIGATION BACK BAR (KEMBALI KE OVERVIEW) ── */}
-        {activeTab !== 'overview' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 sm:px-5 sm:py-3 rounded-2xl border border-[#DCE0E6] shadow-2xs">
-            <button
-              type="button"
-              onClick={handleBackToOverview}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] hover:bg-[#EBF4FB] text-[#184C78] border border-[#DCE0E6] hover:border-[#BFDBFE] rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer group self-start sm:self-auto"
-            >
-              <ArrowLeft className="w-4 h-4 text-[#184C78] group-hover:-translate-x-0.5 transition-transform" />
-              <span>Kembali ke Overview</span>
-            </button>
-            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-              <Compass className="w-4 h-4 text-emerald-600" />
-              <span>Halaman Utama Peta Spasial GIS &amp; Transparansi Proyek</span>
-            </div>
-          </div>
-        )}
-
       {/* ── TAB CONTENT 1: DASHBOARD OVERVIEW (RINGKASAN & MONITORING) ── */}
       {activeTab === 'overview' && (
         <>
@@ -2705,9 +2679,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <h2 className="text-base font-bold font-heading text-[#184C78]">
                   Evaluasi &amp; Aduan Cacat Fisik Pasca-Proyek
                 </h2>
-                <span className="bg-[#EBF4FB] text-[#2980B9] text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> AI Urgency Scoring
-                </span>
               </div>
               <p className="text-xs text-[#6C757D]">
                 Laporkan retakan, genangan tersisa, atau kerusakan fasilitas selama masa garansi pemeliharaan (FHO). Sistem AI akan otomatis memprioritaskan urgensinya bagi dinas.

@@ -471,38 +471,4 @@ describe('WargaDashboard', () => {
     await user.selectOptions(sortSelect, 'terbanyak');
     expect(sortSelect).toHaveValue('terbanyak');
   });
-
-  it('renders "Kembali ke Overview" button on sub-tabs and calls onSelectSection("overview") when clicked', async () => {
-    const user = userEvent.setup();
-    const handleSelectSection = vi.fn();
-
-    const { rerender } = render(
-      <WargaDashboard
-        currentUser={mockUser}
-        projects={mockProjects}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        activeSection="rating"
-        onSelectSection={handleSelectSection}
-      />
-    );
-
-    const backBtn = screen.getByRole('button', { name: /Kembali ke Overview/i });
-    expect(backBtn).toBeInTheDocument();
-    await user.click(backBtn);
-    expect(handleSelectSection).toHaveBeenCalledWith('overview');
-
-    // On overview tab, back button should not be displayed
-    rerender(
-      <WargaDashboard
-        currentUser={mockUser}
-        projects={mockProjects}
-        onOpenProjectDetail={() => {}}
-        onOpenAIRoute={() => {}}
-        activeSection="overview"
-        onSelectSection={handleSelectSection}
-      />
-    );
-    expect(screen.queryByRole('button', { name: /Kembali ke Overview/i })).not.toBeInTheDocument();
-  });
 });

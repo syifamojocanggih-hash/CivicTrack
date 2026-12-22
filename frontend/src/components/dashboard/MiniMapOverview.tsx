@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Compass, Maximize2, MapPin, Layers, ArrowRight } from 'lucide-react';
+import { Compass, Maximize2, MapPin, ArrowRight } from 'lucide-react';
 import type { ProyekItem } from '../../types';
 
 interface MiniMapOverviewProps {
@@ -149,9 +149,6 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
     };
   }, [projects]);
 
-  const ongoingCount = projects.filter((p) => p.status === 'berjalan').length;
-  const completedCount = projects.filter((p) => p.status === 'selesai').length;
-
   return (
     <div
       onClick={onOpenMapExplorer}
@@ -169,10 +166,6 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
               <h2 className="font-heading font-extrabold text-base sm:text-lg text-[#0B2540] group-hover:text-[#184C78] transition-colors">
                 Overview Sebaran Spasial Proyek (GIS)
               </h2>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Map Interaktif
-              </span>
             </div>
             <p className="text-xs text-[#6C757D] mt-0.5">
               {projects.length} titik proyek infrastruktur aktif terpetakan di wilayah Anda. Klik peta untuk membuka tampilan penuh.
@@ -180,15 +173,8 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
           </div>
         </div>
 
-        {/* Right Stats & Expand CTA */}
+        {/* Right Expand CTA */}
         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
-          <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-[#184C78] bg-[#EBF4FB] px-3 py-1.5 rounded-xl border border-[#c5def2]">
-            <Layers className="w-3.5 h-3.5 text-[#2980B9]" />
-            <span>{ongoingCount} Konstruksi Berjalan</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-emerald-700">{completedCount} Selesai</span>
-          </div>
-
           <button
             type="button"
             onClick={(e) => {

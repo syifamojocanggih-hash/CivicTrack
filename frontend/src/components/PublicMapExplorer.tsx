@@ -13,7 +13,6 @@ import {
   Minus,
   CheckCircle2,
   Sparkles,
-  ArrowLeft,
   ArrowRight,
   User,
   ShieldCheck,
@@ -196,7 +195,7 @@ function getProgressBadge(percent: number): {
 export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   currentUser,
   projects,
-  onBackToLanding,
+  onBackToLanding: _onBackToLanding,
   onOpenDashboard,
   onOpenAIRoute,
   onOpenAuth,
@@ -1562,25 +1561,8 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     <div className="fixed inset-0 z-40 bg-[#F8FAFC] flex flex-col font-sans text-[#212529] select-none overflow-hidden">
       {/* ── TOP NAV HEADER ── */}
       <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#DCE4EC] px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 shadow-xs">
-        {/* Left: Brand & Back */}
+        {/* Left: Brand */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <button
-            onClick={() => {
-              if (currentUser && onOpenDashboard) {
-                onOpenDashboard();
-              } else {
-                onBackToLanding();
-              }
-            }}
-            className="px-3 py-1.5 rounded-lg bg-[#EBF4FB] hover:bg-[#d9ecf8] text-[#184C78] border border-[#c5def2] transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer shadow-2xs"
-            title={currentUser ? 'Kembali ke Dashboard' : 'Kembali ke Beranda'}
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{currentUser ? 'Dashboard' : 'Beranda'}</span>
-          </button>
-
-          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-
           <div className="flex items-center gap-2">
             <CivicTrackLogo size="sm" subtitle="Peta Spasial Proyek" />
           </div>
