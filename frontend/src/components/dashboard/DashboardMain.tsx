@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { LayoutDashboard, Map, FolderKanban, Menu } from 'lucide-react';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 import { WargaDashboard } from './WargaDashboard';
@@ -125,7 +126,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
 
       {/* ── 2. MAIN CONTENT WRAPPER ── */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
+        className={`flex-1 flex flex-col min-w-0 pb-20 md:pb-0 transition-all duration-300 ${
           isSidebarCollapsed ? 'md:pl-20' : 'md:pl-72'
         }`}
       >
@@ -211,6 +212,87 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
           </div>
         </footer>
       </div>
+
+      {/* ── 3. MOBILE PWA BOTTOM NAVIGATION BAR ── */}
+      <nav
+        aria-label="Navigasi Cepat Mobile"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[rgba(11,18,32,0.08)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 h-16 max-w-md mx-auto px-1">
+          <button
+            type="button"
+            onClick={() => setActiveNavSection('overview')}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              activeNavSection === 'overview'
+                ? 'text-[#184C78]'
+                : 'text-[#525C6D] hover:text-[#0B1220]'
+            }`}
+          >
+            <LayoutDashboard className="w-5 h-5" />
+            <span>Overview</span>
+          </button>
+
+          {onOpenMapExplorer ? (
+            <button
+              type="button"
+              onClick={onOpenMapExplorer}
+              className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+            >
+              <Map className="w-5 h-5" />
+              <span>Peta</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setActiveNavSection(
+                  currentUser.role === 'warga' ? 'langganan' : 'aduan'
+                )
+              }
+              className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+            >
+              <Map className="w-5 h-5" />
+              <span>{currentUser.role === 'warga' ? 'Diikuti' : 'Aduan'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveNavSection(
+                currentUser.role === 'warga'
+                  ? 'laporan'
+                  : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
+                  ? 'kinerja_dinas'
+                  : 'proyek'
+              )
+            }
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              ['laporan', 'kinerja_dinas', 'proyek'].includes(activeNavSection)
+                ? 'text-[#184C78]'
+                : 'text-[#525C6D] hover:text-[#0B1220]'
+            }`}
+          >
+            <FolderKanban className="w-5 h-5" />
+            <span>
+              {currentUser.role === 'warga'
+                ? 'Laporan'
+                : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
+                ? 'OPD'
+                : 'Proyek'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsMobileSidebarOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+            <span>Menu</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };

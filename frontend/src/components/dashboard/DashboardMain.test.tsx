@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { DashboardMain } from './DashboardMain';
 import type { UserProfile } from '../../types';
 
@@ -94,6 +95,29 @@ describe('DashboardMain', () => {
       />
     );
 
+    expect(screen.getByTestId('sidebar-section')).toHaveTextContent('overview');
+  });
+
+  it('renders mobile PWA bottom navigation bar with Overview button that switches to overview', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('civictrack_active_nav_section', 'lead_time');
+
+    render(
+      <DashboardMain
+        currentUser={pimpinanUser}
+        projects={[]}
+        onLogout={vi.fn()}
+        onOpenProjectDetail={vi.fn()}
+        onOpenAIRoute={vi.fn()}
+        onOpenOpenDataModal={vi.fn()}
+      />
+    );
+
+    const mobileNav = screen.getByRole('navigation', { name: /Navigasi Cepat Mobile/i });
+    expect(mobileNav).toBeInTheDocument();
+
+    const overviewBtn = screen.getByRole('button', { name: /^Overview$/i });
+    await user.click(overviewBtn);
     expect(screen.getByTestId('sidebar-section')).toHaveTextContent('overview');
   });
 });

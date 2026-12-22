@@ -20,6 +20,7 @@ import {
   ListTodo,
   Camera,
   Clock,
+  LayoutDashboard,
 } from 'lucide-react';
 import type { UserProfile, UserRole } from '../../types';
 import { CivicTrackLogo } from '../CivicTrackLogo';
@@ -60,6 +61,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       case 'aparatur_pemerintah':
       case 'pimpinan_instansi':
         return [
+          { id: 'overview', label: 'Overview & Ringkasan', icon: LayoutDashboard, desc: 'Ringkasan utama & peta sebaran proyek' },
           { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD', icon: BarChart3, desc: 'Evaluasi kinerja 5 dinas teknis' },
           { id: 'lead_time', label: 'Lead Time Advantage', icon: Clock, desc: 'Peringatan dini & jangkauan warga' },
           { id: 'sebaran_wilayah', label: 'Sebaran Wilayah & Agregat', icon: MapPin, desc: 'Bagan rekapitulasi per kecamatan' },
@@ -73,6 +75,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       case 'admin_dinas':
       case 'pemerintah':
         return [
+          { id: 'overview', label: 'Overview & Ringkasan', icon: LayoutDashboard, desc: 'Ringkasan utama & peta sebaran proyek' },
           { id: 'proyek', label: 'Kelola Data Proyek', icon: FolderKanban, desc: 'Input proyek baru & status pengerjaan' },
           { id: 'linimasa', label: 'Tahapan & Linimasa', icon: ListTodo, desc: 'Update kurva-S & bobot progres' },
           { id: 'dokumentasi', label: 'Dokumentasi Foto & Video', icon: Camera, desc: 'Unggah berkas foto & drone video' },
@@ -82,6 +85,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       case 'warga':
       default:
         return [
+          { id: 'overview', label: 'Overview & Ringkasan', icon: LayoutDashboard, desc: 'Ringkasan utama & peta sebaran proyek' },
           { id: 'langganan', label: 'Proyek Diikuti (Subscribe)', icon: Bookmark, desc: 'Proyek yang dipantau & notifikasi' },
           { id: 'laporan', label: 'Aduan & Aspirasi Saya', icon: MessageSquarePlus, desc: 'Kirim & pantau tanggapan dinas' },
           { id: 'rating', label: 'Rating & Ulasan Kepuasan', icon: Star, desc: 'Beri penilaian mutu infrastruktur' },
@@ -137,7 +141,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 bg-[#0f2d48] text-white flex flex-col border-r border-[#1a446c] transition-all duration-300 shadow-xl ${isCollapsed ? 'w-20' : 'w-72'
+        className={`fixed top-0 bottom-0 left-0 z-50 bg-[#0f2d48] text-white flex flex-col border-r border-[#1a446c] transition-all duration-300 shadow-xl pb-[env(safe-area-inset-bottom)] ${isCollapsed ? 'w-20' : 'w-72'
           } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         {/* ── 1. HEADER & BRAND ── */}
