@@ -2,18 +2,18 @@
 
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-heading: "Figtree", system-ui, sans-serif;
-  --font-display: "Figtree", system-ui, sans-serif;
+  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
 
-  /* Clearday / CivicTrack Official Tokens (DESIGN.md) */
-  --color-primary: #1257E3;
-  --color-primary-hover: #0E46BD;
-  --color-primary-pressed: #0B3A9E;
+  /* CivicTrack Official Tokens (Civic Navy + Clean Flat Surfaces) */
+  --color-primary: #184C78;
+  --color-primary-hover: #12395b;
+  --color-primary-pressed: #0f3252;
   --color-on-primary: #FFFFFF;
   --color-surface: #FCFCFE;
   --color-surface-card: #FFFFFF;
   --color-surface-tray: #EEF2F8;
-  --color-tint: #DCEBFD;
+  --color-tint: #EBF4FB;
   --color-on-surface: #0B1220;
   --color-on-surface-variant: #525C6D;
   --color-outline: #7C8799;
@@ -25,12 +25,12 @@
   --color-error: #B81D1A;
   --color-error-container: #FDE7E5;
 
-  /* Legacy aliases mapped to DESIGN.md tokens for smooth transition */
-  --color-brand-navy: #1257E3;
-  --color-brand-navy-deep: #0E46BD;
-  --color-brand-civic: #1257E3;
-  --color-brand-civic-mid: #0E46BD;
-  --color-brand-civic-light: #DCEBFD;
+  /* Legacy aliases */
+  --color-brand-navy: #184C78;
+  --color-brand-navy-deep: #12395b;
+  --color-brand-civic: #2980B9;
+  --color-brand-civic-mid: #1a6fa8;
+  --color-brand-civic-light: #EBF4FB;
   --color-brand-civic-xlight: #EEF2F8;
   --color-brand-green: #176B39;
   --color-brand-green-light: #DFF5E4;
@@ -44,14 +44,14 @@
 
 @layer base {
   :root {
-    --primary: #1257E3;
-    --primary-hover: #0E46BD;
-    --primary-pressed: #0B3A9E;
-    --navy: #1257E3;
-    --navy-deep: #0E46BD;
-    --civic: #1257E3;
-    --civic-mid: #0E46BD;
-    --civic-light: #DCEBFD;
+    --primary: #184C78;
+    --primary-hover: #12395b;
+    --primary-pressed: #0f3252;
+    --navy: #184C78;
+    --navy-deep: #12395b;
+    --civic: #2980B9;
+    --civic-mid: #1a6fa8;
+    --civic-light: #EBF4FB;
     --civic-xlight: #EEF2F8;
     --green: #176B39;
     --green-light: #DFF5E4;
@@ -92,12 +92,11 @@
   }
 
   h1, h2, h3, h4, h5, h6, .font-heading, .font-display {
-    font-family: "Figtree", system-ui, sans-serif !important;
-    font-weight: 500;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
   }
 
   :focus-visible {
-    outline: 2px solid #1257E3;
+    outline: 2px solid #184C78;
     outline-offset: 2px;
   }
 }
