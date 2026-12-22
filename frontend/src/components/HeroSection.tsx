@@ -425,7 +425,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       {currentHighlight.nama_wilayah?.replace(', Kab. Lamongan', '') || 'Kab. Lamongan'}
                     </span>
                     {Number.isFinite(currentHighlight.distanceKm) && (
-                      <span className="ml-auto shrink-0 font-semibold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-full text-[10px] tabular-nums">
+                      <span className="ml-auto shrink-0 font-medium text-[#525C6D] text-[11px] tabular-nums">
                         {formatDistanceLabel(currentHighlight.distanceKm)}
                       </span>
                     )}

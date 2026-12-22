@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Menu,
   Bell,
-  LogOut,
   Check,
   Sparkles,
   ChevronRight,
@@ -25,7 +24,7 @@ interface DashboardHeaderProps {
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   currentUser,
-  onLogout,
+  onLogout: _onLogout,
   onSelectProjectNotification,
   onOpenAIRoute,
   onToggleMobileSidebar,
@@ -300,15 +299,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Logout button */}
-            <button
-              onClick={onLogout}
-              className="p-2 text-[#6C757D] hover:text-[#E74C3C] hover:bg-[#FDEDEC] rounded-lg transition-colors cursor-pointer"
-              title="Keluar dari Akun"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
     </header>

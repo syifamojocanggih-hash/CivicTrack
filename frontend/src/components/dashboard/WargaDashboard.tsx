@@ -2439,9 +2439,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                         Bagian Penilaian (Skor Bintang &amp; Parameter Detail)
                       </span>
                     </div>
-                    <span className="text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] px-2.5 py-0.5 rounded-full border border-[#BFDBFE]">
-                      Rapi &amp; Realtime
-                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -2837,13 +2834,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               <p className="text-xs text-[#6C757D] mt-1">
                 Konsultasikan perjalanan Anda untuk mendapatkan masukan teknis dan 3 rute pengalihan terverifikasi OpenStreetMap di Kabupaten Lamongan.
               </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0">
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                <span>OSM Lamongan Grounded</span>
-              </span>
             </div>
           </div>
 

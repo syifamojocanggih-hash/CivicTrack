@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Compass,
   MapPin,
   Bookmark,
   MessageSquarePlus,
@@ -13,7 +12,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Database,
   BarChart3,
   FileSpreadsheet,
   FolderKanban,
@@ -44,11 +42,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   currentUser,
   activeNavSection,
   onSelectNavSection,
-  onBackToLanding,
-  onOpenMapExplorer,
+  onBackToLanding: _onBackToLanding,
+  onOpenMapExplorer: _onOpenMapExplorer,
   onLogout,
   onSwitchRole: _onSwitchRole,
-  onOpenOpenDataModal,
+  onOpenOpenDataModal: _onOpenOpenDataModal,
   isCollapsed,
   onToggleCollapse,
   isMobileOpen,
@@ -245,37 +243,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          {/* Quick External Actions Group */}
-          <div>
-            {!isCollapsed && (
-              <div className="px-3 mb-2 text-[10px] font-bold tracking-wider uppercase text-cyan-200/50">
-                Akses Portal Publik
-              </div>
-            )}
-
-            <div className="space-y-1">
-              {/* Back to Public Interactive Map */}
-              <button
-                onClick={onOpenMapExplorer || onBackToLanding}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer group"
-                title={isCollapsed ? 'Jelajah Peta Publik' : undefined}
-              >
-                <Compass className="w-4 h-4 text-emerald-400 shrink-0 group-hover:rotate-45 transition-transform" />
-                {!isCollapsed && <span className="truncate">Jelajah Peta Publik</span>}
-              </button>
-
-              {/* Open Data REST API */}
-              <button
-                onClick={onOpenOpenDataModal}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer group"
-                title={isCollapsed ? 'Open Data REST API' : undefined}
-              >
-                <Database className="w-4 h-4 text-cyan-400 shrink-0 group-hover:scale-110 transition-transform" />
-                {!isCollapsed && <span className="truncate">Open Data REST API</span>}
-              </button>
             </div>
           </div>
         </div>

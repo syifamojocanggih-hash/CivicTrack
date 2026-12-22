@@ -13,6 +13,7 @@ import {
   Minus,
   CheckCircle2,
   Sparkles,
+  ArrowLeft,
   ArrowRight,
   User,
   ShieldCheck,
@@ -195,7 +196,7 @@ function getProgressBadge(percent: number): {
 export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   currentUser,
   projects,
-  onBackToLanding: _onBackToLanding,
+  onBackToLanding,
   onOpenDashboard,
   onOpenAIRoute,
   onOpenAuth,
@@ -1561,8 +1562,19 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     <div className="fixed inset-0 z-40 bg-[#F8FAFC] flex flex-col font-sans text-[#212529] select-none overflow-hidden">
       {/* ── TOP NAV HEADER ── */}
       <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#DCE4EC] px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 shadow-xs">
-        {/* Left: Brand */}
-        <div className="flex items-center gap-3 sm:gap-4">
+        {/* Left: Brand & Back (when guest from landing page) */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {!currentUser && (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              className="p-2 rounded-full text-[#525C6D] hover:text-[#184C78] hover:bg-[#EEF2F8] transition-colors cursor-pointer"
+              title="Kembali ke Beranda"
+              aria-label="Kembali ke Beranda"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <CivicTrackLogo size="sm" subtitle="Peta Spasial Proyek" />
           </div>
