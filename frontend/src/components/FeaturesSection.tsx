@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Map, BarChart2, MessageSquare, Sparkles, Bell, Code2 } from 'lucide-react';
 import type { FeatureItem } from '../types';
 
