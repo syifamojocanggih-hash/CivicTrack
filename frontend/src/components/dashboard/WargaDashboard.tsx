@@ -1926,6 +1926,117 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 })}
               </div>
             </div>
+
+            {/* ── PINTASAN CEPAT HALAMAN (RINGKASAN ADUAN, RATING & RUTE AI) ── */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-extrabold font-heading text-[#0B1220]">
+                  Pintasan Halaman Warga
+                </h2>
+                <span className="text-xs text-[#525C6D]">Akses cepat ringkasan tiap fitur</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Pintasan 1: Aduan & Evaluasi Proyek */}
+                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-10 h-10 rounded-2xl bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
+                        <MessageSquarePlus className="w-5 h-5" />
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#525C6D] bg-[#EEF2F8] px-2.5 py-1 rounded-full tabular-nums">
+                        {laporanList.length} aduan • {evaluasiList.length} evaluasi
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                        Aduan &amp; Evaluasi Proyek
+                      </h3>
+                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
+                        {laporanList[0]
+                          ? `Terbaru: "${laporanList[0].judul}" (${laporanList[0].nama_proyek})`
+                          : 'Laporkan kendala lapangan atau kerusakan pasca-proyek dengan foto bukti.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectSection && onSelectSection('laporan')}
+                    className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>Buka Aduan &amp; Evaluasi</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Pintasan 2: Rating & Ulasan Kepuasan */}
+                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-10 h-10 rounded-2xl bg-[#DFF5E4] text-[#176B39] flex items-center justify-center shrink-0">
+                        <Star className="w-5 h-5" />
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#176B39] bg-[#DFF5E4] px-2.5 py-1 rounded-full tabular-nums">
+                        {ratingList.length} ulasan
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                        Rating &amp; Ulasan Kepuasan
+                      </h3>
+                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
+                        {ratingList[0]
+                          ? `Terbaru: ${ratingList[0].nama_proyek} (${ratingList[0].bintang}/5 bintang)`
+                          : 'Beri penilaian mutu, ketepatan waktu, dan manfaat proyek yang selesai.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectSection && onSelectSection('rating')}
+                    className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>Buka Rating &amp; Ulasan</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Pintasan 3: Rute Alternatif AI */}
+                <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-10 h-10 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#184C78] bg-[#EBF4FB] px-2.5 py-1 rounded-full tabular-nums">
+                        {savedRoutes.length}/3 rute tersimpan
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="font-heading font-bold text-[15px] text-[#0B1220]">
+                        Rute Alternatif AI
+                      </h3>
+                      <p className="text-xs text-[#525C6D] mt-1 line-clamp-2">
+                        {savedRoutes[0]
+                          ? `Rute tersimpan: ${savedRoutes[0].nama_rute}`
+                          : 'Cari jalur pengalihan berbasis peta OSM untuk menghindari area konstruksi.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectSection && onSelectSection('rute')}
+                    className="w-full py-2.5 px-4 rounded-full bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>Buka Rute Alternatif AI</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </>
         )}
 
