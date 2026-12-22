@@ -4,36 +4,19 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   X,
-  Sparkles,
-  Clock,
-  ShieldCheck,
-  Navigation,
-  Layers,
-  ArrowRight,
-  Car,
-  CarFront,
-  Motorbike,
-  Bike,
-  Compass,
   CheckCircle2,
-  Radio,
-  LocateFixed,
   AlertTriangle,
   Copy,
   Check,
-  ExternalLink,
   MapPin,
   ArrowUpDown,
   ChevronDown,
   Bookmark,
   Trash2,
-  Info,
-  CalendarRange,
 } from 'lucide-react';
 import type { ProyekItem, SavedRouteItem, UserProfile, RoadWorkSchedule, TahapanProgresItem } from '../types';
 import { apiService, safeGetLocalStorage } from '../services/api';
 import { evaluateRoadWorkSchedule } from '../utils/roadWorkSchedule';
-import { formatFullDateJakarta } from '../utils/dateFormat';
 
 export type TravelMode = 'car' | 'motorcycle' | 'walking';
 
@@ -306,7 +289,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number>(0);
-  const [mobileTab, setMobileTab] = useState<'map' | 'list'>('map');
+  const [, setMobileTab] = useState<'map' | 'list'>('map');
   const [activeSavedRouteId, setActiveSavedRouteId] = useState<number | null>(null);
   const [shouldAutoSimulate, setShouldAutoSimulate] = useState(false);
 
@@ -315,7 +298,6 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
   const [isSavingRoute, setIsSavingRoute] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [showSavedRoutesDrawer, setShowSavedRoutesDrawer] = useState(false);
-  const [hasDismissedRoutinePrompt, setHasDismissedRoutinePrompt] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -356,61 +338,11 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     [customDestCoords, destination, projectCoords]
   );
 
-  const dStartProj = originCoords ? getDistanceMeters(originCoords, projectCoords) : 0;
-  const dEndProj = destCoords ? getDistanceMeters(destCoords, projectCoords) : 0;
-  // Jika penutupan badan jalan tidak aktif, jalan dibuka sehingga rute tidak dianggap melintasi penutupan
-  const isRouteCrossingClosure =
-    isClosureActive && ((originCoords && dStartProj < 4000) || (destCoords && dEndProj < 4000));
-
   // State rute rekomendasi (kosong saat titik awal belum ditentukan)
   const [routes, setRoutes] = useState<RouteItem[]>([]);
 
-  // State Pemilihan Moda Transportasi Navigasi (Gaya Google Maps)
-  const [travelMode, setTravelMode] = useState<TravelMode>('car');
-
-  // Kalkulasi estimasi waktu dinamis per moda transportasi (menyesuaikan kecepatan & aksesibilitas rute riil)
-  const travelModeEtas = useMemo(() => {
-    if (!routes || routes.length === 0) {
-      return {
-        car: null,
-        motorcycle: null,
-        walking: null,
-      };
-    }
-
-    const currentPrimary = routes[0] || routes[selectedRouteIndex];
-    const currentDist = currentPrimary?.estimasi_jarak_km || 2.5;
-
-    // 1. MODA MOBIL (Car):
-    // Mobil TIDAK DAPAT melintasi gang sempit / jalan tikus pemukiman.
-    // Jika rute saat ini adalah jalan tikus motor/pejalan kaki, mobil wajib memutar via jalur arteri lebar (~1.5x - 1.8x jarak tikus).
-    let carDistKm = currentDist;
-    if (travelMode === 'motorcycle' || travelMode === 'walking') {
-      const carRoute = routes.find((r) => /arteri|mobil|lingkar|semua/i.test(r.vehicle_type || ''));
-      carDistKm = carRoute?.estimasi_jarak_km || Math.max(2.4, Number((currentDist * 1.65).toFixed(1)));
-    }
-    const carMin = calculateRealisticDurationMin(carDistKm, 'car');
-
-    // 2. MODA SEPEDA MOTOR (Motorcycle):
-    // Motor gesit, dapat menembus jalan tikus / gang perumahan warga (~32 km/jam), dan memangkas kemacetan.
-    let motorDistKm = currentDist;
-    if (travelMode === 'car') {
-      const motorRoute = routes.find((r) => /motor|roda dua|pintas/i.test(r.vehicle_type || ''));
-      motorDistKm = motorRoute?.estimasi_jarak_km || Math.max(0.9, Number((currentDist * 0.55).toFixed(1)));
-    }
-    const motorMin = calculateRealisticDurationMin(motorDistKm, 'motorcycle');
-
-    // 3. MODA PEJALAN KAKI (Walking):
-    // Pejalan kaki mengambil lintasan terpendek dengan kecepatan jalan kaki rata-rata ~4.5 km/jam (~13.3 menit/km).
-    const shortestKm = Math.min(...routes.map((r) => r.estimasi_jarak_km || currentDist));
-    const walkingMin = calculateRealisticDurationMin(shortestKm, 'walking');
-
-    return {
-      car: carMin,
-      motorcycle: motorMin,
-      walking: walkingMin,
-    };
-  }, [routes, selectedRouteIndex, travelMode]);
+  // State Pemilihan Moda Transportasi Navigasi
+  const [travelMode, setTravelMode] = useState<TravelMode>('motorcycle');
 
   // Handler interaktif perpindahan moda transportasi
   const handleSelectTravelMode = (mode: TravelMode) => {
@@ -1524,21 +1456,21 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       const hasRealCoords = Boolean(r.geografis_terverifikasi && r.coordinates && r.coordinates.length >= 2);
       if (!hasRealCoords || !r.coordinates) return;
 
-      let color = '#184C78'; // Utama: Cobalt CivicTrack
+      let color = '#0D7A5F'; // 1. Arteri utama: Hijau
       let dashArray: string | undefined = undefined;
 
       if (idx === 1) {
-        color = '#176B39'; // Kedua: Hijau
-        dashArray = isSelected ? undefined : '6, 8';
+        color = '#D97706'; // 2. Pintas motor: Jingga putus-putus
+        dashArray = '8, 10';
       } else if (idx === 2) {
-        color = '#8A5300'; // Tambahan: Amber
-        dashArray = isSelected ? undefined : '4, 6';
+        color = '#2563EB'; // 3. Lingkar bypass: Biru
+        dashArray = undefined;
       }
 
       const polyline = L.polyline(r.coordinates, {
         color,
-        weight: isSelected ? 7 : 4,
-        opacity: isSelected ? 1.0 : 0.45,
+        weight: isSelected ? 6 : 4,
+        opacity: isSelected ? 1.0 : 0.72,
         dashArray,
         lineCap: 'round',
         lineJoin: 'round',
@@ -1560,19 +1492,14 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       routePolylines.push({ index: idx, polyline });
     });
 
-    // 3. Marker Start (A) dan Finish (B) untuk Rute Terpilih yang Terverifikasi
+    // 3. Marker Start (lingkaran putih tepi hijau) & Finish (titik gelap)
     if (originCoords) {
       const startPt: [number, number] = originCoords;
       const originIcon = L.divIcon({
         className: 'route-origin-icon',
         html: `
-          <div class="relative flex items-center justify-center w-8 h-8 -ml-4 -mt-4 cursor-grab active:cursor-grabbing">
-            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-xs shadow-lg border-2 border-white ring-2 ring-emerald-400">
-              A
-            </div>
-            <div class="absolute -bottom-5 bg-emerald-950 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow whitespace-nowrap border border-white/20">
-              START (A)
-            </div>
+          <div class="relative flex items-center justify-center w-6 h-6 -ml-3 -mt-3 cursor-grab active:cursor-grabbing">
+            <div class="w-4.5 h-4.5 rounded-full bg-white border-[3.5px] border-[#0D7A5F] shadow-md"></div>
           </div>
         `,
         iconSize: [0, 0],
@@ -1614,13 +1541,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       const destIcon = L.divIcon({
         className: 'route-dest-icon',
         html: `
-          <div class="relative flex items-center justify-center w-8 h-8 -ml-4 -mt-4 cursor-grab active:cursor-grabbing">
-            <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-lg border-2 border-white ring-2 ring-indigo-400">
-              B
-            </div>
-            <div class="absolute -bottom-5 bg-indigo-950 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow whitespace-nowrap border border-white/20">
-              FINISH (B)
-            </div>
+          <div class="relative flex items-center justify-center w-6 h-6 -ml-3 -mt-3 cursor-grab active:cursor-grabbing">
+            <div class="w-4.5 h-4.5 rounded-full bg-[#132A3A] border-[2.5px] border-white shadow-md"></div>
           </div>
         `,
         iconSize: [0, 0],
@@ -1722,809 +1644,212 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
   if (!isOpen) return null;
 
+  const routeAccentColor = (idx: number) =>
+    idx === 0 ? '#0D7A5F' : idx === 1 ? '#D97706' : '#2563EB';
+  const routeSelectedBg = (idx: number) =>
+    idx === 0 ? 'bg-[#EAF5F1]' : idx === 1 ? 'bg-[#FFF7ED]' : 'bg-[#EFF6FF]';
+  const routeDisplayTitle = (r: RouteItem, idx: number) =>
+    idx === 0 ? 'Arteri utama' : idx === 1 ? 'Pintas motor' : idx === 2 ? 'Lingkar bypass' : r.nama_rute;
+  const routeDisplaySubtitle = (r: RouteItem, idx: number) =>
+    idx === 0 ? 'Lewat jalan besar' : idx === 1 ? 'Khusus roda dua' : idx === 2 ? 'Hindari pusat kota' : (r.alasan_rekomendasi || 'Jalur alternatif');
+
   const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-ai-route-title"
-      className="fixed inset-0 z-[9999] overflow-y-auto bg-black/75 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[9999] overflow-y-auto bg-black/60 backdrop-blur-xs animate-fade-in"
       onClick={onClose}
     >
-      <div className="flex min-h-full items-center justify-center p-2 sm:p-4 md:p-6 text-center">
+      <div className="flex min-h-full items-center justify-center p-2 sm:p-4">
         <div
-          className="relative w-full max-w-6xl bg-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-200 my-auto flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2.5rem)] text-left animate-fade-in"
+          className="relative w-full max-w-6xl bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200 my-auto flex flex-col lg:flex-row h-[calc(100dvh-1rem)] sm:h-[680px] text-left animate-fade-in"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* ── HEADER ── */}
-          <div className="bg-gradient-to-r from-[#5B21B6] via-[#1E40AF] to-[#0F172A] text-white p-4 sm:p-6 relative shrink-0">
-            <button
-              onClick={onClose}
-              className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 text-white/70 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-              title="Tutup Modal"
-              aria-label="Tutup Modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h2 id="modal-ai-route-title" className="font-heading text-lg sm:text-2xl font-bold tracking-tight pr-8 sm:pr-0">
-              Visualisasi &amp; Generator Rute Alternatif Cerdas
-            </h2>
-            <p className="text-xs text-white/80 mt-1 max-w-2xl leading-relaxed">
-              {isProjectCompleted ? (
-                <>
-                  Menampilkan panduan rute navigasi optimal melintasi proyek infrastruktur yang <strong className="text-emerald-300">telah rampung (100% Selesai)</strong>: <strong className="text-white underline decoration-emerald-400 underline-offset-2">{currentName}</strong>. Akses jalan telah dibuka normal untuk umum.
-                </>
-              ) : !isClosureActive ? (
-                <>
-                  Tidak ada penutupan pekerjaan badan jalan yang aktif saat ini untuk proyek: <strong className="text-white underline decoration-emerald-400 underline-offset-2">{currentName}</strong>. Rute langsung tetap terbuka normal; informasi jadwal badan jalan berikutnya ditampilkan di bawah.
-                </>
-              ) : (
-                <>
-                  Menyajikan pengalihan arus lalu lintas terstruktur dengan pemetaan visual langsung pada jaringan jalan Kab. Lamongan untuk proyek: <strong className="text-white underline decoration-amber-400 underline-offset-2">{currentName}</strong>
-                </>
-              )}
-            </p>
-
-            {/* Interactive Project Switcher (Sinkronisasi Seluruh Proyek Aktif & Selesai) */}
-            <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2.5 border-t border-white/10">
-              <span className={`text-[11px] font-bold flex items-center gap-1 shrink-0 ${!isClosureActive ? 'text-emerald-300' : 'text-amber-300'}`}>
-                <span>{!isClosureActive ? '🛣️' : '🚧'}</span>
-                <span>{isProjectCompleted ? 'Fokus Proyek (Selesai):' : !isClosureActive ? 'Fokus Proyek (Tidak Ada Penutupan):' : 'Fokus Proyek Pengalihan:'}</span>
-              </span>
-              <div className="relative inline-flex items-center">
-                <select
-                  value={currentProj?.id || ''}
-                  onChange={(e) => {
-                    const selectedId = Number(e.target.value);
-                    const found = selectableProjects.find((p) => p.id === selectedId);
-                    if (found) handleSelectProject(found);
-                  }}
-                  className="bg-white/15 hover:bg-white/25 text-white border border-white/30 rounded-xl px-3 py-1 text-xs font-bold outline-none cursor-pointer backdrop-blur-md transition-colors pr-7 appearance-none max-w-[280px] sm:max-w-[420px] truncate"
-                  aria-label="Pilih Proyek Konstruksi Pemerintah"
+          {/* ── PANEL KIRI: RUTE ALTERNATIF ── */}
+          <div className="w-full lg:w-[372px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[55vh] lg:max-h-none">
+            <div className="p-5 pb-3 shrink-0 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="modal-ai-route-title"
+                  className="font-heading text-xl font-extrabold tracking-tight text-slate-900"
                 >
-                  {selectableProjects.map((p) => {
-                    const isFin = p.status === 'selesai' || Number(p.progres_persen) >= 100;
+                  Rute alternatif
+                </h2>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="lg:hidden p-1.5 rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Tutup Modal"
+                  title="Tutup Modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Input Gabungan Origin / Destination + Tombol Tukar */}
+              <form onSubmit={handleReanalyze} className="space-y-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden shadow-2xs">
+                    {/* Titik Awal */}
+                    <div className="flex items-center gap-2.5 px-3 py-2.5">
+                      <span className="w-3 h-3 rounded-full border-[2.5px] border-[#0D7A5F] bg-white shrink-0" />
+                      <input
+                        type="text"
+                        value={origin}
+                        onChange={(e) => {
+                          setActiveSavedRouteId(null);
+                          setOrigin(e.target.value);
+                          setCustomOriginCoords(null);
+                        }}
+                        placeholder="Pilih titik awal..."
+                        aria-label="Titik Awal"
+                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = pickingMode === 'origin' ? null : 'origin';
+                          setPickingMode(next);
+                          setPickingNotice(next ? 'Klik lokasi pada peta untuk titik awal' : null);
+                        }}
+                        className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
+                          pickingMode === 'origin'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-[#0D7A5F] hover:bg-emerald-50'
+                        }`}
+                        title="Pilih titik awal di peta"
+                        aria-label="Pilih titik awal di peta"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Titik Tujuan */}
+                    <div className="flex items-center gap-2.5 px-3 py-2.5">
+                      <span className="w-3 h-3 rounded-[3px] bg-slate-900 shrink-0" />
+                      <input
+                        type="text"
+                        value={destination}
+                        onChange={(e) => {
+                          setActiveSavedRouteId(null);
+                          setDestination(e.target.value);
+                          setCustomDestCoords(null);
+                        }}
+                        placeholder="Pilih tujuan..."
+                        aria-label="Tujuan"
+                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = pickingMode === 'destination' ? null : 'destination';
+                          setPickingMode(next);
+                          setPickingNotice(next ? 'Klik lokasi pada peta untuk tujuan' : null);
+                        }}
+                        className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
+                          pickingMode === 'destination'
+                            ? 'bg-slate-900 text-white'
+                            : 'text-slate-500 hover:bg-slate-100'
+                        }`}
+                        title="Pilih titik tujuan di peta"
+                        aria-label="Pilih titik tujuan di peta"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Tombol Tukar A & B */}
+                  <button
+                    type="button"
+                    onClick={handleSwapPoints}
+                    className="w-9 h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs transition-colors cursor-pointer"
+                    title="Tukar Titik Awal dan Titik Tujuan"
+                    aria-label="Tukar A dan B"
+                  >
+                    <ArrowUpDown className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Rute Cepat / Preset */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-slate-500 block">Rute cepat</span>
+                  <div className="flex flex-wrap gap-2">
+                    {routeCtx.presets.slice(0, 2).map((preset, pIdx) => (
+                      <button
+                        key={pIdx}
+                        type="button"
+                        onClick={() => handleApplyPreset(preset.origin, preset.destination)}
+                        className="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Underline Tabs Moda Transportasi: Jalan kaki | Motor | Mobil */}
+                <div className="grid grid-cols-3 border-b border-slate-200 -mx-5 px-5 pt-1">
+                  {([
+                    { id: 'walking' as TravelMode, label: 'Jalan kaki' },
+                    { id: 'motorcycle' as TravelMode, label: 'Motor' },
+                    { id: 'car' as TravelMode, label: 'Mobil' },
+                  ]).map((m) => {
+                    const isActive = travelMode === m.id;
                     return (
-                      <option key={p.id} value={p.id} className="text-slate-900 bg-white font-medium">
-                        {isFin ? '✅ [Selesai 100%]' : `🚧 [Progres ${p.progres_persen}%]`} {p.nama_proyek} ({p.nama_wilayah?.split(',')[0] || 'Lamongan'})
-                      </option>
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSelectTravelMode(m.id)}
+                        className={`pb-2.5 text-xs sm:text-sm transition-colors cursor-pointer border-b-[2.5px] -mb-px ${
+                          isActive
+                            ? 'font-bold text-[#0D7A5F] border-[#0D7A5F]'
+                            : 'font-medium text-slate-600 border-transparent hover:text-slate-900'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
                     );
                   })}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-white/70 absolute right-2 pointer-events-none" />
-              </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
-                isProjectCompleted
-                  ? 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40'
-                  : hasRoadScheduleData && !isClosureActive
-                  ? 'text-emerald-200 bg-emerald-500/25 border-emerald-300/40'
-                  : 'text-amber-200 bg-amber-500/25 border-amber-300/40'
-              }`}>
-                {isProjectCompleted
-                  ? '✓ Jalan Dibuka Normal (Selesai 100%)'
-                  : hasRoadScheduleData && !isClosureActive
-                  ? '✓ Tidak Ada Penutupan Badan Jalan Aktif'
-                  : `🚧 ${ongoingProjects.length} Proyek Konstruksi Aktif`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowSavedRoutesDrawer(!showSavedRoutesDrawer)}
-                className={`text-[11px] px-2.5 py-1 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                  showSavedRoutesDrawer
-                    ? 'bg-amber-400 text-slate-900 border-amber-300 shadow-sm'
-                    : 'bg-white/15 hover:bg-white/25 text-white border-white/30 backdrop-blur-md'
-                }`}
-                title="Lihat & kelola rute harian Anda (maksimal 3 rute)"
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-                <span>Rute Harian ({savedRoutes.length}/3)</span>
-              </button>
-            </div>
-          </div>
-
-        {/* ── BANNER STATUS JADWAL PEKERJAAN BADAN JALAN ── */}
-        {hasRoadScheduleData && roadSchedule && (
-          <div
-            className={`px-4 sm:px-6 py-3 border-b text-xs shrink-0 animate-fade-in ${
-              roadSchedule.is_active
-                ? 'bg-[#FDE7E5] border-[#B81D1A]/20 text-[#0B1220]'
-                : roadSchedule.is_upcoming
-                ? 'bg-[#EBF4FB] border-[#184C78]/20 text-[#0B1220]'
-                : 'bg-[#DFF5E4] border-[#176B39]/20 text-[#0B1220]'
-            }`}
-          >
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 shrink-0">
-                {roadSchedule.is_active ? (
-                  <AlertTriangle className="w-4 h-4 text-rose-600" />
-                ) : roadSchedule.is_upcoming ? (
-                  <Info className="w-4 h-4 text-sky-600" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                )}
-              </span>
-              <div className="space-y-1 min-w-0">
-                <div className="font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span>
-                    {roadSchedule.is_active
-                      ? 'Penutupan Badan Jalan AKTIF'
-                      : roadSchedule.is_upcoming
-                      ? 'Belum Ada Penutupan Badan Jalan Aktif'
-                      : 'Tidak Ada Pekerjaan Badan Jalan Aktif'}
-                  </span>
-                  {roadSchedule.is_active && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-600 text-white">
-                      Pengalihan Rute Aktif
-                    </span>
-                  )}
-                  {roadSchedule.is_upcoming && roadSchedule.is_soon && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-600 text-white">
-                      Segera Mulai
-                    </span>
-                  )}
                 </div>
-
-                {roadSchedule.is_active && (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <span className="font-semibold">Tahap terdampak:</span>
-                      <span className="font-bold">
-                        {roadSchedule.active_stages.map((s) => s.nama_tahap).join(', ')}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <CalendarRange className="w-3.5 h-3.5 shrink-0" />
-                      <span className="font-semibold">Tanggal aktif penutupan:</span>
-                      <span className="font-bold">
-                        {formatFullDateJakarta(roadSchedule.closure_start, 'Mulai fleksibel')} –{' '}
-                        {formatFullDateJakarta(roadSchedule.closure_end, 'Selesai fleksibel')}
-                      </span>
-                    </div>
-                  </>
-                )}
-
-                {roadSchedule.is_upcoming && roadSchedule.next_stage && (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <span className="font-semibold">Jadwal badan jalan berikutnya:</span>
-                      <span className="font-bold">{roadSchedule.next_stage.nama_tahap}</span>
-                      <span>
-                        ({formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_mulai, 'Tanggal belum ditetapkan')} –{' '}
-                        {formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_selesai, 'Selesai fleksibel')})
-                      </span>
-                    </div>
-                    <div>
-                      Rute langsung tetap terbuka normal; pengalihan rute baru diaktifkan saat jadwal pekerjaan badan jalan dimulai.
-                    </div>
-                  </>
-                )}
-
-                {!roadSchedule.is_active && !roadSchedule.is_upcoming && (
-                  <div>{roadSchedule.message}</div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Toast Notifikasi Feedback Simpan Rute */}
-        {saveFeedback && (
-          <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between text-xs font-semibold animate-fade-in shrink-0 border-b border-slate-700">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{saveFeedback}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSaveFeedback(null)}
-              className="text-slate-400 hover:text-white font-bold text-xs cursor-pointer ml-3"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* ── PANEL RUTE HARIAN TERSIMPAN (EARLY WARNING) ── */}
-        {showSavedRoutesDrawer && (
-          <div className="p-3.5 bg-amber-50 border-b border-amber-200 text-xs shrink-0 animate-fade-in space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-bold text-amber-950">
-                <Bookmark className="w-4 h-4 text-amber-600 fill-amber-500" />
-                <span>Rute Harian Tersimpan ({savedRoutes.length}/3)</span>
-                <span className="text-[10px] px-2 py-0.5 bg-amber-200 text-amber-900 rounded-full font-semibold">
-                  Early Warning Aktif
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSavedRoutesDrawer(false)}
-                className="text-amber-700 hover:text-amber-900 text-xs font-bold cursor-pointer"
-              >
-                ✕ Tutup
-              </button>
+              </form>
             </div>
 
-            {savedRoutes.length === 0 ? (
-              !currentUser && !safeGetLocalStorage('civictrack_token') ? (
-                <div className="py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                  <p className="text-[11px] text-amber-900 leading-snug">
-                    Anda belum masuk akun. Silakan <strong>login</strong> untuk menyimpan rute harian dan memantau status proyek di sepanjang lintasan Anda.
-                  </p>
-                  {onOpenAuth && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSavedRoutesDrawer(false);
-                        onClose();
-                        onOpenAuth('login');
-                      }}
-                      className="px-3 py-1 bg-[#184C78] hover:bg-[#123859] text-white text-[11px] font-bold rounded-lg shrink-0 cursor-pointer"
-                    >
-                      Masuk Akun
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-[11px] text-amber-800 leading-snug">
-                  Belum ada rute harian yang disimpan. Klik tombol <strong>"Simpan Rute"</strong> pada salah satu kartu rekomendasi rute di bawah untuk mendaftarkan rute harian Anda (maksimal 3). Sistem CivicTrack akan otomatis mendeteksi jika lintasan rute Anda bersinggungan dengan proyek konstruksi baru (overlap &le; 100 meter).
-                </p>
-              )
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {savedRoutes.map((sr) => (
-                  <div key={sr.id} className="p-3 bg-white border border-amber-300/80 rounded-xl space-y-2 shadow-2xs">
-                    <div className="font-bold text-slate-800 text-xs truncate" title={sr.nama_rute}>
-                      {sr.nama_rute}
-                    </div>
-                    <div className="text-[10.5px] text-slate-500 flex items-center justify-between">
-                      <span>{sr.jarak_km ? `${sr.jarak_km} km` : '-'} • {sr.estimasi_menit ? `${sr.estimasi_menit} mnt` : '-'}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSavedRoute(sr.id)}
-                        className="text-rose-600 hover:text-rose-800 cursor-pointer p-0.5 rounded hover:bg-rose-50"
-                        title="Hapus rute tersimpan ini"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectSavedRoute(sr)}
-                      className="w-full py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] rounded-lg transition-colors cursor-pointer text-center"
-                    >
-                      Tampilkan di Peta
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── MOBILE TAB SWITCHER ── */}
-        <div className="lg:hidden flex border-b border-slate-200 bg-slate-50 px-4 py-2 gap-2 shrink-0">
-          <button
-            onClick={() => setMobileTab('map')}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mobileTab === 'map'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'bg-white text-slate-600 border border-slate-200'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Peta Visual Rute</span>
-          </button>
-          <button
-            onClick={() => setMobileTab('list')}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mobileTab === 'list'
-                ? 'bg-[#2563EB] text-white shadow-sm'
-                : 'bg-white text-slate-600 border border-slate-200'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Daftar 3 Jalur ({routes.length})</span>
-          </button>
-        </div>
-
-        {/* ── MAIN CONTENT (SPLIT VIEW) ── */}
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-100 min-h-[460px]">
-          {/* ── LEFT: LEAFLET MAP CANVAS (7 COLS) ── */}
-          <div
-            className={`lg:col-span-7 relative flex flex-col bg-slate-200 border-r border-slate-200 h-[380px] lg:h-full min-h-[380px] ${
-              mobileTab === 'list' ? 'hidden lg:flex' : 'flex'
-            }`}
-          >
-            {/* Map Container */}
-            <div ref={mapContainerRef} className="w-full h-full min-h-[380px] z-10" />
-
-            {/* Overlay Banner saat Titik Awal belum ditentukan ATAU Geometri Belum Terverifikasi */}
-            {!origin.trim() ? (
-              <div className="absolute inset-x-4 top-14 z-[450] bg-[#0B2540]/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-xl border border-white/20 flex items-center justify-between gap-3 animate-fade-in pointer-events-auto">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-400/30">
-                    <MapPin className="w-4 h-4 animate-bounce" />
-                  </div>
-                  <div className="text-left">
-                    <div className="text-xs font-bold leading-tight">Titik Awal Belum Dipilih</div>
-                    <div className="text-[11px] text-slate-300 leading-normal mt-0.5">
-                      Pilih lokasi di peta atau klik salah satu preset untuk melihat rute navigasi.
-                    </div>
+            {/* Banner Jadwal Penutupan (ringkas, hanya jika ada penutupan aktif) */}
+            {hasRoadScheduleData && roadSchedule && roadSchedule.is_active && (
+              <div className="mx-5 mb-2 p-2.5 rounded-lg bg-[#FDE7E5] border border-[#B81D1A]/20 text-[11px] text-[#0B1220] flex items-start gap-2 shrink-0">
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="min-w-0 leading-snug">
+                  <strong className="font-bold">Penutupan Badan Jalan AKTIF</strong>
+                  <div className="text-slate-700 truncate">
+                    {roadSchedule.active_stages.map((s) => s.nama_tahap).join(', ')}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickingMode('origin');
-                    setPickingNotice('📍 Klik lokasi pada peta untuk menentukan Titik Awal');
-                  }}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow cursor-pointer shrink-0 transition-colors"
-                >
-                  Pilih di Peta
-                </button>
-              </div>
-            ) : (!routes[selectedRouteIndex]?.geografis_terverifikasi ||
-              !routes[selectedRouteIndex]?.coordinates ||
-              routes[selectedRouteIndex]?.coordinates!.length < 2) && !isAnalyzing ? (
-              <div className="absolute inset-x-4 top-14 z-[450] bg-amber-500/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-xl border border-amber-300/80 flex items-center gap-3 animate-fade-in pointer-events-auto">
-                <AlertTriangle className="w-5 h-5 text-white shrink-0" />
-                <div className="text-left">
-                  <div className="text-xs font-bold leading-tight">Peta Rute Tidak Tersedia</div>
-                  <div className="text-[11px] text-amber-100 leading-normal mt-0.5">
-                    Rute belum terverifikasi terhadap data jalan nyata OpenStreetMap sehingga geometri garis tidak digambar.
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Mode Pemilihan Titik di Peta (Floating Guide Banner) */}
-            {pickingMode && (
-              <div className="absolute top-14 inset-x-3 z-[450] bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-2xl shadow-2xl border border-white/20 flex items-center justify-between gap-2 animate-bounce-subtle pointer-events-auto">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <span className={`w-2.5 h-2.5 rounded-full animate-ping shrink-0 ${pickingMode === 'origin' ? 'bg-emerald-400' : 'bg-indigo-400'}`} />
-                  <span className="leading-tight">
-                    {pickingMode === 'origin'
-                      ? '📍 Klik lokasi pada peta untuk menentukan Titik Awal (START A)'
-                      : '🏁 Klik lokasi pada peta untuk menentukan Titik Tujuan (FINISH B)'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickingMode(null);
-                    setPickingNotice(null);
-                  }}
-                  className="px-2 py-1 bg-white/15 hover:bg-white/25 text-white rounded-lg text-[11px] font-bold cursor-pointer transition-colors shrink-0"
-                >
-                  Batal
-                </button>
               </div>
             )}
 
-            {pickingNotice && !pickingMode && (
-              <div className="absolute top-14 inset-x-3 z-[450] bg-emerald-900/95 backdrop-blur-md text-emerald-100 px-3.5 py-2 rounded-xl shadow-xl border border-emerald-400/40 flex items-center justify-between gap-2 animate-fade-in pointer-events-auto">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{pickingNotice}</span>
+            {/* Daftar Rute (Scrollable) */}
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              {isAnalyzing && (
+                <div className="px-5 py-4 text-xs text-slate-600 flex items-center gap-2">
+                  <div className="w-3.5 h-3.5 border-2 border-[#0D7A5F] border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>Menghitung rute di jaringan jalan Lamongan...</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPickingNotice(null)}
-                  className="text-emerald-300 hover:text-white text-xs font-bold p-0.5 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
+              )}
 
-            {/* Floating Top Controls: Unified Responsive Bar (Badge Rute Aktif + Tombol Aksi) */}
-            <div className="absolute top-3 inset-x-3 z-[400] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              {/* Badge Rute Aktif */}
-              <div className="bg-slate-900/90 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/20 flex items-center gap-2 pointer-events-auto shrink-0 max-w-full">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{
-                    backgroundColor:
-                      selectedRouteIndex === 0 ? '#10B981' : selectedRouteIndex === 1 ? '#3B82F6' : '#F59E0B',
-                  }}
-                />
-                <span className="whitespace-nowrap">Rute Aktif: Prioritas {selectedRouteIndex + 1}</span>
-                <span className="text-[11px] text-amber-300 font-mono font-semibold whitespace-nowrap">
-                  ({routes[selectedRouteIndex]?.estimasi_waktu_menit} mnt • {routes[selectedRouteIndex]?.estimasi_jarak_km} km)
-                </span>
-              </div>
-
-              {/* Kontrol Navigasi & Simulasi */}
-              <div className="flex items-center gap-1.5 pointer-events-auto shrink-0">
-                <button
-                  onClick={handleFocusRoute}
-                  className="px-2.5 py-1.5 bg-white/95 hover:bg-white text-slate-800 text-xs font-bold rounded-xl shadow-lg border border-slate-200 flex items-center gap-1 transition-all cursor-pointer"
-                  title="Fokuskan tampilan ke rute terpilih"
-                >
-                  <LocateFixed className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="hidden sm:inline">Rute Penuh</span>
-                </button>
-                <button
-                  onClick={handleFocusProject}
-                  className={`px-2.5 py-1.5 bg-white/95 hover:bg-white ${
-                    !isClosureActive ? 'text-emerald-700' : 'text-rose-700'
-                  } text-xs font-bold rounded-xl shadow-lg border border-slate-200 flex items-center gap-1 transition-all cursor-pointer`}
-                  title={!isClosureActive ? "Zoom langsung ke lokasi proyek yang jalurnya terbuka" : "Zoom langsung ke titik proyek yang ditutup"}
-                >
-                  {!isClosureActive ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                  )}
-                  <span className="hidden sm:inline">{!isClosureActive ? 'Lokasi Proyek' : 'Zona Proyek'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Floating Bottom: Legend Peta (Kompak di sisi kiri tanpa menabrak kontrol zoom Leaflet) */}
-            <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl shadow-xl border border-slate-200/90 flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-slate-700 max-w-[calc(100%-80px)] pointer-events-auto">
-              <div className="flex items-center gap-1.5">
-                <span className={`w-3 h-3 rounded-full ${!isClosureActive ? 'bg-emerald-600' : 'bg-rose-600'} border border-white shadow-xs`}></span>
-                <span className="text-slate-800 font-bold">
-                  {!isClosureActive
-                    ? isProjectCompleted
-                      ? 'Jalur Dibuka (Selesai)'
-                      : 'Jalur Dibuka (Tidak Ada Penutupan)'
-                    : 'Area Ditutup'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-1.5 rounded-full bg-emerald-600"></span>
-                <span className="text-emerald-800 font-bold">1. Arteri Utama</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="text-blue-800 font-bold">2. Lingkar Bypass</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-1.5 rounded-full bg-amber-500"></span>
-                <span className="text-amber-800 font-bold">3. Pintas Motor</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── RIGHT: ROUTE GENERATOR FORM & 3 DETAILED CARDS (5 COLS) ── */}
-          <div
-            className={`lg:col-span-5 flex flex-col bg-white overflow-y-auto max-h-[60vh] lg:max-h-none ${
-              mobileTab === 'map' ? 'hidden lg:flex' : 'flex'
-            }`}
-          >
-            {/* Input Form Pencarian Arah */}
-            <form onSubmit={handleReanalyze} className="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3 shrink-0">
-              {/* ── BAGIAN INPUT TITIK AWAL & TUJUAN (LAYOUT SIMETRIS 2 KOLOM SEJAJAR) ── */}
-              <div className="grid grid-cols-2 gap-3 items-start">
-                {/* TITIK AWAL (ORIGIN) */}
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center justify-between gap-1 mb-1.5 min-h-[26px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 shadow-2xs" />
-                      <label className="text-[10.5px] font-extrabold text-slate-600 uppercase tracking-wide truncate">
-                        Titik Awal <span className="text-[9px] font-semibold text-slate-400 lowercase tracking-normal">(origin)</span>
-                      </label>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = pickingMode === 'origin' ? null : 'origin';
-                        setPickingMode(next);
-                        setPickingNotice(next ? '📍 Klik sembarang lokasi di peta untuk titik awal' : null);
-                      }}
-                      className={`shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
-                        pickingMode === 'origin'
-                          ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-400/40 animate-pulse'
-                          : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs'
-                      }`}
-                      title="Klik untuk memilih titik awal langsung di peta"
-                    >
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span>{pickingMode === 'origin' ? 'Merekam...' : 'Pilih di Peta'}</span>
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={origin}
-                      onChange={(e) => {
-                        setActiveSavedRouteId(null);
-                        setOrigin(e.target.value);
-                        setCustomOriginCoords(null);
-                      }}
-                      placeholder="Pilih lokasi di peta atau ketik titik awal..."
-                      className={`w-full h-9 px-3 text-xs border rounded-xl bg-white outline-none transition-all pr-14 ${
-                        pickingMode === 'origin'
-                          ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/15'
-                      }`}
-                    />
-                    {customOriginCoords && (
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-200 pointer-events-none" title="Koordinat dipilih dari peta">
-                        📍 Peta
-                      </span>
-                    )}
-                  </div>
-                  {/* Info Koordinat (dengan placeholder spacer agar seimbang jika kolom sebelah ada koordinat) */}
-                  {customOriginCoords ? (
-                    <div className="mt-1 flex items-center justify-between text-[9.5px] text-slate-500 font-mono bg-emerald-50/70 px-2 py-0.5 rounded-md border border-emerald-200/80">
-                      <span className="truncate">📍 {customOriginCoords[0].toFixed(5)}, {customOriginCoords[1].toFixed(5)}</span>
-                      <button
-                        type="button"
-                        onClick={() => setCustomOriginCoords(null)}
-                        className="text-slate-400 hover:text-red-500 text-[9px] font-sans ml-1 font-bold shrink-0 cursor-pointer"
-                        title="Reset koordinat manual"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  ) : customDestCoords ? (
-                    <div className="mt-1 h-[21px]" aria-hidden="true" />
-                  ) : null}
-                </div>
-
-                {/* TUJUAN (DESTINATION) */}
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center justify-between gap-1 mb-1.5 min-h-[26px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0 shadow-2xs" />
-                      <label className="text-[10.5px] font-extrabold text-slate-600 uppercase tracking-wide truncate">
-                        Tujuan <span className="text-[9px] font-semibold text-slate-400 lowercase tracking-normal">(destination)</span>
-                      </label>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = pickingMode === 'destination' ? null : 'destination';
-                        setPickingMode(next);
-                        setPickingNotice(next ? '🏁 Klik sembarang lokasi di peta untuk titik tujuan' : null);
-                      }}
-                      className={`shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
-                        pickingMode === 'destination'
-                          ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-400/40 animate-pulse'
-                          : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
-                      }`}
-                      title="Klik untuk memilih titik tujuan langsung di peta"
-                    >
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span>{pickingMode === 'destination' ? 'Merekam...' : 'Pilih di Peta'}</span>
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={destination}
-                      onChange={(e) => {
-                        setActiveSavedRouteId(null);
-                        setDestination(e.target.value);
-                        setCustomDestCoords(null);
-                      }}
-                      placeholder="Pilih lokasi di peta atau ketik tujuan..."
-                      className={`w-full h-9 px-3 text-xs border rounded-xl bg-white outline-none transition-all pr-14 ${
-                        pickingMode === 'destination'
-                          ? 'border-indigo-500 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/15'
-                      }`}
-                    />
-                    {customDestCoords && (
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded border border-indigo-200 pointer-events-none" title="Koordinat dipilih dari peta">
-                        🏁 Peta
-                      </span>
-                    )}
-                  </div>
-                  {/* Info Koordinat (dengan placeholder spacer agar seimbang jika kolom sebelah ada koordinat) */}
-                  {customDestCoords ? (
-                    <div className="mt-1 flex items-center justify-between text-[9.5px] text-slate-500 font-mono bg-indigo-50/70 px-2 py-0.5 rounded-md border border-indigo-200/80">
-                      <span className="truncate">🏁 {customDestCoords[0].toFixed(5)}, {customDestCoords[1].toFixed(5)}</span>
-                      <button
-                        type="button"
-                        onClick={() => setCustomDestCoords(null)}
-                        className="text-slate-400 hover:text-red-500 text-[9px] font-sans ml-1 font-bold shrink-0 cursor-pointer"
-                        title="Reset koordinat manual"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  ) : customOriginCoords ? (
-                    <div className="mt-1 h-[21px]" aria-hidden="true" />
-                  ) : null}
-                </div>
-              </div>
-
-              {/* ── BAR PEMILIHAN MODA TRANSPORTASI (GAYA GOOGLE MAPS NAVIGATION) ── */}
-              <div className="pt-2 pb-1.5 px-3 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Moda Transportasi:
-                  </span>
-                  {routes.length > 0 && (
-                    <span className="text-[10px] font-bold text-[#7C3AED] bg-violet-50 px-2 py-0.5 rounded-md border border-violet-100">
-                      {travelMode === 'car' ? '🚗 Mobil Pribadi' : travelMode === 'motorcycle' ? '🏍️ Sepeda Motor' : '🚶 Jalan Kaki'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {/* MODA 1: MOBIL (CAR) */}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTravelMode('car')}
-                    className={`py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer group ${
-                      travelMode === 'car'
-                        ? 'bg-sky-50 text-sky-900 border border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
-                        : 'bg-slate-50/70 hover:bg-slate-100 text-slate-600 border border-slate-200/70'
-                    }`}
-                    title="Moda Mobil (Roda Empat / Kendaraan Pribadi)"
-                  >
-                    <div className={`px-4 py-1 rounded-full flex items-center justify-center transition-all ${
-                      travelMode === 'car'
-                        ? 'bg-[#C2E7FF] text-[#001D35] shadow-2xs'
-                        : 'text-slate-600 group-hover:text-slate-900 group-hover:bg-slate-200/60'
-                    }`}>
-                      <CarFront className="w-4 h-4" />
-                    </div>
-                    <span className={`text-[11px] mt-1 tracking-tight transition-colors ${
-                      travelMode === 'car' ? 'font-black text-slate-900' : 'font-semibold text-slate-600'
-                    }`}>
-                      {routes.length > 0 ? `${travelModeEtas.car} mnt` : '—'}
-                    </span>
-                    <span className="text-[9.5px] font-medium text-slate-400 leading-none mt-0.5">
-                      Mobil
-                    </span>
-                  </button>
-
-                  {/* MODA 2: MOTOR (MOTORCYCLE) */}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTravelMode('motorcycle')}
-                    className={`py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer group ${
-                      travelMode === 'motorcycle'
-                        ? 'bg-sky-50 text-sky-900 border border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
-                        : 'bg-slate-50/70 hover:bg-slate-100 text-slate-600 border border-slate-200/70'
-                    }`}
-                    title="Moda Sepeda Motor (Roda Dua)"
-                  >
-                    <div className={`px-4 py-1 rounded-full flex items-center justify-center transition-all ${
-                      travelMode === 'motorcycle'
-                        ? 'bg-[#C2E7FF] text-[#001D35] shadow-2xs'
-                        : 'text-slate-600 group-hover:text-slate-900 group-hover:bg-slate-200/60'
-                    }`}>
-                      <Motorbike className="w-4 h-4" />
-                    </div>
-                    <span className={`text-[11px] mt-1 tracking-tight transition-colors ${
-                      travelMode === 'motorcycle' ? 'font-black text-slate-900' : 'font-semibold text-slate-600'
-                    }`}>
-                      {routes.length > 0 ? `${travelModeEtas.motorcycle} mnt` : '—'}
-                    </span>
-                    <span className="text-[9.5px] font-medium text-slate-400 leading-none mt-0.5">
-                      Motor
-                    </span>
-                  </button>
-
-                  {/* MODA 3: PEJALAN KAKI (WALKING) */}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTravelMode('walking')}
-                    className={`py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer group ${
-                      travelMode === 'walking'
-                        ? 'bg-sky-50 text-sky-900 border border-sky-300 ring-2 ring-sky-400/20 shadow-xs'
-                        : 'bg-slate-50/70 hover:bg-slate-100 text-slate-600 border border-slate-200/70'
-                    }`}
-                    title="Moda Pejalan Kaki (Jalan Kaki)"
-                  >
-                    <div className={`px-4 py-1 rounded-full flex items-center justify-center transition-all ${
-                      travelMode === 'walking'
-                        ? 'bg-[#C2E7FF] text-[#001D35] shadow-2xs'
-                        : 'text-slate-600 group-hover:text-slate-900 group-hover:bg-slate-200/60'
-                    }`}>
-                      {/* Walking Person SVG Icon (Gaya Google Maps Navigation) */}
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        className="w-4 h-4"
-                        aria-hidden="true"
-                      >
-                        <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7z" />
-                      </svg>
-                    </div>
-                    <span className={`text-[11px] mt-1 tracking-tight transition-colors ${
-                      travelMode === 'walking' ? 'font-black text-slate-900' : 'font-semibold text-slate-600'
-                    }`}>
-                      {routes.length > 0 ? `${travelModeEtas.walking} mnt` : '—'}
-                    </span>
-                    <span className="text-[9.5px] font-medium text-slate-400 leading-none mt-0.5">
-                      Jalan Kaki
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Pilihan Cepat / Preset Chips & Tukar Titik */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Preset:</span>
-                  {routeCtx.presets.map((preset, pIdx) => (
-                    <button
-                      key={pIdx}
-                      type="button"
-                      onClick={() => handleApplyPreset(preset.origin, preset.destination)}
-                      className="px-2 py-0.5 text-[10px] font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg transition-colors cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSwapPoints}
-                  className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                  title="Tukar Titik Awal dan Titik Tujuan"
-                >
-                  <ArrowUpDown className="w-3 h-3 text-slate-500" />
-                  <span>Tukar A &amp; B</span>
-                </button>
-              </div>
-
-              {/* Status Bar & Tombol Submit */}
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <Radio className={`w-3 h-3 ${isAnalyzing ? 'text-amber-500 animate-pulse' : 'text-emerald-500'}`} />
-                  <span>
-                    {isAnalyzing
-                      ? 'Menghitung rute AI & geometri jalan...'
-                      : routes[selectedRouteIndex]?.geografis_terverifikasi
-                      ? 'Geometri Peta OSM Terverifikasi'
-                      : 'Rute Alternatif Siap'}
-                  </span>
-                </div>
-                <button
-                  type="submit"
-                  disabled={isAnalyzing}
-                  className="px-4 py-2 bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] hover:from-[#6D28D9] hover:to-[#4338CA] text-white font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-75 active:scale-97"
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Memproses...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Generate Ulang Rute</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-
-            {/* Top Progress Shimmer Bar saat menganalisis */}
-            {isAnalyzing && (
-              <div className="h-1 w-full bg-slate-100 overflow-hidden shrink-0">
-                <div className="h-full bg-gradient-to-r from-violet-600 via-blue-500 to-emerald-400 animate-pulse w-full" />
-              </div>
-            )}
-
-            {/* List 3 Alternatif Rute Terstruktur */}
-            <div className="p-4 space-y-3.5 flex-1 overflow-y-auto">
               {!origin.trim() && !isAnalyzing && (
-                <div className="p-6 text-center bg-white rounded-2xl border border-dashed border-slate-300 flex flex-col items-center justify-center my-4">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 border border-emerald-100 shadow-xs">
-                    <MapPin className="w-6 h-6 animate-pulse" />
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-800 mb-1">Titik Awal Belum Dipilih</h4>
-                  <p className="text-[11px] text-slate-500 max-w-xs mb-3.5 leading-relaxed">
-                    Tentukan lokasi asal keberangkatan Anda langsung di peta atau pilih tombol preset rute di atas.
+                <div className="px-5 py-6 text-center space-y-2.5">
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Pilih titik awal pada peta atau klik salah satu <strong>Rute cepat</strong> di atas.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setPickingMode('origin');
-                      setPickingNotice('📍 Klik lokasi pada peta untuk menentukan Titik Awal');
+                      setPickingNotice('Klik lokasi pada peta untuk menentukan Titik Awal');
                     }}
-                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#0D7A5F] hover:bg-[#09604B] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <MapPin className="w-3.5 h-3.5" />
                     <span>Pilih Titik Awal di Peta</span>
@@ -2532,296 +1857,83 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                 </div>
               )}
 
-              {isAnalyzing && (
-                <div className="p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center gap-2 text-xs text-indigo-900 font-semibold animate-pulse">
-                  <div className="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0" />
-                  <span>Sedang memproses rute AI dan geometri jalan OpenStreetMap...</span>
-                </div>
-              )}
-
-              {/* Prompt Simpan Sebagai Rute Rutin saat pertama kali menggunakan */}
-              {savedRoutes.length === 0 && !hasDismissedRoutinePrompt && routes.length > 0 && !isAnalyzing && (
-                <div className="p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs animate-fade-in">
-                  <div className="flex items-start gap-2.5">
-                    <div className="p-1.5 bg-amber-500 text-white rounded-lg shrink-0 mt-0.5 shadow-2xs">
-                      <Bookmark className="w-4 h-4 fill-current" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-amber-950">
-                        Sering Melintasi Rute Ini? Simpan Sebagai Rute Rutin?
-                      </h4>
-                      <p className="text-[11px] text-amber-800 leading-snug">
-                        Simpan sebagai rute rutin Anda (maksimal 3 rute) agar CivicTrack otomatis mendeteksi dan memberi peringatan dini jika ada proyek jalan yang beririsan (&le; 100m).
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setHasDismissedRoutinePrompt(true)}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:text-amber-950 cursor-pointer"
-                    >
-                      Nanti Saja
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveCurrentRoute()}
-                      disabled={isSavingRoute}
-                      className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold rounded-xl shadow-xs transition-all flex items-center gap-1 cursor-pointer"
-                    >
-                      <Bookmark className="w-3 h-3 fill-current" />
-                      <span>Simpan Rute Ini</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {routes.map((r, idx) => {
                 const isSelected = selectedRouteIndex === idx;
-                const isUtama = idx === 0;
-                const isKedua = idx === 1;
-
+                const accent = routeAccentColor(idx);
                 return (
-                  <div
-                    key={idx}
-                    onClick={() => {
-                      setSelectedRouteIndex(idx);
-                      if (window.innerWidth < 1024) {
-                        setMobileTab('map');
-                      }
-                    }}
-                    className={`border-2 rounded-2xl p-4 transition-all cursor-pointer relative ${
-                      isSelected
-                        ? isUtama
-                          ? 'border-emerald-500 bg-emerald-50/70 shadow-md ring-2 ring-emerald-500/20'
-                          : isKedua
-                          ? 'border-blue-500 bg-blue-50/70 shadow-md ring-2 ring-blue-500/20'
-                          : 'border-amber-500 bg-amber-50/70 shadow-md ring-2 ring-amber-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
-                    }`}
-                  >
-                    {/* Priority Tag & ETA */}
-                    <div className="flex items-center justify-between mb-2">
+                  <div key={idx} className="group">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRouteIndex(idx);
+                        if (window.innerWidth < 1024) setMobileTab('map');
+                      }}
+                      className={`w-full text-left px-5 py-3.5 flex items-center justify-between gap-3 transition-colors cursor-pointer relative ${
+                        isSelected ? routeSelectedBg(idx) : 'bg-white hover:bg-slate-50'
+                      }`}
+                    >
                       <span
-                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full text-white uppercase tracking-wider flex items-center gap-1 ${
-                          isUtama ? 'bg-emerald-600' : isKedua ? 'bg-blue-600' : 'bg-amber-600'
-                        }`}
-                      >
-                        {isUtama ? <ShieldCheck className="w-3 h-3" /> : <Navigation className="w-3 h-3" />}
-                        Prioritas {idx + 1}: {isUtama ? 'Rekomendasi Utama' : isKedua ? 'Jalur Lingkar' : 'Jalur Pintas'}
-                      </span>
-
-                      <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 bg-white/90 px-2 py-0.5 rounded-lg border border-slate-200">
-                        <Clock className="w-3.5 h-3.5 text-blue-600" />
-                        <span>{r.estimasi_waktu_menit} Menit</span>
-                        <span className="text-slate-400">•</span>
-                        <span className="text-slate-600">{r.estimasi_jarak_km} km</span>
-                      </span>
-                    </div>
-
-                    {/* Route Title */}
-                    <h4 className="text-xs font-bold text-slate-900 leading-snug flex items-start gap-1.5">
-                      <span
-                        className="w-2 h-2 rounded-full mt-1 shrink-0"
-                        style={{ backgroundColor: isUtama ? '#059669' : isKedua ? '#2563EB' : '#D97706' }}
+                        className="absolute left-0 top-2 bottom-2 w-[3.5px] rounded-r-full"
+                        style={{ backgroundColor: accent }}
                       />
-                      <span>{r.nama_rute}</span>
-                    </h4>
-
-                    {/* Vehicle Eligibility Tag */}
-                    <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                      <div className="flex items-center gap-1.5">
-                        {idx === 2 ? <Bike className="w-3.5 h-3.5 text-amber-600 shrink-0" /> : <Car className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
-                        <span>{r.vehicle_type || 'Semua Kendaraan'}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {r.geografis_terverifikasi ? (
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md flex items-center gap-1">
-                            <ShieldCheck className="w-2.5 h-2.5 text-emerald-600" />
-                            Terverifikasi Peta OSM
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {/* Waypoints Sequence Breadcrumbs */}
-                    {r.waypoints && r.waypoints.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-slate-200/70">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                          Simpang Jalur Terlewati:
-                        </span>
-                        <div className="flex flex-wrap items-center gap-y-1.5 gap-x-1.5">
-                          {r.waypoints.map((wp, wIdx) => (
-                            <span key={wIdx} className="inline-flex items-center gap-1">
-                              {wIdx > 0 && (
-                                <ArrowRight className="w-2.5 h-2.5 text-slate-400 shrink-0 select-none" />
-                              )}
-                              <span className="bg-white text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
-                                {wp}
-                              </span>
-                            </span>
-                          ))}
+                      <div className="min-w-0 pl-1">
+                        <div className="text-sm font-bold text-slate-900 leading-snug truncate">
+                          {routeDisplayTitle(r, idx)}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-0.5 truncate">
+                          {routeDisplaySubtitle(r, idx)}
                         </div>
                       </div>
-                    )}
-
-                    {/* AI Justification */}
-                    <div className="text-[11px] text-[#525C6D] mt-2.5 leading-relaxed bg-[#FCFCFE] p-2.5 rounded-xl border border-[rgba(11,18,32,0.08)]">
-                      <p>{r.alasan_rekomendasi}</p>
-                      <span className="inline-block mt-1 text-[10px] font-medium text-[#525C6D]">
-                        Disusun AI • Berdasarkan jaringan jalan OSM
-                      </span>
-                    </div>
-
-                    {/* Panduan Navigasi & Petunjuk Arah Langkah-demi-Langkah */}
-                    {r.petunjuk_langkah && r.petunjuk_langkah.length > 0 && isSelected && (
-                      <div className="mt-3 pt-3 border-t border-slate-200/80">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                          <span className="text-[10px] font-black text-slate-700 uppercase tracking-wider flex items-center gap-1">
-                            <Compass className="w-3.5 h-3.5 text-[#7C3AED]" />
-                            Panduan Arah & Petunjuk Navigasi:
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCopyDirections(r, idx);
-                              }}
-                              className="px-2 py-1 text-[10px] font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
-                              title="Salin langkah navigasi rute ini"
-                            >
-                              {copiedRouteIndex === idx ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-600" />
-                                  <span className="text-emerald-700">Tersalin!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3" />
-                                  <span>Salin</span>
-                                </>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSaveCurrentRoute();
-                              }}
-                              disabled={isSavingRoute}
-                              className={`px-2.5 py-1 text-[10px] font-bold rounded-lg flex items-center gap-1 shadow-2xs transition-all cursor-pointer border ${
-                                isCurrentRouteSaved
-                                  ? 'bg-amber-100 text-amber-900 border-amber-300'
-                                  : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-                              }`}
-                              title="Simpan rute ini ke Rute Harian Saya (maksimal 3 rute)"
-                            >
-                              <Bookmark className={`w-3 h-3 ${isCurrentRouteSaved ? 'fill-amber-600 text-amber-700' : 'text-slate-600'}`} />
-                              <span>{isCurrentRouteSaved ? 'Tersimpan' : 'Simpan Rute'}</span>
-                            </button>
-                            <a
-                              href={getGoogleMapsDirUrl(
-                                origin,
-                                destination,
-                                originCoords,
-                                destCoords,
-                                travelMode === 'motorcycle' ? 'two-wheeler' : travelMode === 'walking' ? 'walking' : 'driving'
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="px-2.5 py-1 text-[10px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
-                              title="Buka rute ini di Google Maps"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Google Maps</span>
-                            </a>
-                          </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="text-sm font-extrabold text-slate-900">
+                          {r.estimasi_waktu_menit} mnt
                         </div>
-
-                        {/* Banner status apakah rute memotong area proyek atau bebas hambatan */}
-                        {isProjectCompleted ? (
-                          <div className="mb-2 p-2 bg-emerald-50/90 border border-emerald-300 rounded-xl flex items-start gap-1.5 text-[10px] text-emerald-900 leading-snug">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Proyek Telah Selesai (100%):</strong> Jalur pada <strong>{currentName}</strong> telah rampung dan dibuka normal untuk seluruh kendaraan tanpa penutupan jalan.
-                            </span>
-                          </div>
-                        ) : !isClosureActive ? (
-                          <div className="mb-2 p-2 bg-emerald-50/90 border border-emerald-300 rounded-xl flex items-start gap-1.5 text-[10px] text-emerald-900 leading-snug">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Tidak Ada Penutupan Badan Jalan:</strong> Jalur pada <strong>{currentName}</strong> terbuka normal saat ini
-                              {roadSchedule?.is_upcoming && roadSchedule.next_stage
-                                ? ` — jadwal badan jalan berikutnya: ${roadSchedule.next_stage.nama_tahap} (${formatFullDateJakarta(roadSchedule.next_stage.tanggal_rencana_mulai, 'tanggal belum ditetapkan')}).`
-                                : '.'}
-                            </span>
-                          </div>
-                        ) : isRouteCrossingClosure ? (
-                          <div className="mb-2 p-2 bg-amber-50/90 border border-amber-300 rounded-xl flex items-start gap-1.5 text-[10px] text-amber-900 leading-snug">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Rekayasa Pengalihan:</strong> Rute ini disesuaikan untuk membelok mengitari zona tertutup proyek <strong>{currentName}</strong> ({currentProj?.progres_persen ?? 0}% belum selesai).
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="mb-2 p-2 bg-emerald-50/90 border border-emerald-300 rounded-xl flex items-start gap-1.5 text-[10px] text-emerald-900 leading-snug">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Jalur Lancar &amp; Bebas Proyek:</strong> Perjalanan dari <strong>{origin}</strong> ke <strong>{destination}</strong> tidak melintasi penutupan proyek <strong>{currentName}</strong>.
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Daftar 5 Langkah Navigasi */}
-                        <div className="space-y-1.5 bg-slate-50/90 p-2.5 rounded-xl border border-slate-200/90">
-                          {r.petunjuk_langkah.map((step) => (
-                            <div key={step.nomor} className="flex items-start gap-2 text-xs text-slate-700">
-                              <span
-                                className={`w-4 h-4 rounded-full flex items-center justify-center font-black text-[9px] shrink-0 mt-0.5 text-white ${
-                                  step.tipe === 'start'
-                                    ? 'bg-emerald-600'
-                                    : step.tipe === 'finish'
-                                    ? 'bg-indigo-600'
-                                    : step.tipe === 'detour'
-                                    ? 'bg-amber-600'
-                                    : 'bg-slate-600'
-                                }`}
-                              >
-                                {step.nomor}
-                              </span>
-                              <div className="flex-1 leading-snug">
-                                <p className="font-semibold text-slate-800 text-[11px]">{step.instruksi}</p>
-                                {step.keterangan && (
-                                  <p className="text-[10px] text-slate-500 mt-0.5 italic">{step.keterangan}</p>
-                                )}
-                              </div>
-                              <span className="text-[9px] font-bold text-slate-500 shrink-0 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                                {step.jarak}
-                              </span>
-                            </div>
-                          ))}
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {String(r.estimasi_jarak_km).replace('.', ',')} km
                         </div>
                       </div>
-                    )}
+                    </button>
 
-                    {/* Disclaimer jika rute belum diverifikasi terhadap peta nyata */}
-                    {r.geografis_terverifikasi === false && (
-                      <div className="mt-2 p-2 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-1.5 text-[11px] text-amber-800 leading-tight">
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                        <span>Rute ini dihasilkan AI dan belum diverifikasi terhadap peta nyata — cek kondisi lapangan sebelum digunakan</span>
-                      </div>
-                    )}
-
-                    {/* Active indicator bar */}
+                    {/* Aksi ringkas saat rute dipilih */}
                     {isSelected && (
-                      <div className="mt-2.5 pt-1 flex items-center justify-between text-[11px] font-bold text-[#184C78]">
-                        <span className="flex items-center gap-1 text-emerald-700">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Rute Sedang Ditampilkan pada Peta
+                      <div className={`px-6 pb-3 pt-1 flex items-center justify-between gap-2 text-[11px] ${routeSelectedBg(idx)}`}>
+                        <span className="text-slate-600 truncate" title={r.nama_rute}>
+                          {r.nama_rute}
                         </span>
-                        <span className="text-[10px] text-blue-600 underline">Fokuskan Peta ➔</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSaveCurrentRoute();
+                            }}
+                            disabled={isSavingRoute}
+                            className={`px-2 py-1 rounded-md font-semibold inline-flex items-center gap-1 border transition-colors cursor-pointer ${
+                              isCurrentRouteSaved
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                            }`}
+                            title="Simpan rute ini ke Rute tersimpan"
+                          >
+                            <Bookmark className={`w-3 h-3 ${isCurrentRouteSaved ? 'fill-amber-600 text-amber-700' : ''}`} />
+                            <span>{isCurrentRouteSaved ? 'Tersimpan' : 'Simpan'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyDirections(r, idx);
+                            }}
+                            className="px-2 py-1 rounded-md font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                            title="Salin petunjuk arah"
+                          >
+                            {copiedRouteIndex === idx ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -2829,22 +1941,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               })}
             </div>
 
-            {/* ── BAGIAN SAMPING BAWAH: HUBUNGKAN KE GOOGLE MAPS ── */}
-            <div className="p-3.5 bg-gradient-to-r from-blue-50/95 via-sky-50/95 to-slate-50 border-t border-blue-200/80 sticky bottom-0 z-20 flex items-center justify-between gap-3 shadow-xs mt-auto">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#1A73E8] text-white flex items-center justify-center shrink-0 shadow-2xs">
-                  <Navigation className="w-4 h-4 fill-current" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[11.5px] font-bold text-slate-800 block truncate">
-                    Navigasi Google Maps
-                  </span>
-                  <span className="text-[10px] text-slate-500 block truncate">
-                    Buka rute pengalihan AI langsung di peta Google
-                  </span>
-                </div>
-              </div>
-
+            {/* Footer Sticky Kiri: Buka di Google Maps & Cari Ulang Rute */}
+            <div className="p-4 pt-3 border-t border-slate-100 bg-white space-y-2 shrink-0">
               <a
                 href={getGoogleMapsDirUrl(
                   origin,
@@ -2855,35 +1953,211 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 bg-[#1A73E8] hover:bg-[#1557b0] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition-all shrink-0 cursor-pointer"
-                title="Buka rute rekomendasi AI ini di Google Maps"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#1D63D8] hover:bg-[#1751B5] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
               >
-                <span>Buka Google Maps</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Buka di Google Maps</span>
               </a>
+              <button
+                type="button"
+                onClick={() => fetchLiveRoutes(true)}
+                disabled={isAnalyzing}
+                className="w-full py-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 cursor-pointer disabled:opacity-50"
+              >
+                {isAnalyzing ? 'Memproses...' : 'Cari ulang rute'}
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* ── FOOTER ACTIONS ── */}
-        <div className="p-3 sm:p-4 border-t border-slate-200 bg-white flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-            <span className="truncate sm:whitespace-normal">Data Peta &amp; Geometri: OpenStreetMap contributors (Overpass API) • CivicTrack Grounding Engine</span>
-          </div>
+          {/* ── PANEL KANAN: PETA INTERAKTIF FULL-HEIGHT ── */}
+          <div className="flex-1 relative min-h-[340px] lg:min-h-0 bg-[#E8EEF3]">
+            <div ref={mapContainerRef} className="w-full h-full min-h-[340px] z-10" />
 
-          <div className="flex items-center gap-2 justify-end">
-            <button
-              onClick={onClose}
-              className="w-full sm:w-auto px-5 py-2 sm:py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer text-center"
-            >
-              Tutup Jendela
-            </button>
+            {/* Floating Top-Left: Kartu Info Proyek */}
+            <div className="absolute top-3.5 left-3.5 z-[400] max-w-[260px] sm:max-w-[300px] bg-white rounded-xl shadow-md border border-slate-200/80 px-3.5 py-2.5 pointer-events-auto">
+              <div className="relative flex items-center gap-1">
+                <select
+                  value={currentProj?.id || ''}
+                  onChange={(e) => {
+                    const selectedId = Number(e.target.value);
+                    const found = selectableProjects.find((p) => p.id === selectedId);
+                    if (found) handleSelectProject(found);
+                  }}
+                  aria-label="Pilih Proyek Konstruksi Pemerintah"
+                  className="appearance-none bg-transparent pr-5 text-xs font-extrabold text-slate-900 outline-none cursor-pointer truncate max-w-[240px]"
+                >
+                  {selectableProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nama_proyek}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-0 pointer-events-none" />
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                Progres {currentProj?.progres_persen ?? 0}%
+              </div>
+              <div
+                className={`text-[11px] font-semibold mt-0.5 ${
+                  !isClosureActive ? 'text-[#0D7A5F]' : 'text-rose-600'
+                }`}
+              >
+                {!isClosureActive
+                  ? isProjectCompleted
+                    ? 'Proyek selesai, jalan dibuka'
+                    : 'Jalan dibuka, tidak ada penutupan'
+                  : 'Penutupan badan jalan aktif'}
+              </div>
+            </div>
+
+            {/* Floating Top-Right: Rute tersimpan (dengan icon simpan) + Tombol Tutup */}
+            <div className="absolute top-3.5 right-3.5 z-[400] flex items-center gap-2 pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => setShowSavedRoutesDrawer(!showSavedRoutesDrawer)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold shadow-md border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  showSavedRoutesDrawer
+                    ? 'bg-amber-400 text-slate-900 border-amber-300'
+                    : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200/80'
+                }`}
+                title="Lihat & kelola rute tersimpan Anda"
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${showSavedRoutesDrawer || savedRoutes.length > 0 ? 'fill-current' : ''}`} />
+                <span>Rute tersimpan ({savedRoutes.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 shadow-md flex items-center justify-center transition-colors cursor-pointer"
+                title="Tutup Modal"
+                aria-label="Tutup Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Toast Feedback Simpan Rute */}
+            {saveFeedback && (
+              <div className="absolute top-16 right-3.5 z-[460] bg-slate-900 text-white px-3.5 py-2 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{saveFeedback}</span>
+                <button
+                  type="button"
+                  onClick={() => setSaveFeedback(null)}
+                  className="text-slate-400 hover:text-white ml-1 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {/* Drawer Rute Tersimpan (mengambang di kanan atas di bawah tombol) */}
+            {showSavedRoutesDrawer && (
+              <div className="absolute top-16 right-3.5 z-[450] w-72 max-w-[calc(100%-1.75rem)] bg-white rounded-xl shadow-xl border border-slate-200 p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="font-bold text-slate-900 inline-flex items-center gap-1.5">
+                    <Bookmark className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                    <span>Rute tersimpan ({savedRoutes.length}/3)</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowSavedRoutesDrawer(false)}
+                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {savedRoutes.length === 0 ? (
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Belum ada rute tersimpan. Pilih salah satu rute lalu klik <strong>Simpan</strong> untuk memantau potensi proyek baru.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {savedRoutes.map((sr) => (
+                      <div key={sr.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                        <div className="font-bold text-slate-800 truncate">{sr.nama_rute}</div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-500">
+                          <span>{sr.jarak_km ? `${sr.jarak_km} km` : '-'} · {sr.estimasi_menit ? `${sr.estimasi_menit} mnt` : '-'}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedRoute(sr.id)}
+                            className="text-rose-600 hover:text-rose-800 cursor-pointer"
+                            title="Hapus rute tersimpan ini"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSavedRoute(sr)}
+                          className="w-full py-1 bg-[#0D7A5F] hover:bg-[#09604B] text-white text-[11px] font-bold rounded-md cursor-pointer"
+                        >
+                          Tampilkan di Peta
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Banner Mode Pilih Titik di Peta */}
+            {pickingMode && (
+              <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[450] bg-slate-900/95 text-white px-4 py-2 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2.5">
+                <span>
+                  {pickingMode === 'origin'
+                    ? 'Klik lokasi di peta untuk Titik Awal'
+                    : 'Klik lokasi di peta untuk Titik Tujuan'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickingMode(null);
+                    setPickingNotice(null);
+                  }}
+                  className="px-2 py-0.5 bg-white/15 hover:bg-white/25 rounded-md font-bold cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            )}
+
+            {pickingNotice && !pickingMode && (
+              <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[450] bg-emerald-900/95 text-emerald-50 px-4 py-2 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span>{pickingNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setPickingNotice(null)}
+                  className="text-emerald-200 hover:text-white ml-1 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {/* Floating Bottom-Right: Rute penuh & Lokasi proyek */}
+            <div className="absolute bottom-4 right-4 z-[400] flex items-center gap-2 pointer-events-auto">
+              <button
+                type="button"
+                onClick={handleFocusRoute}
+                className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl shadow-md border border-slate-200/80 transition-colors cursor-pointer"
+                title="Fokuskan tampilan ke rute terpilih"
+              >
+                Rute penuh
+              </button>
+              <button
+                type="button"
+                onClick={handleFocusProject}
+                className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-xl shadow-md border border-slate-200/80 transition-colors cursor-pointer"
+                title="Zoom ke lokasi proyek"
+              >
+                Lokasi proyek
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;

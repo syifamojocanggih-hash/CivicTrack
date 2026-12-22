@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AlertCircle, Check, ExternalLink, Loader2, Navigation, Search, X } from 'lucide-react';
+import { AlertCircle, Check, ExternalLink, Loader2, Navigation, Search, Send, Sparkles, X } from 'lucide-react';
 
 export interface RouteGeoPoint {
   lat: number;
@@ -126,6 +126,11 @@ export const LamonganRouteFinder: React.FC = () => {
   const [routeResponse, setRouteResponse] = useState<RouteSearchApiResponse | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [showDirections, setShowDirections] = useState(false);
+
+  // Assistant / LLM intent parser state (RAG + structured JSON extraction)
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiReply, setAiReply] = useState<string | null>(null);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -363,6 +368,41 @@ export const LamonganRouteFinder: React.FC = () => {
     }
   };
 
+  const executeRouteSearch = async (
+    oPoint: RouteGeoPoint,
+    dPoint: RouteGeoPoint,
+    targetVehicle: 'jalan_kaki' | 'motor' | 'mobil',
+    targetAvoidIds: number[]
+  ) => {
+    setIsRouting(true);
+    try {
+      const res = await fetch('/api/routes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          origin: oPoint,
+          destination: dPoint,
+          vehicle: targetVehicle,
+          avoid_project_ids: targetAvoidIds,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data?.detail || 'Gagal menghitung rute.');
+        setRouteResponse(null);
+        return;
+      }
+      setRouteResponse(data as RouteSearchApiResponse);
+      const firstRec = (data.routes || []).find((r: RouteOption) => r.is_recommended) || data.routes?.[0];
+      setSelectedRouteId(firstRec ? firstRec.id : null);
+    } catch {
+      setErrorMsg('Tidak dapat menghubungi server backend untuk menghitung rute.');
+      setRouteResponse(null);
+    } finally {
+      setIsRouting(false);
+    }
+  };
+
   const handleSearchRoutes = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -380,32 +420,68 @@ export const LamonganRouteFinder: React.FC = () => {
       if (!dPoint) return;
     }
 
-    setIsRouting(true);
+    await executeRouteSearch(oPoint, dPoint, vehicle, avoidProjectIds);
+  };
+
+  const handleAskAI = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const message = aiInput.trim();
+    if (message.length < 2) {
+      setAiReply('Ketik tujuan Anda, misalnya: "Dari Deket ke Turi naik motor".');
+      return;
+    }
+    setErrorMsg(null);
+    setShowDirections(false);
+    setAiLoading(true);
+    setAiReply(null);
+
     try {
-      const res = await fetch('/api/routes', {
+      const res = await fetch('/api/routes/parse-intent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          origin: oPoint,
-          destination: dPoint,
-          vehicle,
-          avoid_project_ids: avoidProjectIds,
-        }),
+        body: JSON.stringify({ message }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data?.detail || 'Gagal menghitung rute.');
-        setRouteResponse(null);
+        setAiReply(data?.detail || 'Asisten AI belum bisa memproses pesan saat ini.');
         return;
       }
-      setRouteResponse(data as RouteSearchApiResponse);
-      const firstRec = (data.routes || []).find((r: RouteOption) => r.is_recommended) || data.routes?.[0];
-      setSelectedRouteId(firstRec ? firstRec.id : null);
+
+      const nextVehicle: 'jalan_kaki' | 'motor' | 'mobil' =
+        data.vehicle === 'jalan_kaki' || data.vehicle === 'motor' || data.vehicle === 'mobil'
+          ? data.vehicle
+          : vehicle;
+      const nextAvoidIds: number[] = Array.isArray(data.avoid_project_ids)
+        ? data.avoid_project_ids
+        : avoidProjectIds;
+
+      if (data.vehicle) setVehicle(nextVehicle);
+      if (Array.isArray(data.avoid_project_ids) && data.avoid_project_ids.length > 0) {
+        setAvoidProjectIds(nextAvoidIds);
+      }
+      if (data.reply) setAiReply(data.reply);
+
+      let nextOriginPoint = originPoint;
+      let nextDestPoint = destPoint;
+
+      if (data.origin_query) {
+        setOriginQuery(data.origin_query);
+        setOriginPoint(null);
+        nextOriginPoint = await geocodeLocation(data.origin_query, 'origin');
+      }
+      if (data.destination_query) {
+        setDestQuery(data.destination_query);
+        setDestPoint(null);
+        nextDestPoint = await geocodeLocation(data.destination_query, 'dest');
+      }
+
+      if (nextOriginPoint && nextDestPoint && !data.needs_clarification) {
+        await executeRouteSearch(nextOriginPoint, nextDestPoint, nextVehicle, nextAvoidIds);
+      }
     } catch {
-      setErrorMsg('Tidak dapat menghubungi server backend untuk menghitung rute.');
-      setRouteResponse(null);
+      setAiReply('Gagal terhubung ke asisten AI backend. Silakan isi kolom Dari dan Ke langsung.');
     } finally {
-      setIsRouting(false);
+      setAiLoading(false);
     }
   };
 
@@ -677,12 +753,41 @@ export const LamonganRouteFinder: React.FC = () => {
           </div>
         )}
 
-        {/* Empty State */}
-        {!isRouting && !routeResponse && !errorMsg && (
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] p-4 text-xs text-[#64748B] text-center">
-            Masukkan titik <strong>Dari</strong> dan <strong>Ke</strong> di area Lamongan, lalu klik <strong>Cari rute</strong>.
+        {/* Kotak Chat / Tanya AI (pengganti empty state kosong) */}
+        <form
+          onSubmit={handleAskAI}
+          className="rounded-xl border border-dashed border-[#0B4A6F]/35 bg-[#F8FAFC] p-3.5 space-y-2.5"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B4A6F]">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Atau ceritakan mau ke mana (AI)</span>
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={aiInput}
+              onChange={(e) => setAiInput(e.target.value)}
+              placeholder='Misal: "Dari Deket ke Turi naik motor"'
+              disabled={aiLoading}
+              aria-label="Ceritakan tujuan perjalanan ke AI"
+              className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-lg text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={aiLoading || aiInput.trim().length < 2}
+              aria-label="Kirim pertanyaan rute ke AI"
+              className="px-3 py-2 rounded-lg bg-[#0B4A6F] hover:bg-[#083854] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>{aiLoading ? '...' : 'Kirim'}</span>
+            </button>
+          </div>
+          {aiReply && (
+            <div className="text-[11px] text-[#334155] bg-white border border-[#E2E8F0] rounded-lg px-2.5 py-2 leading-relaxed">
+              {aiReply}
+            </div>
+          )}
+        </form>
 
         {/* Daftar Rute (hanya rute yang benar-benar berbeda) */}
         {routeResponse && routeResponse.routes.length > 0 && (

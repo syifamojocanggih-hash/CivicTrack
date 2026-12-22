@@ -1,4 +1,6 @@
+import json
 import math
+import re
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import httpx
@@ -83,6 +85,20 @@ class RouteSearchResponse(BaseModel):
     routes: List[RouteOptionItem]
     projects: List[ProjectImpactItem]
     engine_status: Literal["ok", "partial"] = "ok"
+
+
+class RouteIntentRequest(BaseModel):
+    message: str = Field(..., min_length=2, max_length=500)
+
+
+class RouteIntentResponse(BaseModel):
+    origin_query: Optional[str] = None
+    destination_query: Optional[str] = None
+    vehicle: Optional[Literal["jalan_kaki", "motor", "mobil"]] = None
+    avoid_project_ids: List[int] = Field(default_factory=list)
+    needs_clarification: bool = False
+    reply: str
+    llm_used: bool = False
 
 
 def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -643,4 +659,176 @@ async def search_routes(payload: RouteSearchRequest, db: Session = Depends(get_d
         routes=options,
         projects=list(all_impacted_map.values()),
         engine_status="ok",
+    )
+
+
+def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
+    text = (raw_text or "").strip()
+    if not text:
+        return None
+    # Strip markdown code fences if present
+    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*```$", "", text)
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", text, flags=re.DOTALL)
+        if not match:
+            return None
+        try:
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else None
+        except json.JSONDecodeError:
+            return None
+
+
+@router.post("/routes/parse-intent", response_model=RouteIntentResponse)
+async def parse_route_intent(payload: RouteIntentRequest, db: Session = Depends(get_db)):
+    """
+    Memahami pesan bahasa alami pengguna (mis. 'mau ke Turi dari Deket naik motor')
+    menjadi struktur asal, tujuan, moda kendaraan, dan ID proyek yang ingin dihindari
+    menggunakan Groq LLM + konteks daftar proyek aktif (RAG ringan, tanpa training ulang).
+    """
+    message = payload.message.strip()
+    api_key = (settings.GROQ_API_KEY or "").strip()
+    if not api_key:
+        return RouteIntentResponse(
+            needs_clarification=True,
+            reply="Layanan AI sedang tidak dikonfigurasi. Silakan isi kolom Dari dan Ke secara langsung di atas.",
+            llm_used=False,
+        )
+
+    active_projects = (
+        db.query(Proyek)
+        .filter(Proyek.latitude.isnot(None), Proyek.longitude.isnot(None))
+        .order_by(Proyek.id.asc())
+        .limit(40)
+        .all()
+    )
+    proj_context = "\n".join(
+        f"- id={p.id}: {p.nama_proyek} (status={getattr(p.status, 'value', p.status)}, progres={p.progres_persen or 0}%)"
+        for p in active_projects
+    ) or "- (tidak ada proyek aktif)"
+
+    system_prompt = (
+        "Anda adalah asisten ekstraksi niat perjalanan untuk Kabupaten Lamongan, Jawa Timur. "
+        "Tugas Anda HANYA memahami obrolan pengguna menjadi objek JSON murni tanpa teks tambahan. "
+        "Format JSON wajib:\n"
+        "{\n"
+        '  "origin_query": string atau null,\n'
+        '  "destination_query": string atau null,\n'
+        '  "vehicle": "jalan_kaki" | "motor" | "mobil" | null,\n'
+        '  "avoid_project_ids": [integer ID dari daftar proyek],\n'
+        '  "needs_clarification": boolean,\n'
+        '  "reply": string (1 kalimat singkat bahasa Indonesia)\n'
+        "}\n"
+        "Aturan ketat:\n"
+        "- Jangan mengarang jarak, waktu tempuh, atau nama jalan rute.\n"
+        "- Kata setelah 'dari' / 'berangkat dari' / 'asal' adalah origin_query.\n"
+        "- Kata setelah 'ke' / 'menuju' / 'tujuan' adalah destination_query.\n"
+        "- Contoh urutan terbalik: 'mau ke Turi dari Modo' => origin_query='Modo', destination_query='Turi'.\n"
+        "- Jika origin_query dan destination_query SUDAH keduanya ada, set needs_clarification=false dan JANGAN bertanya preferensi kendaraan/hal lain. Cukup tulis reply dengan urutan jelas: 'Baik, saya carikan rute dari <origin> ke <destination>.'\n"
+        "- Jika hanya salah satu yang ada, isi yang diketahui saja dan set needs_clarification=true.\n"
+        "- Hanya masukkan avoid_project_ids jika pengguna memang menyebut/meminta menghindari proyek yang cocok dengan daftar.\n"
+        "- Jika pesan tidak jelas atau bukan soal rute, set needs_clarification=true dan tanyakan asal serta tujuan dengan ramah."
+    )
+
+    user_prompt = (
+        f"Daftar proyek di database:\n{proj_context}\n\n"
+        f"Pesan pengguna: \"{message}\"\n"
+        "Kembalikan JSON saja."
+    )
+
+    valid_ids = {p.id for p in active_projects}
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": settings.GROQ_MODEL,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 260,
+                },
+            )
+            if resp.status_code != 200:
+                return RouteIntentResponse(
+                    needs_clarification=True,
+                    reply="Asisten AI belum bisa memproses pesan saat ini. Silakan isi kolom Dari dan Ke langsung.",
+                    llm_used=False,
+                )
+            data = resp.json()
+            raw_content = (
+                ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            )
+    except Exception:
+        return RouteIntentResponse(
+            needs_clarification=True,
+            reply="Koneksi ke asisten AI sedang terganggu. Silakan isi kolom Dari dan Ke secara langsung.",
+            llm_used=False,
+        )
+
+    parsed = _extract_json_object(raw_content)
+    if not parsed:
+        return RouteIntentResponse(
+            needs_clarification=True,
+            reply="Maaf, saya belum menangkap titik asal dan tujuannya. Contoh: \"Dari Deket ke Turi naik motor\".",
+            llm_used=True,
+        )
+
+    origin_q = str(parsed.get("origin_query")).strip() if parsed.get("origin_query") else None
+    dest_q = str(parsed.get("destination_query")).strip() if parsed.get("destination_query") else None
+    raw_vehicle = str(parsed.get("vehicle") or "").strip().lower()
+    vehicle: Optional[Literal["jalan_kaki", "motor", "mobil"]] = (
+        raw_vehicle if raw_vehicle in {"jalan_kaki", "motor", "mobil"} else None  # type: ignore[assignment]
+    )
+    raw_avoid = parsed.get("avoid_project_ids")
+    avoid_ids: List[int] = []
+    if isinstance(raw_avoid, list):
+        for item in raw_avoid:
+            try:
+                pid = int(item)
+                if pid in valid_ids and pid not in avoid_ids:
+                    avoid_ids.append(pid)
+            except (TypeError, ValueError):
+                continue
+
+    # Jika asal & tujuan sudah sama-sama tertangkap, jangan blokir pencarian rute
+    # hanya karena pengguna belum menyebut jenis kendaraan (pakai default UI).
+    needs_clar = not origin_q or not dest_q
+    vehicle_label = (
+        "jalan kaki" if vehicle == "jalan_kaki" else vehicle
+    )
+    if not needs_clar:
+        if vehicle_label:
+            reply = f"Baik, saya carikan rute {vehicle_label} dari {origin_q} ke {dest_q}."
+        else:
+            reply = f"Baik, saya carikan rute dari {origin_q} ke {dest_q}."
+    else:
+        reply = str(parsed.get("reply") or "").strip()
+        if not reply:
+            if dest_q:
+                reply = f"Tujuan ke {dest_q} sudah saya catat. Mau berangkat dari mana?"
+            elif origin_q:
+                reply = f"Titik asal dari {origin_q} sudah saya catat. Mau menuju ke mana?"
+            else:
+                reply = "Boleh sebutkan lokasi asal dan tujuan Anda di area Lamongan?"
+
+    return RouteIntentResponse(
+        origin_query=origin_q,
+        destination_query=dest_q,
+        vehicle=vehicle,
+        avoid_project_ids=avoid_ids,
+        needs_clarification=needs_clar,
+        reply=reply,
+        llm_used=True,
     )

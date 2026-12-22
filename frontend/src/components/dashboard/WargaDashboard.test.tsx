@@ -293,26 +293,22 @@ describe('WargaDashboard', () => {
       />
     );
 
-    // Initial state: 5.0 / 5.0 and Sangat Memuaskan
+    // Initial state: 5.0 / 5.0
     expect(screen.getByText('5.0')).toBeInTheDocument();
-    expect(screen.getByText('Sangat Memuaskan')).toBeInTheDocument();
 
     // Find step button '1' for "Mutu & Kerapian Fisik" and click it
     const step1KualitasBtn = screen.getByTitle('Pilih nilai 1 untuk Mutu & Kerapian Fisik');
     fireEvent.click(step1KualitasBtn);
 
     // Average becomes (1 + 5 + 5) / 3 = 3.66... => 3.7 / 5.0
-    // Descriptor becomes 'Baik & Memuaskan'
     expect(screen.getByText('3.7')).toBeInTheDocument();
-    expect(screen.getByText('Baik & Memuaskan')).toBeInTheDocument();
 
     // Click overall star button for 2 stars
     const star2Btn = screen.getByTitle(/Beri rating 2 bintang/i);
     fireEvent.click(star2Btn);
 
-    // All parameters synchronize to 2 => average 2.0 / 5.0, Kurang Memuaskan
+    // All parameters synchronize to 2 => average 2.0 / 5.0
     expect(screen.getByText('2.0')).toBeInTheDocument();
-    expect(screen.getByText('Kurang Memuaskan')).toBeInTheDocument();
     expect(screen.getAllByText('2 / 5').length).toBeGreaterThanOrEqual(3);
   });
 

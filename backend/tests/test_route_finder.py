@@ -176,3 +176,62 @@ def test_routes_deket_to_turi_preserves_endpoints_and_factual_descriptions(clien
     assert "motor" in body["profile_note"].lower()
     assert "resmi" not in rec["description"].lower()
     assert "terverifikasi" not in rec["description"].lower()
+
+
+def test_parse_route_intent_extracts_origin_dest_vehicle_and_reply(client):
+    mock_groq_resp = AsyncMock()
+    mock_groq_resp.status_code = 200
+    mock_groq_resp.json = lambda: {
+        "choices": [
+            {
+                "message": {
+                    "content": '{"origin_query": "Deket", "destination_query": "Turi", "vehicle": "motor", "avoid_project_ids": [2], "needs_clarification": false, "reply": "Saya cari rute motor dari Deket ke Turi sambil menghindari proyek Deket."}'
+                }
+            }
+        ]
+    }
+
+    with patch("app.routers.route_finder.httpx.AsyncClient.post", return_value=mock_groq_resp), \
+         patch("app.routers.route_finder.settings.GROQ_API_KEY", "test-key"):
+        res = client.post(
+            "/api/routes/parse-intent",
+            json={"message": "mau ke Turi dari Deket naik motor menghindari proyek Deket"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["origin_query"] == "Deket"
+    assert body["destination_query"] == "Turi"
+    assert body["vehicle"] == "motor"
+    assert body["needs_clarification"] is False
+    assert body["llm_used"] is True
+    assert body["reply"] == "Baik, saya carikan rute motor dari Deket ke Turi."
+
+
+def test_parse_route_intent_reversed_order_does_not_block_without_vehicle(client):
+    """'mau ke turi dari modo' tanpa kendaraan tetap harus langsung jalan (needs_clarification=False)."""
+    mock_groq_resp = AsyncMock()
+    mock_groq_resp.status_code = 200
+    mock_groq_resp.json = lambda: {
+        "choices": [
+            {
+                "message": {
+                    "content": '{"origin_query": "Modo", "destination_query": "Turi", "vehicle": null, "avoid_project_ids": [], "needs_clarification": true, "reply": "Baik, Anda ingin menuju Turi dari Modo. Apakah ada preferensi kendaraan?"}'
+                }
+            }
+        ]
+    }
+
+    with patch("app.routers.route_finder.httpx.AsyncClient.post", return_value=mock_groq_resp), \
+         patch("app.routers.route_finder.settings.GROQ_API_KEY", "test-key"):
+        res = client.post(
+            "/api/routes/parse-intent",
+            json={"message": "mau ke turi dari modo"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["origin_query"] == "Modo"
+    assert body["destination_query"] == "Turi"
+    assert body["needs_clarification"] is False
+    assert body["reply"] == "Baik, saya carikan rute dari Modo ke Turi."

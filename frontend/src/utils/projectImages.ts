@@ -27,41 +27,23 @@ import { MOCK_DOKUMENTASI_PROYEK } from '../data/dashboardMockData';
  * dipetakan 1-ke-1 secara presisi mengunci ID proyek (1 sampai 35).
  */
 export const REAL_PROJECT_IMAGES: Record<number, string> = {
-  1: '/assets/projects/proj-01.jpg',
-  2: '/assets/projects/proj-02.jpg',
-  3: '/assets/projects/proj-03.jpg',
-  4: '/assets/projects/proj-04.jpg',
-  5: '/assets/projects/proj-05.jpg',
-  6: '/assets/projects/proj-06.jpg',
-  7: '/assets/projects/proj-07.jpg',
-  8: '/assets/projects/proj-08.jpg',
-  9: '/assets/projects/proj-09.jpg',
-  10: '/assets/projects/proj-10.jpg',
-  11: '/assets/projects/proj-11.jpg',
-  12: '/assets/projects/proj-12.jpg',
-  13: '/assets/projects/proj-13.jpg',
-  14: '/assets/projects/proj-14.jpg',
-  15: '/assets/projects/proj-15.jpg',
-  16: '/assets/projects/proj-16.jpg',
-  17: '/assets/projects/proj-17.jpg',
-  18: '/assets/projects/proj-18.jpg',
-  19: '/assets/projects/proj-19.jpg',
-  20: '/assets/projects/proj-20.jpg',
-  21: '/assets/projects/proj-21.jpg',
-  22: '/assets/projects/proj-22.jpg',
-  23: '/assets/projects/proj-23.jpg',
-  24: '/assets/projects/proj-24.jpg',
-  25: '/assets/projects/proj-25.jpg',
-  26: '/assets/projects/proj-26.jpg',
-  27: '/assets/projects/proj-27.jpg',
-  28: '/assets/projects/proj-28.jpg',
-  29: '/assets/projects/proj-29.jpg',
-  30: '/assets/projects/proj-30.jpg',
-  31: '/assets/projects/proj-31.jpg',
-  32: '/assets/projects/proj-32.jpg',
-  33: '/assets/projects/proj-33.jpg',
-  34: '/assets/projects/proj-34.jpg',
-  35: '/assets/projects/proj-35.jpg',
+  1: '/assets/projects/proj-01.jpg',  // Alun-Alun Lamongan
+  2: '/assets/projects/proj-02.jpg',  // Jalan Poros Deket
+  3: '/assets/projects/proj-04.jpg',  // Flyover Babat
+  4: '/assets/projects/proj-05.jpg',  // Sukodadi - Karanggeneng
+  5: '/assets/projects/proj-06.jpg',  // Pucuk - Babat
+  6: '/assets/projects/proj-07.jpg',  // Tambak Sekaran
+  7: '/assets/projects/proj-11.jpg',  // Bengawan Jero Kalitengah
+  8: '/assets/projects/proj-12.jpg',  // Lele Turi
+  9: '/assets/projects/proj-13.jpg',  // Glagah - Gresik
+  10: '/assets/projects/proj-14.jpg', // Pompa Karangbinangun
+  11: '/assets/projects/proj-15.jpg', // PPN Brondong
+  12: '/assets/projects/proj-16.jpg', // Akses WBL & Sunan Drajat
+  13: '/assets/projects/proj-17.jpg', // Jagung Solokuro
+  14: '/assets/projects/proj-18.jpg', // Waduk Gondang Sugio
+  15: '/assets/projects/proj-19.jpg', // Tanggul Kedungpring
+  16: '/assets/projects/proj-21.jpg', // Puskesmas Ngimbang
+  17: '/assets/projects/proj-26.jpg', // Embung Lopang Kembangbahu
 };
 
 /**
@@ -101,31 +83,31 @@ export const PROJECT_LOCATION_REFERENCES: Record<number, ProjectLocationReferenc
     summary: 'Foto spot di alun-alun (2022)',
     url: 'https://www.detik.com/jatim/wisata/d-6482687/7-tempat-wisata-di-alun-alun-lamongan-bikin-budget-hemat-lho',
   },
-  5: {
+  4: {
     matchType: 'cocok',
     sourceLabel: 'JatimTIMES',
     summary: 'Persiapan cor Jalan Pucangro (2022)',
     url: 'https://jatimtimes.com/amp/baca/269021/20220704/171700/privacy',
   },
-  11: {
+  7: {
     matchType: 'cocok',
     sourceLabel: 'Suara Surabaya',
     summary: 'Banjir di Kalitengah, bukan tanggulnya',
     url: 'https://www.suarasurabaya.net/kelanakota/2026/luapan-sungai-bengawan-jero-lamongan-meluas-ribuan-rumah-terendam-banjir/',
   },
-  14: {
+  10: {
     matchType: 'cocok',
     sourceLabel: 'JatimTIMES',
     summary: 'Pompa Pintu Air Kuro',
     url: 'https://jatimtimes.com/amp/baca/304503/20240122/201400/privacy',
   },
-  18: {
+  14: {
     matchType: 'cocok',
     sourceLabel: 'detikJatim',
     summary: 'Foto Waduk Gondang',
     url: 'https://www.detik.com/jatim/budaya/d-5935952/waduk-gondang-dan-misteri-sungai-yang-hilang-di-lamongan',
   },
-  26: {
+  17: {
     matchType: 'cocok',
     sourceLabel: 'TIMES Indonesia',
     summary: 'Embung sebelum dinormalisasi',
@@ -139,49 +121,49 @@ export const PROJECT_LOCATION_REFERENCES: Record<number, ProjectLocationReferenc
     summary: 'Jalan Lingkar Utara, berawal dari Deket',
     url: 'https://www.detik.com/jatim/berita/d-7722607/ini-progres-pengerjaan-jalan-lingkar-utara-lamongan',
   },
-  4: {
+  3: {
     matchType: 'mendekati',
     sourceLabel: 'ANTARA',
     summary: 'Jalan Lingkar Selatan Babat, bukan flyover',
     url: 'https://jatim.antaranews.com/berita/1065777/bupati-lamongan-sebut-jls-babat-diproyeksikan-tingkatkan-ekonomi',
   },
-  6: {
+  5: {
     matchType: 'mendekati',
     sourceLabel: 'GridOto',
     summary: 'Perbaikan Jembatan Plaosan, jalan Babat–Lamongan',
     url: 'https://www.gridoto.com/read/223683220/ada-perbaikan-jalan-satlantas-polres-lamongan-berlakukan-rekayasa-lalu-lintas-hingga-maret-2023',
   },
-  7: {
+  6: {
     matchType: 'mendekati',
     sourceLabel: 'TIMES Indonesia',
     summary: 'Penertiban tambak liar di Rawa Sekaran',
     url: 'https://timesindonesia.co.id/peristiwa-daerah/509027/satgasus-tertibkan-tambak-liar-di-rawa-lamongan',
   },
-  12: {
+  8: {
     matchType: 'mendekati',
     sourceLabel: 'Jurnal Unram',
     summary: 'Jurnal budidaya lele di Tambakploso, Turi',
     url: 'https://journal.unram.ac.id/index.php/jppi/article/view/11323',
   },
-  13: {
+  9: {
     matchType: 'mendekati',
     sourceLabel: 'beritajatim',
     summary: 'Jalan rusak di Desa Soko, Glagah',
     url: 'https://beritajatim.com/?p=777281',
   },
-  16: {
+  12: {
     matchType: 'mendekati',
     sourceLabel: 'TIMES Indonesia',
     summary: 'Kompleks makam Sunan Drajat, bukan jalannya',
     url: 'https://timesindonesia.co.id/peristiwa-daerah/427888/revitalisasi-tuntas-komplek-wisata-religi-sunan-drajat-tawarkan-kenyamanan',
   },
-  19: {
+  15: {
     matchType: 'mendekati',
     sourceLabel: 'beritajatim',
     summary: 'Luapan saluran Waduk Prijetan',
     url: 'https://beritajatim.com/saluran-air-waduk-prijetan-meluap-3-desa-di-kedungpring-lamongan-tergenang-banjir',
   },
-  21: {
+  16: {
     matchType: 'mendekati',
     sourceLabel: 'beritajatim',
     summary: 'RSUD Ngimbang, fasilitas yang berbeda',

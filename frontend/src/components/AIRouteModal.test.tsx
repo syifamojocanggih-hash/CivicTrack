@@ -141,28 +141,25 @@ describe('AIRouteModal', () => {
     );
 
     // Header title
-    expect(screen.getByText(/Visualisasi & Generator Rute Alternatif Cerdas/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rute alternatif/i)).toBeInTheDocument();
 
     // Default origin is empty, prompting user to pick location
-    expect(screen.getAllByText(/Titik Awal Belum Dipilih/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /Pilih Titik Awal di Peta/i }).length).toBeGreaterThanOrEqual(1);
 
     // Select preset to generate routes
     const presetBtn = screen.getByRole('button', { name: /Alun-Alun ➔ Stasiun/i });
     await user.click(presetBtn);
 
-    // Route cards
+    // Route list rows matching mockup
     await waitFor(() => {
-      expect(screen.getByText(/Prioritas 1: Rekomendasi Utama/i)).toBeInTheDocument();
-      expect(screen.getByText(/Prioritas 2: Jalur Lingkar/i)).toBeInTheDocument();
-      expect(screen.getByText(/Prioritas 3: Jalur Pintas/i)).toBeInTheDocument();
+      expect(screen.getByText(/Arteri utama/i)).toBeInTheDocument();
+      expect(screen.getByText(/Pintas motor/i)).toBeInTheDocument();
+      expect(screen.getByText(/Lingkar bypass/i)).toBeInTheDocument();
     });
 
-    // Badge Terverifikasi Peta OSM should be visible
-    const verifiedBadges = await screen.findAllByText(/Terverifikasi Peta OSM/i);
-    expect(verifiedBadges.length).toBeGreaterThan(0);
-
-    // "Peta Rute Tidak Tersedia" banner should NOT be displayed when valid coordinates exist
-    expect(screen.queryByText(/Peta Rute Tidak Tersedia/i)).not.toBeInTheDocument();
+    // Bottom Google Maps & retry buttons
+    expect(screen.getByRole('link', { name: /Buka di Google Maps/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Cari ulang rute/i })).toBeInTheDocument();
   });
 
   it('allows clicking presets to change origin and destination', async () => {
@@ -315,16 +312,15 @@ describe('AIRouteModal', () => {
     );
 
     // Verify "Pilih di Peta" buttons exist
-    const pickButtons = screen.getAllByRole('button', { name: /Pilih di Peta/i });
+    const pickButtons = screen.getAllByRole('button', { name: /Pilih titik (awal|tujuan) di peta/i });
     expect(pickButtons.length).toBeGreaterThanOrEqual(2);
 
-    // Clicking Origin "Pilih di Peta" activates recording mode
+    // Clicking Origin pin button activates map picking banner
     await user.click(pickButtons[0]);
-    expect(screen.getByText(/Merekam.../i)).toBeInTheDocument();
-    expect(screen.getByText(/Klik lokasi pada peta untuk menentukan Titik Awal/i)).toBeInTheDocument();
+    expect(screen.getByText(/Klik lokasi di peta untuk Titik Awal/i)).toBeInTheDocument();
 
     // Verify "Tukar A & B" button exists and swaps origin & destination
-    const swapBtn = screen.getByRole('button', { name: /Tukar A & B/i });
+    const swapBtn = screen.getByRole('button', { name: /Tukar A dan B/i });
     expect(swapBtn).toBeInTheDocument();
     await user.click(swapBtn);
     expect(screen.getByText(/Titik awal dan tujuan berhasil ditukar!/i)).toBeInTheDocument();
@@ -415,7 +411,7 @@ describe('AIRouteModal', () => {
     expect(doesRouteIntersectClosure(detourRoute, closureCenter, 280)).toBe(false);
   });
 
-  it('renders interactive Google Maps style transport mode selector with Mobil, Motor, and Jalan Kaki', async () => {
+  it('renders transport mode tabs in order Jalan kaki, Motor, Mobil', async () => {
     const user = userEvent.setup();
     render(
       <AIRouteModal
@@ -432,35 +428,28 @@ describe('AIRouteModal', () => {
       />
     );
 
-    // Initial placeholder state (no points selected yet)
-    expect(screen.getByText(/Moda Transportasi:/i)).toBeInTheDocument();
-    const carBtn = screen.getByRole('button', { name: /Mobil/i });
-    const motorBtn = screen.getByRole('button', { name: /Motor/i });
-    const walkBtn = screen.getByRole('button', { name: /Jalan Kaki/i });
+    const walkBtn = screen.getByRole('button', { name: /^Jalan kaki$/i });
+    const motorBtn = screen.getByRole('button', { name: /^Motor$/i });
+    const carBtn = screen.getByRole('button', { name: /^Mobil$/i });
 
-    expect(carBtn).toBeInTheDocument();
-    expect(motorBtn).toBeInTheDocument();
     expect(walkBtn).toBeInTheDocument();
+    expect(motorBtn).toBeInTheDocument();
+    expect(carBtn).toBeInTheDocument();
 
-    // Verify placeholder '—' appears when routes are not generated yet
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+    // Verify DOM order: Jalan kaki -> Motor -> Mobil
+    expect(walkBtn.compareDocumentPosition(motorBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(motorBtn.compareDocumentPosition(carBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Apply a preset to load routes
     const presetBtn = screen.getByRole('button', { name: /Alun-Alun ➔ Stasiun/i });
     await user.click(presetBtn);
 
-    // After routes are generated, ETAs should be displayed (e.g. containing 'mnt')
     await waitFor(() => {
       expect(screen.getAllByText(/\d+\s*mnt/i).length).toBeGreaterThan(0);
     });
 
-    // Test switching to Motorcycle
-    await user.click(motorBtn);
-    expect(screen.getByText(/🏍️ Sepeda Motor/i)).toBeInTheDocument();
-
-    // Test switching to Walking
+    await user.click(carBtn);
     await user.click(walkBtn);
-    expect(screen.getByText(/🚶 Jalan Kaki/i)).toBeInTheDocument();
   });
 
   it('correctly displays open road UI and does NOT show "JALAN DITUTUP" for 100% completed projects', async () => {
@@ -482,14 +471,10 @@ describe('AIRouteModal', () => {
       />
     );
 
-    // Verify header indicates completed status with road opened
-    expect(screen.getByText(/telah rampung \(100% Selesai\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Akses jalan telah dibuka normal/i)).toBeInTheDocument();
-
-    // Verify map legend & button reflect completed status
-    expect(screen.getByText(/Jalur Dibuka \(Selesai\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Lokasi Proyek/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
+    // Floating project card indicates completed status
+    expect(screen.getByText(/Progres 100%/i)).toBeInTheDocument();
+    expect(screen.getByText(/Proyek selesai, jalan dibuka/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lokasi proyek/i })).toBeInTheDocument();
 
     // Verify Leaflet divIcon call rendered JALUR DIBUKA rather than JALAN DITUTUP for main project
     const divIconCalls = (L.divIcon as any).mock.calls;
@@ -522,10 +507,8 @@ describe('AIRouteModal', () => {
       />
     );
 
-    // Verify legend and button reflect ongoing construction zone
-    expect(screen.getByText(/Area Ditutup/i)).toBeInTheDocument();
-    expect(screen.getByText(/Zona Proyek/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Jalur Dibuka \(Selesai\)/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Progres 45%/i)).toBeInTheDocument();
+    expect(screen.getByText(/Penutupan badan jalan aktif/i)).toBeInTheDocument();
 
     // Verify Leaflet divIcon call rendered JALAN DITUTUP
     const divIconCalls = (L.divIcon as any).mock.calls;
@@ -553,11 +536,11 @@ describe('AIRouteModal', () => {
       />
     );
 
-    const savedRoutesBtn = screen.getByRole('button', { name: /Rute Harian/i });
+    const savedRoutesBtn = screen.getByRole('button', { name: /Rute tersimpan/i });
     expect(savedRoutesBtn).toBeInTheDocument();
 
     await user.click(savedRoutesBtn);
-    expect(screen.getByText(/Early Warning Aktif/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rute tersimpan \(0\/3\)/i)).toBeInTheDocument();
   });
 
   it('connects to map directly with initialSavedRoute and does not require re-input', async () => {
@@ -582,19 +565,15 @@ describe('AIRouteModal', () => {
       />
     );
 
-    // Verify inputs are pre-filled directly without requiring manual re-input
-    const originInput = screen.getByPlaceholderText(/Pilih lokasi di peta atau ketik titik awal.../i) as HTMLInputElement;
-    const destInput = screen.getByPlaceholderText(/Pilih lokasi di peta atau ketik tujuan.../i) as HTMLInputElement;
+    const originInput = screen.getByPlaceholderText(/Pilih titik awal.../i) as HTMLInputElement;
+    const destInput = screen.getByPlaceholderText(/Pilih tujuan.../i) as HTMLInputElement;
 
     expect(originInput.value).toBe('Alun-Alun Lamongan');
     expect(destInput.value).toBe('Jalan Veteran');
 
-    // Verify custom route is rendered in the cards
-    expect(screen.getByText('Rute Kantor - Rumah Lamongan')).toBeInTheDocument();
-
-    // Verify route controls and Google Maps links are available
-    expect(screen.getByRole('button', { name: /Rute Penuh/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /Google Maps/i }).length).toBeGreaterThanOrEqual(1);
+    // Verify route controls and Google Maps link are available
+    expect(screen.getByRole('button', { name: /Rute penuh/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Buka di Google Maps/i })).toBeInTheDocument();
   });
 });
 
@@ -643,8 +622,6 @@ describe('AIRouteModal - jadwal pekerjaan badan jalan', () => {
 
     expect(screen.getByText('Penutupan Badan Jalan AKTIF')).toBeInTheDocument();
     expect(screen.getAllByText('Pengaspalan Badan Jalan').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Tanggal aktif penutupan:')).toBeInTheDocument();
-    expect(screen.getByText(/Area Ditutup/i)).toBeInTheDocument();
 
     const divIconCalls = (L.divIcon as any).mock.calls;
     expect(divIconCalls.some((c: any) => c[0]?.html?.includes('JALAN DITUTUP'))).toBe(true);
@@ -673,14 +650,7 @@ describe('AIRouteModal - jadwal pekerjaan badan jalan', () => {
       />
     );
 
-    expect(screen.getByText('Belum Ada Penutupan Badan Jalan Aktif')).toBeInTheDocument();
-    expect(screen.getAllByText('Pengaspalan Badan Jalan').length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText(/Rute langsung tetap terbuka normal; pengalihan rute baru diaktifkan/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
-
+    expect(screen.getByText(/Jalan dibuka, tidak ada penutupan/i)).toBeInTheDocument();
     const divIconCalls = (L.divIcon as any).mock.calls;
     expect(divIconCalls.some((c: any) => c[0]?.html?.includes('JALAN DITUTUP'))).toBe(false);
     expect(
@@ -710,10 +680,8 @@ describe('AIRouteModal - jadwal pekerjaan badan jalan', () => {
       />
     );
 
-    expect(screen.getByText('Tidak Ada Pekerjaan Badan Jalan Aktif')).toBeInTheDocument();
-    expect(screen.getByText(/Seluruh tahapan pekerjaan badan jalan telah selesai/i)).toBeInTheDocument();
-    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Jalan dibuka, tidak ada penutupan/i)).toBeInTheDocument();
+    expect(screen.queryByText('Penutupan Badan Jalan AKTIF')).not.toBeInTheDocument();
   });
 
   it('tahapan non-badan jalan tidak memicu pengalihan rute', () => {
@@ -738,11 +706,8 @@ describe('AIRouteModal - jadwal pekerjaan badan jalan', () => {
       />
     );
 
-    expect(
-      screen.getByText(/Belum ada tahapan pekerjaan badan jalan pada proyek ini/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Jalur Dibuka \(Tidak Ada Penutupan\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Area Ditutup/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Jalan dibuka, tidak ada penutupan/i)).toBeInTheDocument();
+    expect(screen.queryByText('Penutupan Badan Jalan AKTIF')).not.toBeInTheDocument();
   });
 });
 

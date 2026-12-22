@@ -107,6 +107,12 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
   const [internalTab] = useState<string>('overview');
   const activeTab = (activeSection as any) || internalTab;
+
+  // Tutup halaman detail aduan secara otomatis saat user berpindah menu sidebar
+  useEffect(() => {
+    setShowFullDetailView(false);
+    setSelectedAduanDetail(null);
+  }, [activeSection]);
   const [aduanSubTab, setAduanSubTab] = useState<'aduan' | 'evaluasi'>('aduan');
   const resolvedAduanSubTab: 'aduan' | 'evaluasi' =
     activeTab === 'evaluasi' ? 'evaluasi' : aduanSubTab;
@@ -396,14 +402,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   const calculatedAvgRating = Number(
     ((ratingForm.aspek_kualitas + ratingForm.aspek_ketepatan_waktu + ratingForm.aspek_manfaat) / 3).toFixed(1)
   );
-
-  const getScoreDescriptor = (score: number) => {
-    if (score >= 4.5) return { label: 'Sangat Memuaskan', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-    if (score >= 3.5) return { label: 'Baik & Memuaskan', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200' };
-    if (score >= 2.5) return { label: 'Cukup Memuaskan', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
-    if (score >= 1.5) return { label: 'Kurang Memuaskan', badgeClass: 'bg-orange-50 text-orange-700 border-orange-200' };
-    return { label: 'Sangat Buruk', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
-  };
 
   const getParamValueDescriptor = (val: number) => {
     switch (val) {
@@ -2628,6 +2626,29 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
             </div>
 
             <div className="space-y-3">
+              {filteredLaporan.length === 0 && (
+                <div className="bg-white rounded-[20px] border border-dashed border-slate-200 p-8 text-center space-y-2.5">
+                  <p className="text-sm font-bold text-slate-800">
+                    {reportFilter !== 'semua' && laporanList.length > 0
+                      ? `Tidak ada laporan berstatus "${reportFilter}"`
+                      : 'Belum ada laporan aduan'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {reportFilter !== 'semua' && laporanList.length > 0
+                      ? `Ada ${laporanList.length} laporan pada status lain.`
+                      : 'Kirim laporan atau masukan baru untuk memantau tindak lanjut dinas.'}
+                  </p>
+                  {reportFilter !== 'semua' && laporanList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setReportFilter('semua')}
+                      className="mt-1 px-4 py-1.5 rounded-full bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Lihat semua ({laporanList.length})
+                    </button>
+                  )}
+                </div>
+              )}
               {filteredLaporan.map((lap) => {
                 const getStatusBadge = (st: string) => {
                   switch (st) {
@@ -2831,9 +2852,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                         <div className="text-amber-400 text-base">
                           {'★'.repeat(userExistingRating.bintang)}{'☆'.repeat(5 - userExistingRating.bintang)}
                         </div>
-                        <span className={`px-2.5 py-0.5 text-[10px] font-bold rounded-full border self-start shadow-2xs ${getScoreDescriptor(userExistingRating.bintang).badgeClass}`}>
-                          {getScoreDescriptor(userExistingRating.bintang).label}
-                        </span>
                       </div>
 
                       {/* 3 Parameter cards */}
@@ -2924,12 +2942,6 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                             <label className="block font-bold text-xs text-[#184C78]">
                               Skor Bintang Keseluruhan
                             </label>
-                            <span
-                              className={`px-2.5 py-0.5 text-[10px] font-bold rounded-full border shadow-2xs ${getScoreDescriptor(calculatedAvgRating).badgeClass
-                                }`}
-                            >
-                              {getScoreDescriptor(calculatedAvgRating).label}
-                            </span>
                           </div>
                           <p className="text-[10px] text-gray-500 mt-1">
                             Otomatis tersinkronisasi realtime dengan 3 parameter
@@ -3292,104 +3304,104 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         {/* ── TAB CONTENT 5: RUTE ALTERNATIF AI ── */}
         {activeTab === 'rute' && (
           <div className="space-y-6">
-            <LamonganRouteFinder />
-
             <div className="bg-white rounded-2xl border border-[#DCE0E6] p-4 sm:p-6 shadow-xs space-y-4">
-            {/* ── SECTION: RUTE RUTIN SAYA (EARLY WARNING MONITORING) ── */}
-            <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Rute Rutin Saya
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    CivicTrack otomatis memantau koridor jalan rutin Anda dan mengirim peringatan dini jika ada proyek baru bersinggungan (&le; 100m).
-                  </p>
+              {/* ── SECTION: RUTE RUTIN SAYA (EARLY WARNING MONITORING) ── */}
+              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-800">
+                      Rute Rutin Saya
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      CivicTrack otomatis memantau koridor jalan rutin Anda dan mengirim peringatan dini jika ada proyek baru bersinggungan (&le; 100m).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAIRoute('Pelebaran Jalan Utama')}
+                    className="text-xs font-semibold text-[#0B1220] bg-transparent hover:bg-[#EEF2F8] border border-[rgba(11,18,32,0.16)] hover:border-[#184C78] px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Buka Navigator Peta</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenAIRoute('Pelebaran Jalan Utama')}
-                  className="text-xs font-semibold text-[#0B1220] bg-transparent hover:bg-[#EEF2F8] border border-[rgba(11,18,32,0.16)] hover:border-[#184C78] px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Buka Navigator Peta</span>
-                </button>
-              </div>
 
-              {savedRoutes.length === 0 ? (
-                <div className="text-center py-6 px-4 bg-white border border-dashed border-slate-200 rounded-xl space-y-2">
-                  <Bookmark className="w-7 h-7 text-slate-300 mx-auto" />
-                  <p className="text-xs font-semibold text-slate-700">Belum ada rute rutin yang disimpan</p>
-                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                    Gunakan simulator peta AI di atas untuk merencanakan perjalanan harian Anda (maksimal 3 rute) dan aktifkan proteksi early warning otomatis.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {savedRoutes.map((sr) => (
-                    <div
-                      key={sr.id}
-                      className="p-3.5 bg-white border border-amber-200 rounded-xl flex flex-col justify-between space-y-3 shadow-2xs hover:shadow-xs transition-shadow relative"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                            {sr.moda_transportasi === 'motor' ? (
-                              <Bike className="w-3 h-3 text-amber-600" />
-                            ) : (
-                              <Car className="w-3 h-3 text-amber-600" />
-                            )}
-                            <span>{sr.moda_transportasi || 'mobil'}</span>
-                          </span>
+                {savedRoutes.length === 0 ? (
+                  <div className="text-center py-6 px-4 bg-white border border-dashed border-slate-200 rounded-xl space-y-2">
+                    <Bookmark className="w-7 h-7 text-slate-300 mx-auto" />
+                    <p className="text-xs font-semibold text-slate-700">Belum ada rute rutin yang disimpan</p>
+                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                      Gunakan pencari rute di bawah untuk merencanakan perjalanan harian Anda (maksimal 3 rute) dan aktifkan proteksi early warning otomatis.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {savedRoutes.map((sr) => (
+                      <div
+                        key={sr.id}
+                        className="p-3.5 bg-white border border-amber-200 rounded-xl flex flex-col justify-between space-y-3 shadow-2xs hover:shadow-xs transition-shadow relative"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                              {sr.moda_transportasi === 'motor' ? (
+                                <Bike className="w-3 h-3 text-amber-600" />
+                              ) : (
+                                <Car className="w-3 h-3 text-amber-600" />
+                              )}
+                              <span>{sr.moda_transportasi || 'mobil'}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSavedRoute(sr.id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Hapus rute rutin ini"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <h4 className="font-bold text-xs text-slate-800 line-clamp-2 leading-snug">
+                            {sr.nama_rute}
+                          </h4>
+
+                          <div className="text-[10px] text-slate-500 space-y-0.5">
+                            <div className="truncate">
+                              <span className="font-semibold text-slate-600">Asal: </span>
+                              {sr.koordinat_asal?.lat != null ? `${sr.koordinat_asal.lat.toFixed(4)}, ${sr.koordinat_asal.lng.toFixed(4)}` : 'Lamongan'}
+                            </div>
+                            <div className="truncate">
+                              <span className="font-semibold text-slate-600">Tujuan: </span>
+                              {sr.koordinat_tujuan?.lat != null ? `${sr.koordinat_tujuan.lat.toFixed(4)}, ${sr.koordinat_tujuan.lng.toFixed(4)}` : 'Lamongan'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-1">
                           <button
                             type="button"
-                            onClick={() => handleDeleteSavedRoute(sr.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Hapus rute rutin ini"
+                            onClick={() => {
+                              const targetProj = (routeOverlapAlert?.savedRoute?.id === sr.id ? routeOverlapAlert.project : null)
+                                || projects.find((p) => p.status !== 'selesai' && p.progres_persen < 100)
+                                || projects[0]
+                                || null;
+                              onOpenAIRoute(targetProj ? targetProj.nama_proyek : sr.nama_rute, targetProj, sr);
+                            }}
+                            className="w-full text-center py-2 px-3 text-xs font-bold text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                            title="Dapatkan rute pengalihan cerdas dari AI"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Dapatkan Rute dari AI</span>
                           </button>
                         </div>
-
-                        <h4 className="font-bold text-xs text-slate-800 line-clamp-2 leading-snug">
-                          {sr.nama_rute}
-                        </h4>
-
-                        <div className="text-[10px] text-slate-500 space-y-0.5">
-                          <div className="truncate">
-                            <span className="font-semibold text-slate-600">Asal: </span>
-                            {sr.koordinat_asal?.lat != null ? `${sr.koordinat_asal.lat.toFixed(4)}, ${sr.koordinat_asal.lng.toFixed(4)}` : 'Lamongan'}
-                          </div>
-                          <div className="truncate">
-                            <span className="font-semibold text-slate-600">Tujuan: </span>
-                            {sr.koordinat_tujuan?.lat != null ? `${sr.koordinat_tujuan.lat.toFixed(4)}, ${sr.koordinat_tujuan.lng.toFixed(4)}` : 'Lamongan'}
-                          </div>
-                        </div>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
 
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const targetProj = (routeOverlapAlert?.savedRoute?.id === sr.id ? routeOverlapAlert.project : null)
-                              || projects.find((p) => p.status !== 'selesai' && p.progres_persen < 100)
-                              || projects[0]
-                              || null;
-                            onOpenAIRoute(targetProj ? targetProj.nama_proyek : sr.nama_rute, targetProj, sr);
-                          }}
-                          className="w-full text-center py-2 px-3 text-xs font-bold text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                          title="Dapatkan rute pengalihan cerdas dari AI"
-                        >
-                          <Sparkles className="w-3.5 h-3.5 text-amber-700" />
-                          <span>Dapatkan Rute dari AI</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            </div>
+            <LamonganRouteFinder />
           </div>
         )}
       </div>

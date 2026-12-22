@@ -200,6 +200,8 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   // Filter & Search states (Matches Image 1)
   const [selectedCategory, setSelectedCategory] = useState<ProyekKategori | 'all'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'berjalan' | 'selesai' | 'scheduled' | 'planned'>('all');
+  const [sortBy, setSortBy] = useState<'default' | 'progres_desc' | 'progres_asc' | 'anggaran_desc' | 'anggaran_asc' | 'nama_asc'>('default');
+  const [isFilterCardOpen, setIsFilterCardOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number>(initialProjectId || 1);
   const selectedProjectIdRef = useRef<number>(selectedProjectId);
@@ -614,9 +616,9 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     });
   }, [liveProjects, userLocation.lat, userLocation.lng]);
 
-  // Filtered projects
+  // Filtered & sorted projects
   const filteredProjects = useMemo(() => {
-    return enrichedProjects.filter((p) => {
+    const filtered = enrichedProjects.filter((p) => {
       // Status filter
       if (selectedStatus !== 'all') {
         const rawStat = (p.status || '').toLowerCase().trim();
@@ -674,7 +676,24 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       }
       return true;
     });
-  }, [enrichedProjects, selectedStatus, selectedCategory, selectedKecamatan, selectedDesaId, desaOptions, budgetMin, budgetMax, searchQuery]);
+
+    if (sortBy === 'progres_desc') {
+      return [...filtered].sort((a, b) => (Number(b.progres_persen) || 0) - (Number(a.progres_persen) || 0));
+    }
+    if (sortBy === 'progres_asc') {
+      return [...filtered].sort((a, b) => (Number(a.progres_persen) || 0) - (Number(b.progres_persen) || 0));
+    }
+    if (sortBy === 'anggaran_desc') {
+      return [...filtered].sort((a, b) => (Number(b.anggaran) || 0) - (Number(a.anggaran) || 0));
+    }
+    if (sortBy === 'anggaran_asc') {
+      return [...filtered].sort((a, b) => (Number(a.anggaran) || 0) - (Number(b.anggaran) || 0));
+    }
+    if (sortBy === 'nama_asc') {
+      return [...filtered].sort((a, b) => (a.nama_proyek || '').localeCompare(b.nama_proyek || '', 'id'));
+    }
+    return filtered;
+  }, [enrichedProjects, selectedStatus, selectedCategory, selectedKecamatan, selectedDesaId, desaOptions, budgetMin, budgetMax, searchQuery, sortBy]);
 
   const selectedDesaObj = useMemo(() => {
     if (selectedDesaId === 'all') return null;
@@ -743,8 +762,9 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     if (selectedDesaId !== 'all') count++;
     if (budgetMin > MIN_BUDGET_LIMIT || budgetMax < MAX_BUDGET_LIMIT) count++;
     if (searchQuery.trim()) count++;
+    if (sortBy !== 'default') count++;
     return count;
-  }, [selectedCategory, selectedStatus, selectedKecamatan, selectedDesaId, budgetMin, budgetMax, searchQuery]);
+  }, [selectedCategory, selectedStatus, selectedKecamatan, selectedDesaId, budgetMin, budgetMax, searchQuery, sortBy]);
 
   const handleToggleFollow = async (id: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -2294,25 +2314,159 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           </div>
 
           {/* Bottom Action (Filters + Show) */}
-          <div className="p-4 border-t border-slate-100 shrink-0 bg-white flex items-center gap-2">
+          <div className="p-4 border-t border-slate-100 shrink-0 bg-white flex items-center gap-2 relative">
+            {isFilterCardOpen && (
+              <div
+                role="dialog"
+                aria-label="Filter dan Urutkan Proyek"
+                className="absolute bottom-full left-3 right-3 mb-2 bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 space-y-3.5 z-50 text-left animate-fade-in"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#184C78]" />
+                    <span>Filter &amp; Urutkan Proyek</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterCardOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    aria-label="Tutup panel filter"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Urutkan Proyek */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-600">Urutkan proyek</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      { id: 'default', label: 'Urutan awal' },
+                      { id: 'progres_desc', label: 'Progres tertinggi' },
+                      { id: 'progres_asc', label: 'Progres terendah' },
+                      { id: 'anggaran_desc', label: 'Anggaran terbesar' },
+                      { id: 'anggaran_asc', label: 'Anggaran terkecil' },
+                      { id: 'nama_asc', label: 'Nama A–Z' },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSortBy(opt.id)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer text-left truncate ${
+                          sortBy === opt.id
+                            ? 'bg-[#184C78] text-white border-[#184C78]'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Filter Status */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-600">Status proyek</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([
+                      { id: 'all', label: 'Semua' },
+                      { id: 'berjalan', label: 'Berjalan' },
+                      { id: 'selesai', label: 'Selesai' },
+                      { id: 'scheduled', label: 'Terjadwal' },
+                      { id: 'planned', label: 'Rencana' },
+                    ] as const).map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSelectedStatus(st.id)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          selectedStatus === st.id
+                            ? 'bg-[#111827] text-white border-[#111827]'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Filter Kategori */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-600">Kategori</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([
+                      { id: 'all', label: 'Semua' },
+                      { id: 'jalan', label: 'Jalan' },
+                      { id: 'jembatan', label: 'Jembatan' },
+                      { id: 'taman', label: 'Taman' },
+                      { id: 'drainase', label: 'Drainase' },
+                      { id: 'gedung', label: 'Gedung' },
+                      { id: 'air', label: 'Air' },
+                      { id: 'lainnya', label: 'Lainnya' },
+                    ] as const).map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedCategory(cat.id as ProyekKategori | 'all')}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          selectedCategory === cat.id
+                            ? 'bg-[#184C78] text-white border-[#184C78]'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setSelectedStatus('all');
+                      setSelectedKecamatan('all');
+                      setSelectedDesaId('all');
+                      setSelectedBudget('all');
+                      setBudgetMin(MIN_BUDGET_LIMIT);
+                      setBudgetMax(MAX_BUDGET_LIMIT);
+                      setSearchQuery('');
+                      setSortBy('default');
+                    }}
+                    className="px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Reset semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterCardOpen(false)}
+                    className="px-3.5 py-1.5 text-[11px] font-bold bg-[#111827] hover:bg-black text-white rounded-lg transition-colors cursor-pointer"
+                  >
+                    Terapkan ({filteredProjects.length})
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button
-              onClick={() => {
-                setSelectedCategory('all');
-                setSelectedStatus('all');
-                setSelectedKecamatan('all');
-                setSelectedDesaId('all');
-                setSelectedBudget('all');
-                setBudgetMin(MIN_BUDGET_LIMIT);
-                setBudgetMax(MAX_BUDGET_LIMIT);
-                setSearchQuery('');
-              }}
-              className="py-3 px-3.5 bg-slate-100 hover:bg-slate-200 border border-slate-200/90 text-slate-800 text-xs font-bold rounded-2xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98"
-              title="Reset Semua Filter"
+              type="button"
+              onClick={() => setIsFilterCardOpen((prev) => !prev)}
+              aria-expanded={isFilterCardOpen}
+              className={`py-3 px-3.5 border text-xs font-bold rounded-2xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-98 ${
+                isFilterCardOpen
+                  ? 'bg-[#184C78] border-[#184C78] text-white'
+                  : 'bg-slate-100 hover:bg-slate-200 border-slate-200/90 text-slate-800'
+              }`}
+              title="Buka pilihan filter dan urutan proyek"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
+              <SlidersHorizontal className={`w-3.5 h-3.5 ${isFilterCardOpen ? 'text-white' : 'text-slate-600'}`} />
               <span>Filters</span>
               {activeFilterCount > 0 && (
-                <span className="w-4 h-4 rounded-full bg-[#6366F1] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                  isFilterCardOpen ? 'bg-white text-[#184C78]' : 'bg-[#6366F1] text-white'
+                }`}>
                   {activeFilterCount}
                 </span>
               )}
@@ -2555,24 +2709,19 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     </div>
                     {(() => {
                       const locRef = getProjectLocationReference(currentProject.id);
+                      if (!locRef) return null;
                       return (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#64748B]">
-                          <span className="font-medium">
-                            Foto ilustrasi lokasi
-                            {locRef && locRef.matchType === 'mendekati' ? ' (referensi lokasi mendekati)' : ''}
-                          </span>
-                          {locRef && (
-                            <a
-                              href={locRef.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#184C78] hover:underline font-semibold"
-                              title={locRef.summary}
-                            >
-                              <span>Referensi: {locRef.sourceLabel}</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
+                        <div className="flex items-center justify-end px-1 text-[10.5px] text-[#64748B]">
+                          <a
+                            href={locRef.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#184C78] hover:underline font-semibold"
+                            title={locRef.summary}
+                          >
+                            <span>Referensi: {locRef.sourceLabel}</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
                         </div>
                       );
                     })()}
