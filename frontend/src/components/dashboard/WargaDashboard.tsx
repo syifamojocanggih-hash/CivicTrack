@@ -311,6 +311,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     komentar: '',
   });
   const [ratingSuccessMessage, setRatingSuccessMessage] = useState('');
+  const [ratingErrorMessage, setRatingErrorMessage] = useState('');
   const [isEditingRating, setIsEditingRating] = useState(false);
 
   // Check whether current user already submitted a rating for the selected project
@@ -797,6 +798,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   // Handle submit rating
   const handleSubmitRating = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRatingErrorMessage('');
     const pId = Number(ratingForm.proyek_id);
     const selProj = projects.find((p) => p.id === pId);
 
@@ -856,7 +858,12 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         apiService.getProjectDetail(pId).then((updated) => onProjectUpdated(updated)).catch(() => { });
       }
     } catch (err: any) {
-      alert(err.message || 'Gagal mengirimkan penilaian kepuasan.');
+      const msg = err?.message || '';
+      if (msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('networkerror')) {
+        setRatingErrorMessage('Gagal terhubung ke server backend. Pastikan server backend (port 8000) sedang berjalan.');
+      } else {
+        setRatingErrorMessage(msg || 'Gagal mengirimkan penilaian kepuasan.');
+      }
     }
   };
 
@@ -981,7 +988,10 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     if (completedProjects.length > 0 && !completedProjects.some((p) => p.id === evaluasiForm.proyek_id)) {
       setEvaluasiForm((prev) => ({ ...prev, proyek_id: completedProjects[0].id }));
     }
-  }, [completedProjects, evaluasiForm.proyek_id]);
+    if (completedProjects.length > 0 && !completedProjects.some((p) => p.id === Number(ratingForm.proyek_id))) {
+      setRatingForm((prev) => ({ ...prev, proyek_id: completedProjects[0].id }));
+    }
+  }, [completedProjects, evaluasiForm.proyek_id, ratingForm.proyek_id]);
 
   if (showFullDetailView && selectedAduanDetail) {
     return (
@@ -1033,13 +1043,12 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               <div className="px-6 pt-6 pb-4 shrink-0">
                 <div className="flex items-center justify-between gap-3">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                      selectedAduanDetail.status === 'selesai'
-                        ? 'bg-[#DFF5E4] text-[#176B39]'
-                        : selectedAduanDetail.status === 'diproses'
-                          ? 'bg-[#FFEFCC] text-[#8A5300]'
-                          : 'bg-[#EEF2F8] text-[#525C6D]'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${selectedAduanDetail.status === 'selesai'
+                      ? 'bg-[#DFF5E4] text-[#176B39]'
+                      : selectedAduanDetail.status === 'diproses'
+                        ? 'bg-[#FFEFCC] text-[#8A5300]'
+                        : 'bg-[#EEF2F8] text-[#525C6D]'
+                      }`}
                   >
                     {selectedAduanDetail.status === 'selesai' ? (
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1098,24 +1107,21 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                               <div className="w-full flex items-center justify-center relative">
                                 {idx > 0 && (
                                   <div
-                                    className={`absolute right-1/2 left-0 h-0.5 -translate-y-1/2 top-1/2 ${
-                                      isDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
-                                    }`}
+                                    className={`absolute right-1/2 left-0 h-0.5 -translate-y-1/2 top-1/2 ${isDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
+                                      }`}
                                   />
                                 )}
                                 {idx < steps.length - 1 && (
                                   <div
-                                    className={`absolute left-1/2 right-0 h-0.5 -translate-y-1/2 top-1/2 ${
-                                      isNextDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
-                                    }`}
+                                    className={`absolute left-1/2 right-0 h-0.5 -translate-y-1/2 top-1/2 ${isNextDone ? 'bg-[#176B39]' : 'bg-[#DCE0E6]'
+                                      }`}
                                   />
                                 )}
                                 <div
-                                  className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
-                                    isDone
-                                      ? 'bg-[#176B39] text-white'
-                                      : 'bg-[#EEF2F8] border border-[#DCE0E6] text-[#7C8799]'
-                                  }`}
+                                  className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-colors ${isDone
+                                    ? 'bg-[#176B39] text-white'
+                                    : 'bg-[#EEF2F8] border border-[#DCE0E6] text-[#7C8799]'
+                                    }`}
                                 >
                                   {isDone ? (
                                     <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -1125,9 +1131,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                                 </div>
                               </div>
                               <span
-                                className={`mt-1.5 text-[11px] font-medium ${
-                                  isDone ? 'text-[#525C6D]' : 'text-[#7C8799]'
-                                }`}
+                                className={`mt-1.5 text-[11px] font-medium ${isDone ? 'text-[#525C6D]' : 'text-[#7C8799]'
+                                  }`}
                               >
                                 {label}
                               </span>
@@ -2597,6 +2602,13 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <div className="p-3 bg-[#E6F7F1] text-[#1A9E6E] text-xs font-semibold rounded-xl border border-[#B7EBD8] flex items-center gap-2">
                   <Check className="w-4 h-4 shrink-0" />
                   <span>{ratingSuccessMessage}</span>
+                </div>
+              )}
+
+              {ratingErrorMessage && (
+                <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{ratingErrorMessage}</span>
                 </div>
               )}
 
