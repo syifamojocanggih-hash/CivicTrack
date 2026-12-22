@@ -53,6 +53,8 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
+  ReferenceLine,
+  LabelList,
 } from 'recharts';
 
 interface WargaDashboardProps {
@@ -1863,39 +1865,42 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 }));
 
               const avgProg = Math.round(totalProgAll / projects.length);
-              const totalTracked = Math.max(1, tepatWaktu + berisiko + terlambat);
+              const trackedSum = tepatWaktu + berisiko + terlambat;
+              const totalTracked = Math.max(1, trackedSum);
 
               return (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   {/* Left: Grafik Rata-rata Progres per Kategori */}
                   <div className="lg:col-span-7 bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-extrabold font-heading text-[#0B1220]">
-                          Rata-Rata Progres Proyek per Kategori
+                          Rata-rata progres per kategori
                         </h2>
-                        <p className="text-xs text-[#525C6D]">
-                          Pantauan realisasi fisik dari {projects.length} proyek aktif &amp; selesai
+                        <p className="text-xs text-[#525C6D] mt-0.5">
+                          {projects.length} proyek aktif &amp; selesai
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-3 py-1 rounded-full tabular-nums">
-                        Rata-rata: {avgProg}%
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#525C6D] tabular-nums shrink-0 pt-0.5">
+                        <span className="w-4 border-t-2 border-dashed border-[#94A3B8]" />
+                        <span>Rata-rata {avgProg}%</span>
                       </span>
                     </div>
 
-                    <div className="w-full h-[185px] min-w-0">
-                      <ResponsiveContainer width="100%" height={185} minWidth={0}>
-                        <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(11,18,32,0.06)" vertical={false} />
+                    <div className="w-full h-[195px] min-w-0">
+                      <ResponsiveContainer width="100%" height={195} minWidth={0}>
+                        <BarChart data={chartData} margin={{ top: 22, right: 8, left: -18, bottom: 0 }}>
+                          <CartesianGrid stroke="rgba(11,18,32,0.06)" vertical={false} />
                           <XAxis
                             dataKey="kategori"
-                            tick={{ fontSize: 11, fill: '#525C6D' }}
-                            axisLine={false}
+                            tick={{ fontSize: 11, fill: '#64748B' }}
+                            axisLine={{ stroke: 'rgba(11,18,32,0.08)' }}
                             tickLine={false}
                           />
                           <YAxis
+                            ticks={[0, 25, 50, 75, 100]}
                             domain={[0, 100]}
-                            tick={{ fontSize: 11, fill: '#525C6D' }}
+                            tick={{ fontSize: 11, fill: '#64748B' }}
                             axisLine={false}
                             tickLine={false}
                             unit="%"
@@ -1908,7 +1913,20 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                               fontSize: '12px',
                             }}
                           />
-                          <Bar dataKey="rataProgres" fill="#184C78" radius={[8, 8, 0, 0]} maxBarSize={38} />
+                          <ReferenceLine
+                            y={avgProg}
+                            stroke="#94A3B8"
+                            strokeDasharray="3 3"
+                            strokeWidth={1.25}
+                          />
+                          <Bar dataKey="rataProgres" fill="#184C78" radius={[6, 6, 0, 0]} maxBarSize={36}>
+                            <LabelList
+                              dataKey="rataProgres"
+                              position="top"
+                              formatter={(value: any) => `${value}%`}
+                              style={{ fontSize: 11, fontWeight: 700, fill: '#0B1220' }}
+                            />
+                          </Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1918,49 +1936,69 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                   <div className="lg:col-span-5 bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 flex flex-col justify-between gap-4">
                     <div>
                       <h2 className="text-sm font-extrabold font-heading text-[#0B1220]">
-                        Ketepatan Jadwal Proyek Daerah
+                        Ketepatan jadwal
                       </h2>
                       <p className="text-xs text-[#525C6D] mt-0.5">
-                        Berdasarkan aturan jadwal rencana vs progres aktual
+                        Jadwal rencana vs progres aktual
                       </p>
 
+                      {/* KPI Callout */}
+                      <div className="flex items-baseline gap-2 mt-4">
+                        <span className="text-3xl font-extrabold text-[#B91C1C] tabular-nums leading-none">
+                          {terlambat}
+                        </span>
+                        <span className="text-xs text-[#525C6D]">
+                          dari {trackedSum} proyek terlambat
+                        </span>
+                      </div>
+
                       {/* Segmented Bar */}
-                      <div className="h-3 rounded-full bg-[#EEF2F8] overflow-hidden flex mt-4">
-                        {tepatWaktu > 0 && (
-                          <div
-                            className="bg-[#176B39] h-full"
-                            style={{ width: `${(tepatWaktu / totalTracked) * 100}%` }}
-                            title={`Tepat waktu: ${tepatWaktu}`}
-                          />
-                        )}
-                        {berisiko > 0 && (
-                          <div
-                            className="bg-[#8A5300] h-full"
-                            style={{ width: `${(berisiko / totalTracked) * 100}%` }}
-                            title={`Berisiko: ${berisiko}`}
-                          />
-                        )}
+                      <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden flex gap-0.5 mt-3">
                         {terlambat > 0 && (
                           <div
-                            className="bg-[#B81D1A] h-full"
+                            className="bg-[#B91C1C] h-full rounded-l-full"
                             style={{ width: `${(terlambat / totalTracked) * 100}%` }}
                             title={`Terlambat: ${terlambat}`}
                           />
                         )}
+                        {berisiko > 0 && (
+                          <div
+                            className="bg-[#D97706] h-full"
+                            style={{ width: `${(berisiko / totalTracked) * 100}%` }}
+                            title={`Berisiko: ${berisiko}`}
+                          />
+                        )}
+                        {tepatWaktu > 0 && (
+                          <div
+                            className="bg-[#CBD5E1] h-full rounded-r-full"
+                            style={{ width: `${(tepatWaktu / totalTracked) * 100}%` }}
+                            title={`Tepat waktu: ${tepatWaktu}`}
+                          />
+                        )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 mt-4">
-                        <div className="rounded-xl bg-[#DFF5E4] px-3 py-2">
-                          <div className="text-[11px] font-medium text-[#176B39]">Tepat waktu</div>
-                          <div className="text-lg font-extrabold text-[#176B39] tabular-nums">{tepatWaktu}</div>
+                      {/* Clean 3-row legend */}
+                      <div className="mt-4 divide-y divide-[#EEF2F8]">
+                        <div className="py-2 flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-2 text-[#334155]">
+                            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#B91C1C] shrink-0" />
+                            <span>Terlambat</span>
+                          </span>
+                          <span className="font-bold text-[#0B1220] tabular-nums">{terlambat}</span>
                         </div>
-                        <div className="rounded-xl bg-[#FFEFCC] px-3 py-2">
-                          <div className="text-[11px] font-medium text-[#8A5300]">Berisiko</div>
-                          <div className="text-lg font-extrabold text-[#8A5300] tabular-nums">{berisiko}</div>
+                        <div className="py-2 flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-2 text-[#334155]">
+                            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#D97706] shrink-0" />
+                            <span>Berisiko</span>
+                          </span>
+                          <span className="font-bold text-[#0B1220] tabular-nums">{berisiko}</span>
                         </div>
-                        <div className="rounded-xl bg-[#FDE7E5] px-3 py-2">
-                          <div className="text-[11px] font-medium text-[#B81D1A]">Terlambat</div>
-                          <div className="text-lg font-extrabold text-[#B81D1A] tabular-nums">{terlambat}</div>
+                        <div className="py-2 flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-2 text-[#334155]">
+                            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#CBD5E1] shrink-0" />
+                            <span>Tepat waktu</span>
+                          </span>
+                          <span className="font-bold text-[#0B1220] tabular-nums">{tepatWaktu}</span>
                         </div>
                       </div>
                     </div>
@@ -1969,10 +2007,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                       <button
                         type="button"
                         onClick={onOpenMapExplorer}
-                        className="w-full py-2.5 px-4 rounded-full bg-[#EEF2F8] hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        className="text-xs font-semibold text-[#184C78] hover:text-[#2980B9] hover:underline flex items-center gap-1 transition-colors cursor-pointer self-start"
                       >
-                        <span>Lihat Sebaran Lengkap di Peta Spasial</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
+                        <span>Lihat di peta spasial →</span>
                       </button>
                     )}
                   </div>
