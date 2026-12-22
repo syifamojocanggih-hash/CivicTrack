@@ -148,4 +148,27 @@ describe('DelayMonitoringPanel', () => {
       expect(screen.getByText(/Jadwal & realisasi tahapan berhasil diperbarui/i)).toBeInTheDocument();
     });
   });
+
+  it('memilih proyek otomatis saat daftar proyek datang belakangan (regresi dropdown tahapan kosong)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiService.getKeterlambatanStats).mockResolvedValue({
+      per_status: { tepat_waktu: 0, berisiko: 0, terlambat: 1, selesai: 0, data_jadwal_belum_lengkap: 0 },
+      per_dinas: [],
+      per_kecamatan: [],
+    });
+    vi.mocked(apiService.getEscalations).mockResolvedValue([]);
+
+    const { rerender } = render(<DelayMonitoringPanel mode="dinas" projects={[]} />);
+    await waitFor(() => {
+      expect(apiService.getKeterlambatanStats).toHaveBeenCalled();
+    });
+
+    rerender(<DelayMonitoringPanel mode="dinas" projects={[sampleProject]} />);
+    await user.click(screen.getByRole('button', { name: /Buka Panel Eskalasi & Revisi/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: /Perkerasan Beton/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Simpan Jadwal Tahapan/i })).toBeEnabled();
+    });
+  });
 });

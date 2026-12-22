@@ -100,10 +100,22 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   }, [projects.length, loadMonitoringData]);
 
   useEffect(() => {
+    if (projects.length === 0) return;
+    const hasProject = (id: number) => projects.some((p) => p.id === id);
+    const fallbackId = projects[0].id;
+    if (!hasProject(raporProjectId)) setRaporProjectId(fallbackId);
+    if (!hasProject(escProjectId)) setEscProjectId(fallbackId);
+    if (!hasProject(schedProjectId)) setSchedProjectId(fallbackId);
+    if (!hasProject(selectedProjForRevision)) setSelectedProjForRevision(fallbackId);
+  }, [projects, raporProjectId, escProjectId, schedProjectId, selectedProjForRevision]);
+
+  useEffect(() => {
     if (mode === 'dinas' && showActionPanels && schedProjectId > 0 && typeof apiService.getProjectDetail === 'function') {
+      let cancelled = false;
       apiService
         .getProjectDetail(schedProjectId)
         .then((detail) => {
+          if (cancelled) return;
           const rawStages = (detail as any)?.tahapan_list;
           const stages: StageOption[] = Array.isArray(rawStages) ? rawStages : [];
           setSchedStages(stages);
@@ -119,7 +131,14 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
             setSchedTahapanId(0);
           }
         })
-        .catch(() => setSchedStages([]));
+        .catch(() => {
+          if (cancelled) return;
+          setSchedStages([]);
+          setSchedTahapanId(0);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [mode, showActionPanels, schedProjectId]);
 

@@ -316,8 +316,9 @@ export interface LaporanResponseItem {
   proyek_id: number;
   nama_proyek?: string | null;
   user_id: number;
+  kategori?: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
   isi_laporan: string;
-  status_tindak_lanjut: 'baru' | 'diproses' | 'ditanggapi' | 'ditolak';
+  status_tindak_lanjut: 'baru' | 'diproses' | 'ditanggapi' | 'terverifikasi' | 'ditindaklanjuti' | 'ditolak';
   tanggapan_dinas?: string | null;
   ditanggapi_oleh?: number | null;
   created_at: string;

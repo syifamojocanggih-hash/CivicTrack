@@ -236,6 +236,7 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
     rata_rata_rating: p.rata_rata_rating !== null && p.rata_rata_rating !== undefined ? Number(p.rata_rata_rating) : 4.5,
     jumlah_rating: p.jumlah_rating || 0,
     tahap_terkini: tahap || 'Pekerjaan konstruksi lapangan',
+    tahapan_list: Array.isArray(p.tahapan_list) ? p.tahapan_list : undefined,
     kontraktor_pelaksana: (p as any).kontraktor_pelaksana || tech.kontraktor_pelaksana,
     konsultan_pengawas: (p as any).konsultan_pengawas || tech.konsultan_pengawas,
     kepala_mandor: (p as any).kepala_mandor || tech.kepala_mandor,
@@ -245,6 +246,23 @@ export function mapBackendToProyekItem(p: BackendProjectItem): ProyekItem {
   };
 }
 
+
+export function labelKategoriAduan(kategori?: string | null): string {
+  switch ((kategori || '').toLowerCase()) {
+    case 'keterlambatan':
+      return 'Keterlambatan Proyek';
+    case 'kualitas':
+      return 'Kualitas Pekerjaan';
+    case 'keselamatan':
+      return 'Keselamatan Kerja';
+    case 'lainnya':
+      return 'Aduan Lainnya';
+    case 'umum':
+      return 'Pengaduan Umum';
+    default:
+      return 'Pengaduan Teknis Lapangan';
+  }
+}
 
 export function mapServerRole(rawRole?: string): UserProfile['role'] {
   if (rawRole === 'pimpinan_instansi' || rawRole === 'aparatur_pemerintah') {
@@ -1293,6 +1311,8 @@ export const apiService = {
           let statusAduan: 'menunggu' | 'diproses' | 'selesai' | 'ditolak' = 'menunggu';
           if (item.status_tindak_lanjut === 'diproses') statusAduan = 'diproses';
           else if (item.status_tindak_lanjut === 'ditanggapi') statusAduan = 'selesai';
+          else if (item.status_tindak_lanjut === 'ditindaklanjuti') statusAduan = 'selesai';
+          else if (item.status_tindak_lanjut === 'terverifikasi') statusAduan = 'diproses';
           else if (item.status_tindak_lanjut === 'ditolak') statusAduan = 'ditolak';
 
           const pet = item.penanggap?.nama || (item.ditanggapi_oleh ? `Petugas #${item.ditanggapi_oleh}` : undefined);
@@ -1306,7 +1326,8 @@ export const apiService = {
             email_pelapor: item.pelapor?.email || 'warga@civictrack.id',
             judul,
             isi_laporan: isi,
-            kategori_aduan: 'Pengaduan Teknis Lapangan',
+            kategori: item.kategori,
+            kategori_aduan: labelKategoriAduan(item.kategori),
             status: statusAduan,
             tanggal_lapor: new Date(item.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
             tanggapan_dinas: item.tanggapan_dinas || undefined,
@@ -1559,6 +1580,8 @@ export const apiService = {
         let statusAduan: 'menunggu' | 'diproses' | 'selesai' | 'ditolak' = 'menunggu';
         if (item.status_tindak_lanjut === 'diproses') statusAduan = 'diproses';
         else if (item.status_tindak_lanjut === 'ditanggapi') statusAduan = 'selesai';
+        else if (item.status_tindak_lanjut === 'ditindaklanjuti') statusAduan = 'selesai';
+        else if (item.status_tindak_lanjut === 'terverifikasi') statusAduan = 'diproses';
         else if (item.status_tindak_lanjut === 'ditolak') statusAduan = 'ditolak';
 
         const pet = item.penanggap?.nama || (item.ditanggapi_oleh ? `Petugas #${item.ditanggapi_oleh}` : undefined);
@@ -1572,7 +1595,8 @@ export const apiService = {
           email_pelapor: item.pelapor?.email || 'warga@civictrack.id',
           judul,
           isi_laporan: isi,
-          kategori_aduan: 'Pengaduan Teknis Lapangan',
+          kategori: item.kategori,
+          kategori_aduan: labelKategoriAduan(item.kategori),
           status: statusAduan,
           tanggal_lapor: new Date(item.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
           tanggapan_dinas: item.tanggapan_dinas || undefined,
