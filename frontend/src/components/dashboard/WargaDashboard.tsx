@@ -44,6 +44,7 @@ import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
 import { type RouteConsultationResult } from '../../utils/aiRouteConsultation';
+import { formatRelativeTimeJakarta } from '../../utils/dateFormat';
 
 interface WargaDashboardProps {
   currentUser: UserProfile;
@@ -2190,103 +2191,86 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               const getStatusBadge = (st: string) => {
                 switch (st) {
                   case 'selesai':
-                    return { bg: 'bg-[#E6F7F1] text-[#1A9E6E] border-[#B7EBD8]', text: 'Tindak Lanjut Selesai' };
+                    return { bg: 'bg-[#DFF5E4] text-[#176B39]', text: 'Selesai' };
                   case 'diproses':
-                    return { bg: 'bg-[#FEF3E7] text-[#E67E22] border-[#FBD8B3]', text: 'Sedang Ditindaklanjuti' };
+                    return { bg: 'bg-[#FFEFCC] text-[#8A5300]', text: 'Ditindaklanjuti' };
                   case 'menunggu':
                   default:
-                    return { bg: 'bg-[#F5F7FA] text-[#6C757D] border-[#DCE0E6]', text: 'Menunggu Verifikasi Dinas' };
+                    return { bg: 'bg-[#EEF2F8] text-[#525C6D]', text: 'Menunggu' };
                 }
               };
               const statusInfo = getStatusBadge(lap.status);
+              const canEdit = !lap.tanggapan_dinas && lap.status === 'menunggu';
+              const similarCount = projectReportCounts[lap.proyek_id] || 0;
 
               return (
                 <div
                   key={lap.id}
                   onClick={() => setSelectedAduanDetail(lap)}
-                  className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs hover:border-[#184C78]/50 hover:shadow-md transition-all space-y-3 cursor-pointer group"
+                  className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 hover:border-[#184C78]/40 transition-colors space-y-3 cursor-pointer group"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-semibold text-[#2980B9] bg-[#EBF4FB] px-2 py-0.5 rounded mr-2">
-                        {lap.kategori_aduan}
-                      </span>
-                      <span className="text-xs text-[#6C757D] font-mono">
-                        {lap.tanggal_lapor}
-                      </span>
-                      {projectReportCounts[lap.proyek_id] > 1 && (
-                        <span className="ml-2 text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 inline-flex items-center gap-1">
-                          🔥 {projectReportCounts[lap.proyek_id]} Aduan Terkait
-                        </span>
+                  {/* Top row: status pill + relative time */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${statusInfo.bg}`}>
+                      {lap.status === 'selesai' ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
                       )}
-                    </div>
-                    <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border ${statusInfo.bg}`}>
-                      {lap.status === 'selesai' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                      {lap.status === 'diproses' && <Clock className="w-3.5 h-3.5" />}
-                      {statusInfo.text}
+                      <span>{statusInfo.text}</span>
+                    </span>
+                    <span className="text-xs text-[#525C6D] tabular-nums">
+                      {formatRelativeTimeJakarta(lap.tanggal_lapor)}
                     </span>
                   </div>
 
+                  {/* Title & project name */}
                   <div>
-                    <h3 className="font-heading font-bold text-base text-[#212529] group-hover:text-[#184C78] transition-colors">
+                    <h3 className="font-heading font-bold text-[15px] text-[#0B1220] group-hover:text-[#184C78] transition-colors leading-snug">
                       {lap.judul}
                     </h3>
-                    <div className="text-xs font-semibold text-[#184C78] mt-0.5">
-                      Terkait: {lap.nama_proyek}
+                    <div className="text-xs text-[#525C6D] mt-1">
+                      {lap.nama_proyek}
                     </div>
-                    <p className="text-xs text-[#495057] mt-2 leading-relaxed bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/50">
-                      "{lap.isi_laporan}"
-                    </p>
                   </div>
 
-                  {lap.tanggapan_dinas ? (
-                    <div className="mt-3 p-3.5 bg-[#EBF4FB]/70 rounded-xl border border-[#c5def2] text-xs space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <div className="font-bold text-[#184C78] flex items-center gap-1.5">
-                          <ShieldCheck className="w-4 h-4 text-[#2980B9]" />
-                          <span>Tanggapan Resmi: {lap.petugas_penjawab || 'Dinas Terkait'}</span>
-                        </div>
-                        <span className="text-[10px] text-[#6C757D] font-mono">{lap.tanggal_tanggapan}</span>
-                      </div>
-                      <p className="text-[#212529] leading-relaxed line-clamp-3">
-                        {lap.tanggapan_dinas}
+                  {/* Compact official reply snippet */}
+                  {lap.tanggapan_dinas && (
+                    <div className="bg-[#EEF2F8] rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#0B1220]">
+                      <MessageSquare className="w-3.5 h-3.5 text-[#184C78] shrink-0" />
+                      <p className="truncate">
+                        <strong className="font-semibold">{lap.petugas_penjawab || 'Dinas Terkait'}:</strong>{' '}
+                        <span className="text-[#525C6D]">{lap.tanggapan_dinas}</span>
                       </p>
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-[#6C757D] italic flex items-center gap-1.5 pt-1">
-                      <Clock className="w-3.5 h-3.5 text-[#E67E22]" />
-                      <span>Sedang dalam antrean telaah teknis pengawas lapangan dinas.</span>
                     </div>
                   )}
 
-                  <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE0E6]/50">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedAduanDetail(lap);
-                      }}
-                      className="text-xs font-bold text-[#184C78] hover:text-[#2980B9] flex items-center gap-1.5 cursor-pointer py-1"
-                    >
-                      <span>Lihat Detail Aduan &amp; Tanggapan &rarr;</span>
-                    </button>
-
-                    {!lap.tanggapan_dinas && lap.status === 'menunggu' && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingAduan(lap);
-                          setEditJudul(lap.judul);
-                          setEditIsi(lap.isi_laporan);
-                          setEditError(null);
-                        }}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#EBF4FB] text-[#184C78] hover:bg-[#d8eaf7] border border-[#c5def2] flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 text-[#2980B9]" />
-                        <span>Edit Pengaduan</span>
-                      </button>
-                    )}
+                  {/* Bottom row: similar count / edit + subtle chevron */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-2">
+                      {similarCount > 1 && (
+                        <span className="text-xs text-[#525C6D] tabular-nums">
+                          {similarCount} aduan serupa
+                        </span>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingAduan(lap);
+                            setEditJudul(lap.judul);
+                            setEditIsi(lap.isi_laporan);
+                            setEditError(null);
+                          }}
+                          className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[#EBF4FB] text-[#184C78] hover:bg-[#d8eaf7] flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Edit Pengaduan</span>
+                        </button>
+                      )}
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#525C6D] group-hover:text-[#184C78] group-hover:translate-x-0.5 transition-all ml-auto shrink-0" />
                   </div>
                 </div>
               );
