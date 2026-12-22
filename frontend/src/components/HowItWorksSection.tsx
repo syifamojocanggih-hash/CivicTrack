@@ -209,7 +209,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({ steps, onE
                   {step.num}
                 </span>
                 <span
-                  className={`text-[11px] sm:text-[13.5px] font-medium leading-snug max-w-[16ch] transition-colors ${
+                  className={`text-[10px] sm:text-[13.5px] font-medium leading-snug max-w-[16ch] wrap-break-word transition-colors ${
                     isCurrent || isPast ? 'text-[#0B1220]' : 'text-[#525C6D]'
                   }`}
                 >

@@ -160,10 +160,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <CivicTrackLogo size="xs" showText={false} />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#525C6D] hidden sm:inline">CivicTrack /</span>
-              <h1 className="font-heading font-extrabold text-base sm:text-lg text-[#0B1220] leading-tight">
+              <h1 className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight truncate max-w-[165px] sm:max-w-none">
                 {activeNavTitle}
               </h1>
             </div>
@@ -204,7 +204,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               </button>
 
               {showNotifMenu && (
-                <div className="absolute right-0 mt-2 w-88 bg-white rounded-[20px] shadow-lg border border-[rgba(11,18,32,0.08)] p-3 z-50 animate-fade-in">
+                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 max-w-sm bg-white rounded-[20px] shadow-lg border border-[rgba(11,18,32,0.08)] p-3 z-50 animate-fade-in">
                   <div className="flex items-center justify-between pb-2 border-b border-[rgba(11,18,32,0.08)]">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-[#0B1220]">Notifikasi Pembaruan</span>
