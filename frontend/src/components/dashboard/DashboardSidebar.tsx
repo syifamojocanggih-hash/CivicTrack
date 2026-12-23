@@ -10,6 +10,7 @@ import {
   LogOut,
   BarChart3,
   FileSpreadsheet,
+  ScanEye,
   FolderKanban,
   ListTodo,
   Camera,
@@ -46,6 +47,7 @@ export const getDashboardNavItems = (role: UserRole) => {
         { id: 'proyek', label: 'Kelola & Input Proyek', icon: FolderKanban, desc: 'Input proyek baru & status pengerjaan' },
         { id: 'aduan', label: 'Tanggapan Aduan Warga', icon: MessageSquarePlus, desc: 'Respon tiket & aspirasi publik' },
         { id: 'evaluasi', label: 'Verifikasi Evaluasi Cacat', icon: AlertTriangle, desc: 'Tindak lanjut laporan kerusakan' },
+        { id: 'vision_monitoring', label: 'Pemantauan Vision AI', icon: ScanEye, desc: 'Hasil verifikasi foto bukti proyek' },
         { id: 'sentimen_ai', label: 'Analisis Aspirasi (AI)', icon: Sparkles, desc: 'AI sentimen kepuasan warga' },
         { id: 'laporan_eksekutif', label: 'Unduh Laporan Eksekutif', icon: FileSpreadsheet, desc: 'Ekspor data CSV dan cetak PDF' },
       ];

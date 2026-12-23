@@ -26,9 +26,7 @@ import {
   Layers,
   Edit3,
   X,
-  Send,
   AlertCircle,
-  Calendar,
   User,
   Film,
   Camera,
@@ -70,6 +68,7 @@ import {
 } from '../../utils/projectConsistency';
 import { getProjectTechnicalDetails } from '../../utils/projectTechnicalData';
 import { canAdminManageProject } from '../../utils/adminOwnership';
+import { VisionReview } from './VisionReview';
 
 const KECAMATAN_ID_MAP: Record<string, number> = {
   'Kecamatan Sukorame': 2,
@@ -1620,7 +1619,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       } else {
         finalType =
           selectedDocFile?.type.startsWith('video/') ||
-          (docFilePreview && docFilePreview.startsWith('data:video/'))
+            (docFilePreview && docFilePreview.startsWith('data:video/'))
             ? 'video'
             : 'foto';
       }
@@ -1656,6 +1655,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     const matchedStage = projectStages.find((s) => s.nama_tahap === newDocForm.nama_tahap);
     const validTahapanId = matchedStage?.id && Number(matchedStage.id) < 1_000_000_000 ? Number(matchedStage.id) : undefined;
 
+    let uploadedDocId: number | null = null;
     try {
       if (docUploadMode === 'file') {
         if (selectedDocFile) {
@@ -1663,10 +1663,15 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
             selectedProjectId,
             selectedDocFile,
             validTahapanId,
-            { onProgress: (pct) => setDocUploadProgress(Math.max(15, pct)) }
+            {
+              judul: newDocForm.judul.trim(),
+              deskripsi: newDocForm.deskripsi.trim(),
+              onProgress: (pct) => setDocUploadProgress(Math.max(15, pct)),
+            }
           );
           if (uploaded?.url_file) {
             finalFileUrl = uploaded.url_file;
+            if (uploaded.id) uploadedDocId = uploaded.id;
             if (uploaded.tipe_media === 'video') finalType = 'video';
           } else {
             finalFileUrl = docFilePreview || '';
@@ -1682,11 +1687,14 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           validTahapanId,
           {
             urlFile: finalFileUrl,
+            judul: newDocForm.judul.trim(),
+            deskripsi: newDocForm.deskripsi.trim(),
             onProgress: (pct) => setDocUploadProgress(Math.max(55, pct)),
           }
         );
         if (uploaded?.url_file) {
           finalFileUrl = uploaded.url_file;
+          if (uploaded.id) uploadedDocId = uploaded.id;
           if (uploaded.tipe_media === 'video') finalType = 'video';
         }
       }
@@ -1711,7 +1719,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     setDocUploadProgress(100);
 
     const newDoc: DokumentasiProyek = {
-      id: Date.now(),
+      id: uploadedDocId ?? Date.now(),
       proyek_id: selectedProjectId,
       nama_proyek: selProj?.nama_proyek || 'Proyek Pembangunan',
       nama_tahap: newDocForm.nama_tahap.trim(),
@@ -1719,9 +1727,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       deskripsi: newDocForm.deskripsi.trim(),
       foto_url: finalFileUrl,
       tanggal_unggah: new Date().toISOString().split('T')[0],
-      diunggah_oleh: `${currentUser.nama} (${
-        currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
-      })`,
+      diunggah_oleh: `${currentUser.nama} (${currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
+        })`,
       tipe_file: finalType,
     };
 
@@ -1798,49 +1805,72 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     return 'ditangguhkan';
   };
 
-  // Filter aduan dan evaluasi khusus proyek yang ditugaskan jika role = penanggung_jawab
-  const projectAduanList = useMemo(() => {
+  // Single source of truth: proyek yang boleh dikelola / dilihat akun saat ini
+  const isPimpinanAccount =
+    currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah';
+  const hasExplicitAdminScope =
+    currentUser.dinas_id != null || Boolean((currentUser.nama_dinas || '').trim());
+
+  const scopedProjects = useMemo(() => {
+    if (isPimpinanAccount) return projectList;
     if (currentUser.role === 'penanggung_jawab' && unlockedProject) {
-      return aduanList.filter(
-        (item) =>
-          Number(item.proyek_id) === Number(unlockedProject.id) ||
-          (item.nama_proyek &&
-            unlockedProject.nama_proyek &&
-            (item.nama_proyek.toLowerCase().trim() === unlockedProject.nama_proyek.toLowerCase().trim() ||
-              item.nama_proyek.toLowerCase().includes(unlockedProject.nama_proyek.toLowerCase()) ||
-              unlockedProject.nama_proyek.toLowerCase().includes(item.nama_proyek.toLowerCase())))
-      );
+      return [unlockedProject];
+    }
+    if (hasExplicitAdminScope) {
+      return projectList.filter((p) => canAdminManageProject(currentUser, p));
+    }
+    return projectList;
+  }, [projectList, currentUser, unlockedProject, isPimpinanAccount, hasExplicitAdminScope]);
+
+  const matchesScopedProject = (itemProyekId?: number | string | null, itemNamaProyek?: string | null) => {
+    if (isPimpinanAccount) return true;
+    const idNum = Number(itemProyekId);
+    const nameNorm = (itemNamaProyek || '').trim().toLowerCase();
+    return scopedProjects.some((p) => {
+      if (!Number.isNaN(idNum) && idNum > 0 && Number(p.id) === idNum) return true;
+      const pNameNorm = (p.nama_proyek || '').trim().toLowerCase();
+      if (nameNorm && pNameNorm) {
+        return nameNorm === pNameNorm || nameNorm.includes(pNameNorm) || pNameNorm.includes(nameNorm);
+      }
+      return false;
+    });
+  };
+
+  // Filter aduan dan evaluasi sesuai proyek yang menjadi tanggung jawab akun (PJ maupun Admin Dinas)
+  const projectAduanList = useMemo(() => {
+    if (isPimpinanAccount) return aduanList;
+    if (currentUser.role === 'penanggung_jawab' && unlockedProject) {
+      return aduanList.filter((item) => matchesScopedProject(item.proyek_id, item.nama_proyek));
+    }
+    if (hasExplicitAdminScope) {
+      return aduanList.filter((item) => matchesScopedProject(item.proyek_id, item.nama_proyek));
     }
     return aduanList;
-  }, [aduanList, currentUser.role, unlockedProject]);
+  }, [aduanList, currentUser.role, unlockedProject, scopedProjects, isPimpinanAccount, hasExplicitAdminScope]);
 
   const projectAduanMenungguCount = useMemo(() => {
     return projectAduanList.filter((a) => a.status === 'menunggu').length;
   }, [projectAduanList]);
 
   const projectEvaluasiList = useMemo(() => {
+    if (isPimpinanAccount) return evaluasiList;
     if (currentUser.role === 'penanggung_jawab' && unlockedProject) {
-      return evaluasiList.filter(
-        (item) =>
-          Number(item.proyek_id) === Number(unlockedProject.id) ||
-          (item.nama_proyek &&
-            unlockedProject.nama_proyek &&
-            (item.nama_proyek.toLowerCase().trim() === unlockedProject.nama_proyek.toLowerCase().trim() ||
-              item.nama_proyek.toLowerCase().includes(unlockedProject.nama_proyek.toLowerCase()) ||
-              unlockedProject.nama_proyek.toLowerCase().includes(item.nama_proyek.toLowerCase())))
-      );
+      return evaluasiList.filter((item) => matchesScopedProject(item.proyek_id, item.nama_proyek));
+    }
+    if (hasExplicitAdminScope) {
+      return evaluasiList.filter((item) => matchesScopedProject(item.proyek_id, item.nama_proyek));
     }
     return evaluasiList;
-  }, [evaluasiList, currentUser.role, unlockedProject]);
+  }, [evaluasiList, currentUser.role, unlockedProject, scopedProjects, isPimpinanAccount, hasExplicitAdminScope]);
 
-  // Quick stats calculation
-  const totalAnggaran = projectList.reduce((acc, p) => acc + p.anggaran, 0);
-  const berjalanCount = projectList.filter((p) => p.status === 'berjalan').length;
-  const selesaiCount = projectList.filter((p) => p.status === 'selesai').length;
-  const tertundaCount = projectList.filter((p) => p.status === 'ditangguhkan').length;
-  const aduanMenungguCount = aduanList.filter((a) => a.status === 'menunggu').length;
+  // Quick stats calculation (disinkronkan dengan scopedProjects & projectAduanList)
+  const totalAnggaran = scopedProjects.reduce((acc, p) => acc + p.anggaran, 0);
+  const berjalanCount = scopedProjects.filter((p) => p.status === 'berjalan').length;
+  const selesaiCount = scopedProjects.filter((p) => p.status === 'selesai').length;
+  const tertundaCount = scopedProjects.filter((p) => p.status === 'ditangguhkan').length;
+  const aduanMenungguCount = projectAduanList.filter((a) => a.status === 'menunggu').length;
 
-  const filteredProjects = projectList.filter((p) => {
+  const filteredProjects = scopedProjects.filter((p) => {
     if (filterStatus !== 'semua') {
       const normalized = getDisplayStatus(p.status, p.progres_persen);
       if (p.status !== filterStatus && normalized !== filterStatus) return false;
@@ -3794,10 +3824,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
       {/* ── MODAL: UNGGAH DOKUMENTASI (2-Kolom Responsif) ── */}
       {isNewDocModalOpen && (() => {
-        const availableProjectsForDoc =
-          currentUser.role === 'penanggung_jawab' && unlockedProject
-            ? [unlockedProject]
-            : projectList;
+        const availableProjectsForDoc = scopedProjects;
         const selectedDocProject =
           availableProjectsForDoc.find((p) => p.id === Number(newDocForm.proyek_id)) ||
           availableProjectsForDoc[0];
@@ -3880,11 +3907,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               setDocFileError(null);
                               setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
                             }}
-                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${
-                              docUploadMode === 'file'
-                                ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
-                                : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
-                            }`}
+                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${docUploadMode === 'file'
+                              ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
+                              : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
+                              }`}
                           >
                             Dari perangkat
                           </button>
@@ -3895,11 +3921,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               setDocFileError(null);
                               setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
                             }}
-                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${
-                              docUploadMode === 'url'
-                                ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
-                                : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
-                            }`}
+                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${docUploadMode === 'url'
+                              ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
+                              : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
+                              }`}
                           >
                             Tautan / URL
                           </button>
@@ -3946,13 +3971,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                   }
                                 }}
                                 onClick={() => docFileInputRef.current?.click()}
-                                className={`flex-1 min-h-[260px] border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
-                                  isDocDragging
-                                    ? 'border-[#1A4B76] bg-[#E8F1F8]'
-                                    : docFieldErrors.source || docFileError
-                                      ? 'border-rose-400 bg-rose-50/40'
-                                      : 'border-[#6B9AC4] bg-[#F4F8FB] hover:bg-[#EAF2F8]'
-                                }`}
+                                className={`flex-1 min-h-[260px] border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${isDocDragging
+                                  ? 'border-[#1A4B76] bg-[#E8F1F8]'
+                                  : docFieldErrors.source || docFileError
+                                    ? 'border-rose-400 bg-rose-50/40'
+                                    : 'border-[#6B9AC4] bg-[#F4F8FB] hover:bg-[#EAF2F8]'
+                                  }`}
                               >
                                 <div className="font-heading text-base font-bold text-[#1A4B76]">
                                   Tarik foto atau video ke sini
@@ -4063,11 +4087,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                     tipe_file: isVid ? 'video' : 'foto',
                                   });
                                 }}
-                                className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm bg-white transition-colors ${
-                                  docFieldErrors.source || docFileError
-                                    ? 'border-rose-400 focus:border-rose-500'
-                                    : 'border-slate-300 focus:border-[#1A4B76]'
-                                }`}
+                                className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm bg-white transition-colors ${docFieldErrors.source || docFileError
+                                  ? 'border-rose-400 focus:border-rose-500'
+                                  : 'border-slate-300 focus:border-[#1A4B76]'
+                                  }`}
                               />
                               <div className="flex items-center gap-2 mt-2 flex-wrap">
                                 <span className="text-xs text-slate-500">Contoh Cepat:</span>
@@ -4176,11 +4199,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               });
                             }}
                             disabled={currentUser.role === 'penanggung_jawab' && !!unlockedProject}
-                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 disabled:bg-slate-100 ${
-                              docFieldErrors.proyek_id
-                                ? 'border-rose-400 focus:border-rose-500'
-                                : 'border-slate-300 focus:border-[#1A4B76]'
-                            }`}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 disabled:bg-slate-100 ${docFieldErrors.proyek_id
+                              ? 'border-rose-400 focus:border-rose-500'
+                              : 'border-slate-300 focus:border-[#1A4B76]'
+                              }`}
                           >
                             {availableProjectsForDoc.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -4209,11 +4231,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               setDocFieldErrors((prev) => ({ ...prev, nama_tahap: undefined }));
                               setNewDocForm({ ...newDocForm, nama_tahap: e.target.value });
                             }}
-                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 ${
-                              docFieldErrors.nama_tahap
-                                ? 'border-rose-400 focus:border-rose-500'
-                                : 'border-slate-300 focus:border-[#1A4B76]'
-                            }`}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 ${docFieldErrors.nama_tahap
+                              ? 'border-rose-400 focus:border-rose-500'
+                              : 'border-slate-300 focus:border-[#1A4B76]'
+                              }`}
                           >
                             <option value="">Pilih tahapan</option>
                             {stageOptionsForDoc.map((st) => (
@@ -4251,11 +4272,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               setDocFieldErrors((prev) => ({ ...prev, judul: undefined }));
                               setNewDocForm({ ...newDocForm, judul: e.target.value });
                             }}
-                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 ${
-                              docFieldErrors.judul
-                                ? 'border-rose-400 focus:border-rose-500'
-                                : 'border-slate-300 focus:border-[#1A4B76]'
-                            }`}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 ${docFieldErrors.judul
+                              ? 'border-rose-400 focus:border-rose-500'
+                              : 'border-slate-300 focus:border-[#1A4B76]'
+                              }`}
                           />
                           {docFieldErrors.judul && (
                             <p className="mt-1 text-xs font-semibold text-rose-600">
@@ -4280,11 +4300,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               setDocFieldErrors((prev) => ({ ...prev, deskripsi: undefined }));
                               setNewDocForm({ ...newDocForm, deskripsi: e.target.value });
                             }}
-                            className={`w-full px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 leading-relaxed resize-y min-h-[104px] ${
-                              docFieldErrors.deskripsi
-                                ? 'border-rose-400 focus:border-rose-500'
-                                : 'border-slate-300 focus:border-[#1A4B76]'
-                            }`}
+                            className={`w-full px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 leading-relaxed resize-y min-h-[104px] ${docFieldErrors.deskripsi
+                              ? 'border-rose-400 focus:border-rose-500'
+                              : 'border-slate-300 focus:border-[#1A4B76]'
+                              }`}
                           />
                           {docFieldErrors.deskripsi && (
                             <p className="mt-1 text-xs font-semibold text-rose-600">
@@ -4480,7 +4499,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           </div>
         )}
 
-      {/* ── MODAL: RESPON & TANGGAPAN RESMI ADUAN WARGA ── */}
+      {/* ── MODAL: PERBARUI TANGGAPAN ADUAN (2-Kolom Split) ── */}
       {selectedAduanToReply &&
         renderPortal(
           <div
@@ -4492,198 +4511,212 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           >
             <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
               <div
-                className="relative w-full max-w-2xl sm:max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                className="relative w-full max-w-[960px] bg-white rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-[38%_62%] text-left my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Header */}
-                <div className="bg-gradient-to-r from-[#184C78] to-[#1F5F94] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                      <MessageSquare className="w-4 h-4 text-cyan-300" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-mono font-bold text-white bg-white/15 px-2 py-0.5 rounded border border-white/20">
-                          #ADUAN-{selectedAduanToReply.id}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-400/20 text-slate-200 border-white/20">
-                          {selectedAduanToReply.status === 'selesai'
-                            ? 'Selesai & Ditanggapi'
-                            : selectedAduanToReply.status === 'diproses'
-                              ? 'Sedang Ditindaklanjuti'
-                              : 'Menunggu Telaah Dinas'}
-                        </span>
-                      </div>
-                      <h3
-                        id="modal-reply-aduan-title"
-                        className="font-heading text-base sm:text-lg font-bold leading-tight text-white mt-0.5 truncate"
-                      >
-                        Respon &amp; Tanggapan Resmi Aduan Warga
-                      </h3>
-                    </div>
+                {/* ── KOLOM KIRI: RINGKASAN ADUAN (NAVY) ── */}
+                <div className="bg-[#0D3050] text-white p-6 sm:p-7 flex flex-col overflow-y-auto scrollbar-thin">
+                  <div className="text-xs text-white/70 font-medium">
+                    Aduan #{selectedAduanToReply.id}, {selectedAduanToReply.kategori_aduan || 'Pengaduan Umum'}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAduanToReply(null)}
-                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
-                    title="Tutup Modal"
-                    aria-label="Tutup Modal"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  <h3 className="font-heading text-xl sm:text-[22px] font-extrabold leading-snug text-white mt-2.5 break-words">
+                    {selectedAduanToReply.judul || 'Aduan Warga'}
+                  </h3>
+                  <div className="text-xs sm:text-[13px] text-white/80 mt-2 leading-relaxed">
+                    {selectedAduanToReply.nama_proyek}
+                  </div>
+
+                  <div className="border-t border-white/15 my-6" />
+
+                  {/* Vertical Timeline: Pelapor & Tanggapan Aktif */}
+                  <div className="space-y-0">
+                    {/* Reporter item */}
+                    <div className="relative flex items-start gap-3.5 pb-6">
+                      {selectedAduanToReply.tanggapan_dinas && (
+                        <span
+                          className="absolute left-[5px] top-4 bottom-0 w-px bg-white/20"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        className="relative z-10 mt-1 w-3 h-3 rounded-full bg-[#E5A93B] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <div className="text-sm font-bold text-white leading-tight">
+                          {selectedAduanToReply.nama_pelapor || 'Warga Masyarakat'}
+                        </div>
+                        <div className="text-[11px] text-white/65">
+                          {selectedAduanToReply.email_pelapor || 'warga@civictrack.id'}, {selectedAduanToReply.tanggal_lapor}
+                        </div>
+                        <p className="text-xs sm:text-[13px] text-white/95 leading-relaxed pt-1 whitespace-pre-wrap">
+                          “{selectedAduanToReply.isi_laporan}”
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Active Response item */}
+                    {selectedAduanToReply.tanggapan_dinas && (
+                      <div className="relative flex items-start gap-3.5">
+                        <span
+                          className="relative z-10 mt-2 w-3 h-3 rounded-full bg-[#6FCF97] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <div className="flex-1 min-w-0 rounded-xl bg-white/10 p-4 space-y-1.5">
+                          <div className="text-xs font-bold text-white">
+                            Tanggapan dinas yang aktif
+                          </div>
+                          <div className="text-[11px] text-white/65">
+                            {selectedAduanToReply.tanggal_tanggapan || selectedAduanToReply.tanggal_lapor}
+                          </div>
+                          <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap pt-0.5">
+                            {selectedAduanToReply.tanggapan_dinas}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Form Body */}
-                <form onSubmit={handleSubmitReplyAduan} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
+                {/* ── KOLOM KANAN: FORM PERBARUI TANGGAPAN ── */}
+                <form
+                  onSubmit={handleSubmitReplyAduan}
+                  className="flex flex-col flex-1 overflow-hidden min-h-0 bg-white"
+                >
+                  {/* Header */}
+                  <div className="px-6 sm:px-8 pt-6 pb-4 flex items-center justify-between gap-3 shrink-0">
+                    <h4
+                      id="modal-reply-aduan-title"
+                      className="font-heading text-lg sm:text-xl font-extrabold text-slate-900"
+                    >
+                      Perbarui tanggapan
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAduanToReply(null)}
+                      className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      title="Tutup Modal"
+                      aria-label="Tutup Modal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Body */}
+                  <div className="flex-1 overflow-y-auto px-6 sm:px-8 pb-6 space-y-5 scrollbar-thin">
                     {replySuccessMessage && (
-                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-fade-in shadow-xs">
+                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-fade-in">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>{replySuccessMessage}</span>
                       </div>
                     )}
                     {replyError && (
-                      <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center gap-2 animate-fade-in shadow-xs">
+                      <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center gap-2 animate-fade-in">
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         <span>{replyError}</span>
                       </div>
                     )}
 
-                    {/* Report Details */}
-                    <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#DCE0E6] space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE0E6] pb-2.5">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6C757D]">
-                            Proyek Pembangunan Terkait:
-                          </span>
-                          <div className="font-heading font-bold text-sm text-[#184C78] mt-0.5">
-                            {selectedAduanToReply.nama_proyek}
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-semibold text-[#2980B9] bg-[#EBF4FB] px-2.5 py-1 rounded-lg border border-[#c5def2] self-start sm:self-auto">
-                          {selectedAduanToReply.kategori_aduan || 'Pengaduan Teknis Lapangan'}
-                        </span>
+                    {/* Status tindak lanjut (3-segment control) */}
+                    <div>
+                      <div className="text-xs font-bold text-slate-800 mb-2">
+                        Status tindak lanjut
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6C757D]">
-                        <div className="flex items-center gap-1.5 font-medium">
-                          <User className="w-3.5 h-3.5 text-[#2980B9]" />
-                          <span>
-                            Pelapor: <strong>{selectedAduanToReply.nama_pelapor || 'Warga Masyarakat'}</strong>{' '}
-                            ({selectedAduanToReply.email_pelapor || 'budi.santoso@civictrack.demo'})
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 text-slate-500 font-mono">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{selectedAduanToReply.tanggal_lapor}</span>
-                        </div>
-                      </div>
-                      <div className="p-3 bg-white rounded-xl border border-[#DCE0E6] space-y-1">
-                        <div className="font-bold text-[#212529] text-xs">{selectedAduanToReply.judul}</div>
-                        <p className="text-slate-700 leading-relaxed italic whitespace-pre-wrap">
-                          "{selectedAduanToReply.isi_laporan}"
-                        </p>
+                      <div className="grid grid-cols-3 bg-[#F1F5F9] p-1 rounded-xl gap-1">
+                        {([
+                          { key: 'diterima', label: 'Diterima', value: 'diproses' as const },
+                          { key: 'diproses', label: 'Diproses', value: 'diproses' as const },
+                          { key: 'selesai', label: 'Selesai', value: 'selesai' as const },
+                        ]).map((seg) => {
+                          const isActive =
+                            seg.key === 'selesai'
+                              ? replyStatus === 'selesai'
+                              : seg.key === 'diproses'
+                                ? replyStatus === 'diproses' && selectedAduanToReply.status !== 'menunggu'
+                                : replyStatus === 'diproses' && selectedAduanToReply.status === 'menunggu';
+                          return (
+                            <button
+                              key={seg.key}
+                              type="button"
+                              aria-pressed={isActive}
+                              onClick={() => setReplyStatus(seg.value)}
+                              className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                isActive
+                                  ? 'bg-white text-slate-900 font-bold shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {seg.label}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    {/* Existing response if present */}
-                    {selectedAduanToReply.tanggapan_dinas && (
-                      <div className="p-3.5 bg-[#EBF4FB] rounded-xl border border-[#c5def2] space-y-1.5">
-                        <div className="flex items-center justify-between font-bold text-[#184C78] text-xs">
-                          <span className="flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                            <span>Tanggapan Resmi yang Sedang Aktif:</span>
-                          </span>
-                          <span className="text-[10px] font-mono text-slate-500 font-normal">
-                            {selectedAduanToReply.tanggal_tanggapan || selectedAduanToReply.tanggal_lapor}
-                          </span>
-                        </div>
-                        <p className="text-slate-800 leading-relaxed whitespace-pre-wrap bg-white/70 p-2.5 rounded-lg border border-[#c5def2]/60">
-                          {selectedAduanToReply.tanggapan_dinas}
-                        </p>
+                    {/* Mulai dari template (pill chips) */}
+                    <div>
+                      <div className="text-xs font-bold text-slate-800 mb-2">
+                        Mulai dari template
                       </div>
-                    )}
-
-                    {/* Template Buttons */}
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#6C757D] flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#2980B9]" />
-                        <span>Pilihan Template Tanggapan Cepat:</span>
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {TEMPLATE_TANGGAPAN.map((tpl, idx) => (
                           <button
                             key={idx}
                             type="button"
                             onClick={() => setReplyText(tpl.text)}
-                            className="p-2.5 text-left rounded-xl bg-[#F5F7FA] hover:bg-[#EBF4FB] border border-[#DCE0E6] hover:border-[#2980B9] transition-all cursor-pointer group"
+                            className="px-4 py-2 min-h-[38px] rounded-full bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                           >
-                            <div className="font-bold text-[#184C78] text-[11px] group-hover:text-[#2980B9] flex items-center justify-between">
-                              <span>{tpl.label}</span>
-                              <span className="text-[10px] text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                                Gunakan ➔
-                              </span>
-                            </div>
-                            <p className="text-[10.5px] text-[#6C757D] line-clamp-2 mt-0.5 leading-snug">
-                              {tpl.text}
-                            </p>
+                            {tpl.label}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Status Selector */}
+                    {/* Isi tanggapan dan tindakan dinas */}
                     <div>
-                      <label className="block font-semibold text-[#184C78] mb-1.5">
-                        Pilih Status Tindak Lanjut Aduan:
-                      </label>
-                      <select
-                        value={replyStatus}
-                        onChange={(e) => setReplyStatus(e.target.value as 'diproses' | 'selesai')}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl bg-white outline-none focus:border-[#2980B9] font-semibold text-xs"
+                      <label
+                        htmlFor="reply-textarea-aduan"
+                        className="block text-xs font-bold text-slate-800 mb-2"
                       >
-                        <option value="diproses">🟡 Sedang Ditindaklanjuti Tim Lapangan &amp; Kontraktor</option>
-                        <option value="selesai">🟢 Tindak Lanjut Selesai / Rampung Sempurna</option>
-                      </select>
-                    </div>
-
-                    {/* Response Textarea */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block font-semibold text-[#184C78]">
-                          Uraian Tanggapan &amp; Tindakan Konkret Dinas:
-                        </label>
-                        <span className="text-[11px] text-[#6C757D] font-mono">
-                          {replyText.length}/2000 Karakter
-                        </span>
-                      </div>
+                        Isi tanggapan dan tindakan dinas
+                      </label>
                       <textarea
-                        rows={5}
+                        id="reply-textarea-aduan"
+                        rows={7}
                         required
+                        maxLength={2000}
                         placeholder="Tuliskan tindakan konkret yang telah atau sedang diambil oleh dinas teknis..."
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        className="w-full p-3 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] leading-relaxed text-xs"
+                        className="w-full p-4 border border-slate-200 rounded-xl outline-none focus:border-[#0D3050] leading-relaxed text-sm text-slate-800 resize-y min-h-[160px]"
                       />
+                      <div className="text-right text-[11px] text-slate-500 mt-1.5 tabular-nums">
+                        {replyText.length} dari 2000 karakter
+                      </div>
                     </div>
                   </div>
 
                   {/* Footer */}
-                  <div className="p-4 sm:p-5 bg-[#F5F7FA] border-t border-[#DCE0E6] flex flex-col-reverse sm:flex-row items-center justify-between gap-3 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAduanToReply(null)}
-                      className="w-full sm:w-auto px-4 py-2 text-xs font-semibold rounded-xl bg-white border border-[#DCE0E6] text-[#495057] hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                      Batal / Tutup
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmittingReply || !replyText.trim()}
-                      className="w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5 px-5 disabled:opacity-60 cursor-pointer shadow-sm"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isSubmittingReply ? 'Mempublikasikan...' : 'Publikasikan Tanggapan Resmi'}</span>
-                    </button>
+                  <div className="px-6 sm:px-8 py-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                    <span className="text-xs text-slate-500">
+                      Tanggapan ini akan terlihat oleh warga.
+                    </span>
+                    <div className="flex items-center justify-end gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAduanToReply(null)}
+                        className="flex-1 sm:flex-none min-h-[44px] px-5 text-sm font-semibold rounded-xl text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReply || !replyText.trim()}
+                        className="flex-1 sm:flex-none min-h-[44px] px-6 text-sm font-bold rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        {isSubmittingReply ? 'Mempublikasikan...' : 'Publikasikan tanggapan'}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </div>
@@ -4755,10 +4788,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           <div className="space-y-4">
             {/* ── SPATIAL MINIMAP OVERVIEW WIDGET (GIS PREVIEW) - SCOPED KE PROYEK TANGGUNG JAWAB ADMIN ── */}
             {(() => {
-              const adminScopedProjects =
-                currentUser.role === 'penanggung_jawab' && unlockedProject
-                  ? [unlockedProject]
-                  : projectList.filter((p) => canAdminManageProject(currentUser, p));
+              const adminScopedProjects = scopedProjects;
               return (
                 <>
                   {onOpenMapExplorer && (
@@ -5067,7 +5097,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           const activeTimelineProject =
             (currentUser.role === 'penanggung_jawab' && unlockedProject)
               ? unlockedProject
-              : projectList.find((p) => p.id === selectedProjectForTimeline) || null;
+              : scopedProjects.find((p) => p.id === selectedProjectForTimeline) || scopedProjects[0] || null;
           const fmtTimelineDate = (d?: string | null) => {
             if (!d) return '-';
             const parsed = new Date(d);
@@ -5113,11 +5143,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     <div className="mt-4 space-y-2">
                       <select
                         aria-label="Pilih proyek linimasa"
-                        value={selectedProjectForTimeline}
+                        value={activeTimelineProject?.id ?? selectedProjectForTimeline}
                         onChange={(e) => setSelectedProjectForTimeline(Number(e.target.value))}
                         className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#0D3050] font-medium"
                       >
-                        {projectList.map((p) => (
+                        {scopedProjects.map((p) => (
                           <option key={p.id} value={p.id}>
                             [{getProjectEffectiveCode(p)}] {p.nama_proyek}
                           </option>
@@ -5300,16 +5330,21 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
         {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
         {activeTab === 'dokumentasi' && (() => {
-          const baseDocs =
-            currentUser.role === 'penanggung_jawab' && unlockedProject
-              ? dokumentasiList.filter(
-                (doc) =>
-                  doc.proyek_id === unlockedProject.id ||
-                  (doc.nama_proyek &&
-                    unlockedProject.nama_proyek &&
-                    doc.nama_proyek.toLowerCase() === unlockedProject.nama_proyek.toLowerCase())
-              )
-              : dokumentasiList;
+          const currentUserNameLower = (currentUser.nama || '').trim().toLowerCase();
+
+          const baseDocs = isPimpinanAccount
+            ? dokumentasiList
+            : dokumentasiList.filter((doc) => {
+              const matchesOwned = matchesScopedProject(doc.proyek_id, doc.nama_proyek);
+              const uploadedByMe =
+                !!currentUserNameLower &&
+                (doc.diunggah_oleh || '').trim().toLowerCase().startsWith(currentUserNameLower);
+
+              if (currentUser.role === 'penanggung_jawab' && unlockedProject) {
+                return matchesOwned;
+              }
+              return matchesOwned || uploadedByMe;
+            });
 
           const proyekOptions = Array.from(
             new Set(baseDocs.map((d) => d.nama_proyek).filter(Boolean))
@@ -5643,6 +5678,19 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               </div>
                             </div>
                           </div>
+
+                          {/* Pemeriksaan Vision AI untuk foto unggahan langsung */}
+                          {!isSelectedVid &&
+                            (selectedDocDetail.foto_url || '').startsWith('/uploads/') &&
+                            selectedDocDetail.id < 1_000_000_000 && (
+                              <div className="pt-2">
+                                <VisionReview
+                                  key={`${selectedDocDetail.proyek_id}-${selectedDocDetail.id}`}
+                                  project={selectedDocDetail.proyek_id}
+                                  doc={selectedDocDetail.id}
+                                />
+                              </div>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2.5 pt-2">

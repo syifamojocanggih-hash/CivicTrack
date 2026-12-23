@@ -31,6 +31,7 @@ import type {
 } from '../../types';
 import { MiniMapOverview } from './MiniMapOverview';
 import { DelayMonitoringPanel } from './DelayMonitoringPanel';
+import { VisionMonitoring } from './VisionMonitoring';
 import { apiService } from '../../services/api';
 
 interface PimpinanDashboardProps {
@@ -608,7 +609,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
       {/* ── SECTION 1: MATRIKS KINERJA DINAS ── */}
-      {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'sentimen_ai', 'laporan_eksekutif'].includes(activeTab)) && (
+      {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'sentimen_ai', 'vision_monitoring', 'laporan_eksekutif'].includes(activeTab)) && (
         <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
           <div className="p-4 border-b border-[#DCE0E6] flex items-center justify-between">
             <div>
@@ -1296,6 +1297,11 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── TAB CONTENT: PEMANTAUAN BUKTI VISION AI ── */}
+      {activeTab === 'vision_monitoring' && (
+        <VisionMonitoring />
       )}
 
       {/* ── TAB CONTENT 4: PUSAT LAPORAN EKSEKUTIF ── */}

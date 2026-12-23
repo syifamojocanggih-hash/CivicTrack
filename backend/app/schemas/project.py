@@ -150,6 +150,9 @@ class DokumentasiResponse(BaseModel):
     id: int
     proyek_id: int
     tahapan_id: Optional[int] = None
+    nama_tahap: Optional[str] = None
+    judul: Optional[str] = None
+    deskripsi: Optional[str] = None
     tipe_media: MediaType
     url_file: str
     ukuran_file: Optional[int] = None

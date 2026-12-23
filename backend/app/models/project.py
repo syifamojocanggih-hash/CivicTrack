@@ -1,7 +1,7 @@
 import enum
 from sqlalchemy import (
     Column, BigInteger, String, Integer, SmallInteger, Numeric,
-    Date, DateTime, Enum, ForeignKey, Text, Boolean
+    Date, DateTime, Enum, ForeignKey, Text, Boolean, JSON
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -208,6 +208,13 @@ class EskalasiKontraktor(Base):
 class DokumentasiProyek(Base):
     __tablename__ = "dokumentasi_proyek"
 
+    judul = Column(String(200), nullable=True)
+    deskripsi = Column(Text, nullable=True)
+
+    @property
+    def nama_tahap(self):
+        return self.tahapan.nama_tahap if self.tahapan else None
+
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True, index=True)
     proyek_id = Column(BigInteger, ForeignKey("proyek.id", ondelete="CASCADE"), nullable=False, index=True)
     tahapan_id = Column(BigInteger, ForeignKey("tahapan_progres.id", ondelete="SET NULL"), nullable=True)
@@ -220,3 +227,38 @@ class DokumentasiProyek(Base):
     proyek = relationship("Proyek", back_populates="dokumentasi_list")
     tahapan = relationship("TahapanProgres", back_populates="dokumentasi_list")
     pengunggah = relationship("User", foreign_keys=[diunggah_oleh])
+
+
+class AnalisisDokumentasi(Base):
+    __tablename__ = "analisis_dokumentasi"
+
+    id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
+    dokumentasi_id = Column(BigInteger, ForeignKey("dokumentasi_proyek.id", ondelete="CASCADE"), nullable=False)
+    kunci = Column(String(64), unique=True)
+    tahapan_id = Column(BigInteger)
+    nama_tahap = Column(String(150))
+    progres_persen = Column(SmallInteger)
+    model = Column(String(150), nullable=False)
+    versi_instruksi = Column(String(64), nullable=False)
+    status = Column(String(16), nullable=False)
+    hasil = Column(JSON(none_as_null=True))
+    kode_error = Column(SmallInteger)
+    created_at = Column(DateTime, nullable=False)
+    verifikasi = relationship(
+        "VerifikasiDokumentasi",
+        order_by="VerifikasiDokumentasi.id.desc()",
+        passive_deletes=True,
+        cascade="all, delete-orphan",
+    )
+
+
+class VerifikasiDokumentasi(Base):
+    __tablename__ = "verifikasi_dokumentasi"
+
+    id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
+    analisis_id = Column(BigInteger, ForeignKey("analisis_dokumentasi.id", ondelete="CASCADE"), nullable=False)
+    petugas_id = Column(BigInteger, nullable=False)
+    nama_petugas = Column(String(200), nullable=False)
+    keputusan = Column(String(30), nullable=False)
+    alasan = Column(String(1000), nullable=False)
+    created_at = Column(DateTime, nullable=False)

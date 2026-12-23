@@ -1,6 +1,6 @@
 import os
 from typing import List
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # Groq AI
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-20b"
+    VISION_ENABLED: bool = False
+    GROQ_VISION_MODEL: str = "qwen/qwen3.8-27b"
+    VISION_TIMEOUT: int = Field(default=20, ge=1, le=60)
+    VISION_MAX_IMAGE_SIZE_MB: int = Field(default=5, ge=1, le=20)
 
     # Geocoding & Routing Engine (Nominatim & OSRM)
     # Catatan: server demo OSRM hanya menyediakan profil 'driving' (mobil).

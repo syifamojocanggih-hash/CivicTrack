@@ -46,6 +46,8 @@ def validate_external_media_url(raw_url: str) -> tuple[str, MediaType]:
 def upload_project_media(
     id: int,
     tahapan_id: Optional[int] = Form(None),
+    judul: Optional[str] = Form(None),
+    deskripsi: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
     url_file: Optional[str] = Form(None),
     db: Session = Depends(get_db),
@@ -116,6 +118,8 @@ def upload_project_media(
         dok = DokumentasiProyek(
             proyek_id=id,
             tahapan_id=tahapan_id,
+            judul=judul.strip()[:200] if judul and judul.strip() else None,
+            deskripsi=deskripsi.strip() if deskripsi and deskripsi.strip() else None,
             tipe_media=tipe_media,
             url_file=file_url,
             ukuran_file=size_kb,

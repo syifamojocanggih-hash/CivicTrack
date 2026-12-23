@@ -2,6 +2,7 @@ from app.models.user import User, Dinas, WilayahAdministratif, UserRole, Wilayah
 from app.models.project import (
     Proyek, TahapanProgres, DokumentasiProyek, ProyekKategori, ProyekStatus, MediaType,
     RiwayatRevisiJadwal, EskalasiKontraktor, JenisEskalasi, StatusEskalasi,
+    AnalisisDokumentasi, VerifikasiDokumentasi,
 )
 from app.models.report import LaporanMasyarakat, RatingKepuasan, LaporanStatus, LaporanKategori
 from app.models.notification import SubscriptionNotifikasi, Notifikasi, NotificationLog, PushSubscription, NotificationPriority
@@ -12,6 +13,7 @@ __all__ = [
     "User", "Dinas", "WilayahAdministratif", "UserRole", "WilayahLevel",
     "Proyek", "TahapanProgres", "DokumentasiProyek", "ProyekKategori", "ProyekStatus", "MediaType",
     "RiwayatRevisiJadwal", "EskalasiKontraktor", "JenisEskalasi", "StatusEskalasi",
+    "AnalisisDokumentasi", "VerifikasiDokumentasi",
     "LaporanMasyarakat", "RatingKepuasan", "LaporanStatus", "LaporanKategori",
     "SubscriptionNotifikasi", "Notifikasi",
     "RekomendasiRute", "PrioritasRute", "SavedRoute", "ModaTransportasi",

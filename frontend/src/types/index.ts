@@ -814,3 +814,50 @@ export interface RaporProyekData {
   };
 }
 
+// ── AI VISION DOKUMENTASI ─────────────────────────────────────
+export type VisionDecisionChoice = 'diterima' | 'minta_foto' | 'inspeksi';
+
+export interface VisionResult {
+  relevansi: 'sesuai' | 'tidak_relevan' | 'tidak_dapat_dinilai';
+  tahapan_terdeteksi: string;
+  objek_terdeteksi: string[];
+  dukungan_tahapan: 'mendukung' | 'perlu_verifikasi' | 'tidak_cukup_bukti';
+  observasi: string;
+  keterbatasan: string;
+  rekomendasi: string;
+}
+
+export interface VisionDecision {
+  id: number;
+  petugas_id: number;
+  nama_petugas: string;
+  keputusan: VisionDecisionChoice;
+  alasan: string;
+  created_at: string;
+}
+
+export interface VisionHistory {
+  id: number;
+  dokumentasi_id: number;
+  tahapan_id: number | null;
+  nama_tahap: string | null;
+  progres_persen: number | null;
+  model: string;
+  versi_instruksi: string;
+  status: 'memproses' | 'selesai' | 'gagal';
+  hasil: VisionResult | null;
+  kode_error: number | null;
+  created_at: string;
+  terkini: boolean;
+  verifikasi: VisionDecision[];
+}
+
+export interface VisionFinding {
+  proyek_id: number;
+  nama_proyek: string;
+  dinas: string;
+  url_file: string;
+  judul: string | null;
+  analisis: VisionHistory;
+}
+

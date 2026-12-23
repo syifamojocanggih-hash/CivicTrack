@@ -33,6 +33,11 @@ import type {
   LeadTimeAdvantageData,
   SuratTeguranData,
   RaporProyekData,
+  VisionDecision,
+  VisionDecisionChoice,
+  VisionFinding,
+  VisionHistory,
+  VisionResult,
 } from '../types';
 import { LAMONGAN_DESA_GEOJSON } from '../data/lamonganDesaGeoJSON';
 import { INITIAL_PROJECTS, STATS_DATA } from '../data/mockData';
@@ -2093,9 +2098,11 @@ export const apiService = {
     tahapanId?: number,
     options?: {
       urlFile?: string;
+      judul?: string;
+      deskripsi?: string;
       onProgress?: (percent: number) => void;
     }
-  ): Promise<{ id: number; url_file: string; tipe_media: string } | null> {
+  ): Promise<{ id: number; url_file: string; tipe_media: string; judul?: string | null; deskripsi?: string | null } | null> {
     const token = localStorage.getItem('civictrack_token');
     const formData = new FormData();
     if (file) {
@@ -2105,6 +2112,12 @@ export const apiService = {
     }
     if (tahapanId) {
       formData.append('tahapan_id', String(tahapanId));
+    }
+    if (options?.judul?.trim()) {
+      formData.append('judul', options.judul.trim());
+    }
+    if (options?.deskripsi?.trim()) {
+      formData.append('deskripsi', options.deskripsi.trim());
     }
 
     const endpoint = `${BASE_URL}/proyek/${proyekId}/dokumentasi`;
@@ -2164,6 +2177,53 @@ export const apiService = {
       console.warn('Backend uploadDokumentasi failed or unavailable, fallback to local media URL:', err);
       return null;
     }
+  },
+
+  async getVisionHistory(proyekId: number, dokId: number): Promise<VisionHistory[]> {
+    const token = localStorage.getItem('civictrack_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE_URL}/proyek/${proyekId}/dokumentasi/${dokId}/analisis`, { headers });
+    if (!res.ok) await handleApiError(res, 'Gagal memuat riwayat pemeriksaan Vision AI');
+    return res.json();
+  },
+
+  async analyzePhoto(proyekId: number, dokId: number): Promise<VisionResult> {
+    const token = localStorage.getItem('civictrack_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE_URL}/proyek/${proyekId}/dokumentasi/${dokId}/analisis`, {
+      method: 'POST',
+      headers,
+    });
+    if (!res.ok) await handleApiError(res, 'Pemeriksaan Vision AI gagal');
+    return res.json();
+  },
+
+  async recordVisionReview(
+    proyekId: number,
+    dokId: number,
+    analisisId: number,
+    payload: { keputusan: VisionDecisionChoice; alasan: string; sebelumnya: number | null }
+  ): Promise<VisionDecision> {
+    const token = localStorage.getItem('civictrack_token');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(
+      `${BASE_URL}/proyek/${proyekId}/dokumentasi/${dokId}/analisis/${analisisId}/verifikasi`,
+      { method: 'POST', headers, body: JSON.stringify(payload) }
+    );
+    if (!res.ok) await handleApiError(res, 'Gagal menyimpan keputusan petugas');
+    return res.json();
+  },
+
+  async getVisionFindings(): Promise<VisionFinding[]> {
+    const token = localStorage.getItem('civictrack_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE_URL}/proyek/vision/temuan`, { headers });
+    if (!res.ok) await handleApiError(res, 'Gagal memuat temuan Vision AI');
+    return res.json();
   },
 
   async getSavedRoutes(userId?: number): Promise<SavedRouteItem[]> {

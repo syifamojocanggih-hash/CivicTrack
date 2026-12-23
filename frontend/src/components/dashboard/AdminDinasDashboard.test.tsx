@@ -130,7 +130,7 @@ describe('AdminDinasDashboard Form Validation', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText(/Proyek Test Valid/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Proyek Test Valid/i)[0]).toBeInTheDocument();
     });
   });
 });
@@ -199,7 +199,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(/Sunting Data Proyek/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/Pembangunan Jembatan Kali Lamong Tahap 2/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Pembangunan Jembatan Kali Lamong Tahap 2/i)[0]).toBeInTheDocument();
     });
   });
 
@@ -399,8 +399,8 @@ describe('AdminDinasDashboard Aduan Response Modal', () => {
 
     // Modal should be visible
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Respon & Tanggapan Resmi Aduan Warga/i)).toBeInTheDocument();
-    expect(screen.getByText(/#ADUAN-101/i)).toBeInTheDocument();
+    expect(screen.getByText(/Perbarui tanggapan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aduan #101/i)).toBeInTheDocument();
 
     // Use a quick response template
     const templateBtn = screen.getByRole('button', { name: /Penyiraman & Reduksi Debu/i });
@@ -411,7 +411,7 @@ describe('AdminDinasDashboard Aduan Response Modal', () => {
     expect(textarea.value).toContain('penyiraman jalan');
 
     // Submit the response
-    const submitBtn = screen.getByRole('button', { name: /Publikasikan Tanggapan Resmi/i });
+    const submitBtn = screen.getByRole('button', { name: /Publikasikan tanggapan/i });
     await user.click(submitBtn);
 
     await waitFor(() => {

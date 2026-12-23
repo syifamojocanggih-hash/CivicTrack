@@ -6,7 +6,7 @@ from app.core.config import settings
 from app.routers import (
     auth, wilayah, dinas, projects, documentation,
     reports, subscriptions, stats, open_data, ratings,
-    ai_routes, evaluations, saved_routes, escalations, print_documents, route_finder
+    ai_routes, evaluations, saved_routes, escalations, print_documents, route_finder, vision
 )
 from contextlib import asynccontextmanager
 from slowapi.errors import RateLimitExceeded
@@ -78,6 +78,7 @@ app.include_router(evaluations.router, prefix=api_prefix)
 app.include_router(saved_routes.router, prefix=api_prefix)
 app.include_router(escalations.router, prefix=api_prefix)
 app.include_router(print_documents.router, prefix=api_prefix)
+app.include_router(vision.router, prefix=api_prefix)
 app.include_router(route_finder.router)
 
 from app.routers.stats import _compute_lead_time_advantage
