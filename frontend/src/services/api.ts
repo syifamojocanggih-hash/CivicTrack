@@ -2089,14 +2089,60 @@ export const apiService = {
 
   async uploadDokumentasi(
     proyekId: number,
-    file: File,
-    tahapanId?: number
+    file?: File | null,
+    tahapanId?: number,
+    options?: {
+      urlFile?: string;
+      onProgress?: (percent: number) => void;
+    }
   ): Promise<{ id: number; url_file: string; tipe_media: string } | null> {
     const token = localStorage.getItem('civictrack_token');
     const formData = new FormData();
-    formData.append('file', file);
+    if (file) {
+      formData.append('file', file);
+    } else if (options?.urlFile) {
+      formData.append('url_file', options.urlFile.trim());
+    }
     if (tahapanId) {
       formData.append('tahapan_id', String(tahapanId));
+    }
+
+    const endpoint = `${BASE_URL}/proyek/${proyekId}/dokumentasi`;
+
+    if (options?.onProgress && typeof XMLHttpRequest !== 'undefined') {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', endpoint);
+        if (token) {
+          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        }
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            options.onProgress?.(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              options.onProgress?.(100);
+              resolve(JSON.parse(xhr.responseText));
+            } catch {
+              resolve(null);
+            }
+          } else {
+            let msg = `Gagal mengunggah berkas dokumentasi (HTTP ${xhr.status}).`;
+            try {
+              const errBody = JSON.parse(xhr.responseText);
+              if (errBody?.detail) msg = String(errBody.detail);
+            } catch {}
+            reject(new Error(msg));
+          }
+        };
+        xhr.onerror = () => {
+          reject(new Error('Koneksi ke server gagal saat mengunggah dokumentasi.'));
+        };
+        xhr.send(formData);
+      });
     }
 
     const headers: Record<string, string> = {};
@@ -2105,7 +2151,7 @@ export const apiService = {
     }
 
     try {
-      const res = await fetch(`${BASE_URL}/proyek/${proyekId}/dokumentasi`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers,
         body: formData,

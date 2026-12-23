@@ -803,6 +803,14 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const [docFilePreview, setDocFilePreview] = useState<string | null>(null);
   const [docFileError, setDocFileError] = useState<string | null>(null);
   const [isSubmittingDoc, setIsSubmittingDoc] = useState(false);
+  const [docUploadProgress, setDocUploadProgress] = useState(0);
+  const [docFieldErrors, setDocFieldErrors] = useState<{
+    proyek_id?: string;
+    nama_tahap?: string;
+    judul?: string;
+    deskripsi?: string;
+    source?: string;
+  }>({});
   const [isDocDragging, setIsDocDragging] = useState(false);
   const docFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -1574,31 +1582,88 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const handleAddDocumentation = async (e: React.FormEvent) => {
     e.preventDefault();
     setDocFileError(null);
+    setDocFieldErrors({});
 
-    let finalFileUrl = newDocForm.foto_url.trim();
+    const nextErrors: {
+      proyek_id?: string;
+      nama_tahap?: string;
+      judul?: string;
+      deskripsi?: string;
+      source?: string;
+    } = {};
+
+    const selectedProjectId = Number(newDocForm.proyek_id);
+    const selProj = projectList.find((p) => p.id === selectedProjectId)
+      || (currentUser.role === 'penanggung_jawab' && unlockedProject?.id === selectedProjectId ? unlockedProject : undefined);
+    if (!selectedProjectId) {
+      nextErrors.proyek_id = 'Proyek terkait wajib dipilih.';
+    }
+
+    if (!newDocForm.nama_tahap.trim()) {
+      nextErrors.nama_tahap = 'Tahapan proyek wajib dipilih.';
+    }
+
+    if (!newDocForm.judul.trim()) {
+      nextErrors.judul = 'Judul dokumentasi wajib diisi.';
+    }
+
+    if (!newDocForm.deskripsi.trim()) {
+      nextErrors.deskripsi = 'Catatan teknis pengawas wajib diisi.';
+    }
+
+    let finalFileUrl = '';
     let finalType: 'foto' | 'video' | 'dokumen_teknis' = newDocForm.tipe_file;
 
     if (docUploadMode === 'file') {
       if (!selectedDocFile && !docFilePreview) {
-        setDocFileError('Silakan pilih berkas foto atau video dari penyimpanan perangkat Anda.');
-        return;
-      }
-      setIsSubmittingDoc(true);
-
-      if (
-        selectedDocFile?.type.startsWith('video/') ||
-        (docFilePreview && docFilePreview.startsWith('data:video/'))
-      ) {
-        finalType = 'video';
+        nextErrors.source = 'Pilih berkas foto atau video dari perangkat Anda.';
       } else {
-        finalType = 'foto';
+        finalType =
+          selectedDocFile?.type.startsWith('video/') ||
+          (docFilePreview && docFilePreview.startsWith('data:video/'))
+            ? 'video'
+            : 'foto';
       }
-
-      if (selectedDocFile) {
+    } else {
+      const candidateUrl = newDocForm.foto_url.trim();
+      if (!candidateUrl) {
+        nextErrors.source = 'Masukkan tautan/URL berkas foto atau video bukti.';
+      } else {
         try {
+          const parsedUrl = new URL(candidateUrl);
+          if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+            nextErrors.source = 'Hanya tautan http:// atau https:// yang diizinkan.';
+          } else {
+            finalFileUrl = candidateUrl;
+            finalType = /\.(mp4|mov|webm|avi)(\?|$)/i.test(candidateUrl) ? 'video' : 'foto';
+          }
+        } catch {
+          nextErrors.source = 'Format URL tidak valid. Gunakan awalan http:// atau https://.';
+        }
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setDocFieldErrors(nextErrors);
+      if (nextErrors.source) setDocFileError(nextErrors.source);
+      return;
+    }
+
+    setIsSubmittingDoc(true);
+    setDocUploadProgress(15);
+
+    const projectStages = selProj ? getProjectTimelineStages(selProj) : [];
+    const matchedStage = projectStages.find((s) => s.nama_tahap === newDocForm.nama_tahap);
+    const validTahapanId = matchedStage?.id && Number(matchedStage.id) < 1_000_000_000 ? Number(matchedStage.id) : undefined;
+
+    try {
+      if (docUploadMode === 'file') {
+        if (selectedDocFile) {
           const uploaded = await apiService.uploadDokumentasi(
-            Number(newDocForm.proyek_id),
-            selectedDocFile
+            selectedProjectId,
+            selectedDocFile,
+            validTahapanId,
+            { onProgress: (pct) => setDocUploadProgress(Math.max(15, pct)) }
           );
           if (uploaded?.url_file) {
             finalFileUrl = uploaded.url_file;
@@ -1606,40 +1671,57 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           } else {
             finalFileUrl = docFilePreview || '';
           }
-        } catch {
-          finalFileUrl = docFilePreview || '';
+        } else if (docFilePreview) {
+          finalFileUrl = docFilePreview;
         }
-      } else if (docFilePreview) {
-        finalFileUrl = docFilePreview;
+      } else {
+        setDocUploadProgress(55);
+        const uploaded = await apiService.uploadDokumentasi(
+          selectedProjectId,
+          null,
+          validTahapanId,
+          {
+            urlFile: finalFileUrl,
+            onProgress: (pct) => setDocUploadProgress(Math.max(55, pct)),
+          }
+        );
+        if (uploaded?.url_file) {
+          finalFileUrl = uploaded.url_file;
+          if (uploaded.tipe_media === 'video') finalType = 'video';
+        }
       }
-    } else {
-      if (!finalFileUrl) {
-        setDocFileError('Silakan masukkan tautan/URL berkas foto atau video bukti.');
-        return;
-      }
-      if (/\.(mp4|mov|webm|avi)(\?|$)/i.test(finalFileUrl)) {
-        finalType = 'video';
-      }
+    } catch (err: any) {
+      setIsSubmittingDoc(false);
+      setDocUploadProgress(0);
+      const errMsg = err?.message || 'Gagal mengunggah dokumentasi ke server. Periksa kembali berkas atau koneksi Anda.';
+      setDocFileError(errMsg);
+      setDocFieldErrors((prev) => ({ ...prev, source: errMsg }));
+      return;
     }
 
     if (!finalFileUrl) {
       setIsSubmittingDoc(false);
-      setDocFileError('Gagal memproses berkas dokumentasi. Pastikan berkas atau URL valid.');
+      setDocUploadProgress(0);
+      const errMsg = 'Gagal memproses berkas dokumentasi. Pastikan berkas atau URL valid.';
+      setDocFileError(errMsg);
+      setDocFieldErrors((prev) => ({ ...prev, source: errMsg }));
       return;
     }
 
-    const selProj = projectList.find((p) => p.id === Number(newDocForm.proyek_id));
+    setDocUploadProgress(100);
+
     const newDoc: DokumentasiProyek = {
       id: Date.now(),
-      proyek_id: Number(newDocForm.proyek_id),
-      nama_proyek: selProj?.nama_proyek || 'Pelebaran Jalan',
-      nama_tahap: newDocForm.nama_tahap || 'Inspeksi Fisik Lapangan',
+      proyek_id: selectedProjectId,
+      nama_proyek: selProj?.nama_proyek || 'Proyek Pembangunan',
+      nama_tahap: newDocForm.nama_tahap.trim(),
       judul: newDocForm.judul.trim(),
       deskripsi: newDocForm.deskripsi.trim(),
       foto_url: finalFileUrl,
       tanggal_unggah: new Date().toISOString().split('T')[0],
-      diunggah_oleh: `${currentUser.nama} (${currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
-        })`,
+      diunggah_oleh: `${currentUser.nama} (${
+        currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
+      })`,
       tipe_file: finalType,
     };
 
@@ -1653,12 +1735,14 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     } catch { }
 
     setIsSubmittingDoc(false);
+    setDocUploadProgress(0);
+    setDocFieldErrors({});
     setIsNewDocModalOpen(false);
     handleClearDocFile();
     setNewDocForm({
       proyek_id:
         currentUser.role === 'penanggung_jawab' && unlockedProject ? unlockedProject.id : 2,
-      nama_tahap: 'Galian & Pemadatan Lapis Pondasi',
+      nama_tahap: '',
       judul: '',
       deskripsi: '',
       foto_url: '',
@@ -3708,363 +3792,553 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         </div>
       )}
 
-      {/* ── MODAL: UPLOAD DOKUMENTASI FISIK ── */}
-      {isNewDocModalOpen && renderPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-doc-title"
-          className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
-          onClick={() => setIsNewDocModalOpen(false)}
-        >
-          <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
-            <div
-              className="relative w-full max-w-lg sm:max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header: Dark Blue #184C78 */}
-              <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <Upload className="w-4 h-4 text-emerald-300" />
-                  </div>
-                  <div>
-                    <h3 id="modal-doc-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                      Upload Bukti Dokumentasi Fisik
+      {/* ── MODAL: UNGGAH DOKUMENTASI (2-Kolom Responsif) ── */}
+      {isNewDocModalOpen && (() => {
+        const availableProjectsForDoc =
+          currentUser.role === 'penanggung_jawab' && unlockedProject
+            ? [unlockedProject]
+            : projectList;
+        const selectedDocProject =
+          availableProjectsForDoc.find((p) => p.id === Number(newDocForm.proyek_id)) ||
+          availableProjectsForDoc[0];
+        const stageOptionsForDoc = selectedDocProject
+          ? getProjectTimelineStages(selectedDocProject)
+          : [];
+        const isUrlPreviewValid = (() => {
+          const val = newDocForm.foto_url.trim();
+          if (!val) return false;
+          try {
+            const parsed = new URL(val);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+          } catch {
+            return false;
+          }
+        })();
+
+        const closeDocModal = () => {
+          if (isSubmittingDoc) return;
+          setIsNewDocModalOpen(false);
+          setDocFieldErrors({});
+          setDocFileError(null);
+          setDocUploadProgress(0);
+          handleClearDocFile();
+        };
+
+        return renderPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-doc-title"
+            className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
+            onClick={closeDocModal}
+          >
+            <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
+              <div
+                className="relative w-full max-w-[980px] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header: #1A4B76 */}
+                <div className="bg-[#1A4B76] text-white px-5 sm:px-7 py-4 sm:py-5 flex items-start justify-between gap-4 shrink-0">
+                  <div className="min-w-0">
+                    <h3
+                      id="modal-doc-title"
+                      className="font-heading text-lg sm:text-xl font-extrabold leading-tight"
+                    >
+                      Unggah Dokumentasi
                     </h3>
-                    <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                      Unggah dokumentasi foto lapangan atau video drone untuk transparansi progres proyek.
+                    <p className="text-xs sm:text-[13px] text-white/80 mt-1 leading-snug">
+                      Foto lapangan atau video drone sebagai bukti progres.
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={closeDocModal}
+                    disabled={isSubmittingDoc}
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white hover:bg-slate-100 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                    title="Tutup Modal"
+                    aria-label="Tutup Modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNewDocModalOpen(false);
-                    handleClearDocFile();
-                  }}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
-                  title="Tutup Modal"
-                  aria-label="Tutup Modal"
+
+                {/* Form */}
+                <form
+                  onSubmit={handleAddDocumentation}
+                  noValidate
+                  className="flex flex-col flex-1 overflow-hidden min-h-0"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Scrollable Form Body */}
-              <form onSubmit={handleAddDocumentation} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Proyek Terkait</label>
-                    <select
-                      value={newDocForm.proyek_id}
-                      onChange={(e) => setNewDocForm({ ...newDocForm, proyek_id: Number(e.target.value) })}
-                      disabled={currentUser.role === 'penanggung_jawab' && !!unlockedProject}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-xl bg-white outline-none focus:border-[#2980B9] disabled:bg-slate-100 font-medium text-xs"
-                    >
-                      {(currentUser.role === 'penanggung_jawab' && unlockedProject
-                        ? [unlockedProject]
-                        : projectList
-                      ).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          [{getProjectEffectiveCode(p)}] {p.nama_proyek}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Judul Dokumentasi</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Uji Kuat Tekan Beton Silinder Sta 2+400"
-                      value={newDocForm.judul}
-                      onChange={(e) => setNewDocForm({ ...newDocForm, judul: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs"
-                    />
-                  </div>
-
-                  {/* Pilihan Metode Sumber Berkas */}
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1.5">
-                      Sumber Berkas Dokumentasi
-                    </label>
-                    <div className="grid grid-cols-2 gap-2 p-1 bg-[#F5F7FA] rounded-xl border border-[#DCE0E6]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDocUploadMode('file');
-                          setDocFileError(null);
-                        }}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'file'
-                          ? 'bg-[#184C78] text-white shadow-xs'
-                          : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
-                          }`}
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Penyimpanan Perangkat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDocUploadMode('url');
-                          setDocFileError(null);
-                        }}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'url'
-                          ? 'bg-[#184C78] text-white shadow-xs'
-                          : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
-                          }`}
-                      >
-                        <Globe className="w-3.5 h-3.5" />
-                        <span>Tautan / URL Web</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Mode 1: Upload dari Penyimpanan Eksternal / Perangkat */}
-                  {docUploadMode === 'file' ? (
-                    <div>
-                      <input
-                        ref={docFileInputRef}
-                        type="file"
-                        accept="image/*,video/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleDocFileSelect(file);
-                        }}
-                      />
-
-                      {!docFilePreview ? (
-                        <div
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setIsDocDragging(true);
-                          }}
-                          onDragLeave={() => setIsDocDragging(false)}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setIsDocDragging(false);
-                            const file = e.dataTransfer.files?.[0];
-                            if (file) handleDocFileSelect(file);
-                          }}
-                          onClick={() => docFileInputRef.current?.click()}
-                          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${isDocDragging
-                            ? 'border-[#2980B9] bg-[#EBF4FB]'
-                            : 'border-[#BDD7EE] bg-[#F8FAFC] hover:border-[#2980B9] hover:bg-[#F0F7FD]'
+                  <div className="flex-1 overflow-y-auto p-5 sm:p-7 scrollbar-thin">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* KOLOM KIRI: SUMBER BERKAS */}
+                      <div className="flex flex-col gap-4">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocUploadMode('file');
+                              setDocFileError(null);
+                              setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                            }}
+                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${
+                              docUploadMode === 'file'
+                                ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
+                                : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
                             }`}
-                        >
-                          <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF4FB] text-[#2980B9] flex items-center justify-center mb-2.5">
-                            <Upload className="w-6 h-6" />
-                          </div>
-                          <div className="font-bold text-sm text-[#184C78]">
-                            Pilih Foto Lapangan atau Video Drone
-                          </div>
-                          <p className="text-[11px] text-[#6C757D] mt-1 max-w-sm mx-auto leading-relaxed">
-                            Klik untuk mencari berkas dari memori / penyimpanan perangkat Anda, atau tarik &amp; lepaskan berkas ke sini.
-                          </p>
-                          <div className="flex items-center justify-center gap-2 mt-3 flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#184C78] border border-blue-200 text-[10px] font-semibold">
-                              <ImageIcon className="w-3 h-3 text-[#2980B9]" />
-                              <span>Foto: JPG, PNG, WebP</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-semibold">
-                              <Film className="w-3 h-3 text-purple-600" />
-                              <span>Video: MP4, WebM, MOV</span>
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-medium font-mono">Maks. 50MB</span>
-                          </div>
+                          >
+                            Dari perangkat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocUploadMode('url');
+                              setDocFileError(null);
+                              setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                            }}
+                            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors cursor-pointer border ${
+                              docUploadMode === 'url'
+                                ? 'bg-[#1A4B76] text-white border-[#1A4B76]'
+                                : 'bg-white text-[#1A4B76] border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            Tautan / URL
+                          </button>
                         </div>
-                      ) : (
-                        <div className="p-3 bg-[#F8FAFC] rounded-2xl border border-[#BDD7EE] space-y-2.5 animate-fade-in">
-                          {/* Media Preview Box */}
-                          <div className="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-200 flex items-center justify-center max-h-56">
-                            {newDocForm.tipe_file === 'video' || docFilePreview.startsWith('data:video/') ? (
-                              <video
-                                src={docFilePreview}
-                                controls
-                                className="w-full max-h-56 object-contain"
-                              />
-                            ) : (
-                              <img
-                                src={docFilePreview}
-                                alt="Pratinjau Berkas Dokumentasi"
-                                className="w-full max-h-56 object-contain bg-slate-100"
-                              />
-                            )}
-                            <div className="absolute top-2 left-2 flex items-center gap-1.5 pointer-events-none">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/75 text-white backdrop-blur-xs">
-                                {newDocForm.tipe_file === 'video' ? (
-                                  <>
-                                    <Film className="w-3 h-3 text-cyan-300" />
-                                    <span>Video Rekaman / Drone</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <ImageIcon className="w-3 h-3 text-emerald-300" />
-                                    <span>Foto Lapangan</span>
-                                  </>
-                                )}
-                              </span>
-                            </div>
-                          </div>
 
-                          {/* File info and change buttons */}
-                          <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
-                            <div className="min-w-0">
-                              <div className="font-bold text-[#184C78] truncate">
-                                {selectedDocFile?.name || 'Berkas Terpilih'}
-                              </div>
-                              <div className="text-[10px] text-slate-500 font-mono">
-                                {selectedDocFile
-                                  ? `${(selectedDocFile.size / (1024 * 1024)).toFixed(2)} MB • ${selectedDocFile.type || 'Media'}`
-                                  : 'Media Siap Diunggah'}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
+                        {docUploadMode === 'file' ? (
+                          <div className="flex-1 flex flex-col">
+                            <input
+                              ref={docFileInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                  handleDocFileSelect(file);
+                                }
+                              }}
+                            />
+
+                            {!docFilePreview ? (
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    docFileInputRef.current?.click();
+                                  }
+                                }}
+                                onDragOver={(e) => {
+                                  e.preventDefault();
+                                  setIsDocDragging(true);
+                                }}
+                                onDragLeave={() => setIsDocDragging(false)}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  setIsDocDragging(false);
+                                  const file = e.dataTransfer.files?.[0];
+                                  if (file) {
+                                    setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                    handleDocFileSelect(file);
+                                  }
+                                }}
                                 onClick={() => docFileInputRef.current?.click()}
-                                className="px-2.5 py-1 text-[11px] font-semibold text-[#184C78] bg-white border border-[#DCE0E6] hover:bg-[#EBF4FB] rounded-lg transition-colors cursor-pointer"
+                                className={`flex-1 min-h-[260px] border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+                                  isDocDragging
+                                    ? 'border-[#1A4B76] bg-[#E8F1F8]'
+                                    : docFieldErrors.source || docFileError
+                                      ? 'border-rose-400 bg-rose-50/40'
+                                      : 'border-[#6B9AC4] bg-[#F4F8FB] hover:bg-[#EAF2F8]'
+                                }`}
                               >
-                                Ganti Berkas
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleClearDocFile}
-                                className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                title="Hapus Berkas"
-                                aria-label="Hapus Berkas"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                                <div className="font-heading text-base font-bold text-[#1A4B76]">
+                                  Tarik foto atau video ke sini
+                                </div>
+                                <p className="text-sm text-slate-600 mt-1">
+                                  atau klik untuk memilih berkas
+                                </p>
+                                <p className="text-xs text-slate-500 mt-2">
+                                  JPG, PNG, WebP, MP4, WebM, MOV. Maks. 50 MB.
+                                </p>
+                                <span className="mt-4 inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                                  Pilih berkas
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="p-3.5 bg-[#F4F8FB] rounded-2xl border border-[#BDD7EE] space-y-3 animate-fade-in">
+                                <div className="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-200 flex items-center justify-center max-h-60">
+                                  {newDocForm.tipe_file === 'video' || docFilePreview.startsWith('data:video/') ? (
+                                    <video
+                                      src={docFilePreview}
+                                      controls
+                                      className="w-full max-h-60 object-contain"
+                                    />
+                                  ) : (
+                                    <img
+                                      src={docFilePreview}
+                                      alt="Pratinjau Berkas Dokumentasi"
+                                      className="w-full max-h-60 object-contain bg-slate-100"
+                                    />
+                                  )}
+                                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-black/75 text-white">
+                                    {newDocForm.tipe_file === 'video' ? (
+                                      <>
+                                        <Film className="w-3.5 h-3.5 text-cyan-300" />
+                                        <span>Video</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <ImageIcon className="w-3.5 h-3.5 text-emerald-300" />
+                                        <span>Foto</span>
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
 
-                      {docFileError && (
-                        <div className="mt-2 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] font-semibold flex items-center gap-2 animate-fade-in shadow-xs">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                          <span>{docFileError}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* Mode 2: Input Tautan / URL Web */
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">
-                        URL Foto Bukti / Berkas File
-                      </label>
-                      <input
-                        type="url"
-                        placeholder="https://... tautan berkas foto atau video online"
-                        value={newDocForm.foto_url}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const isVid = /\.(mp4|mov|webm|avi)(\?|$)/i.test(val);
-                          setNewDocForm({
-                            ...newDocForm,
-                            foto_url: val,
-                            tipe_file: isVid ? 'video' : 'foto',
-                          });
-                        }}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs"
-                      />
-                      <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                        <span className="text-[10px] text-slate-400">Contoh Cepat:</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNewDocForm({
-                              ...newDocForm,
-                              foto_url:
-                                'https://images.unsplash.com/photo-1541888946425-d0fbb18fe111?w=800',
-                              tipe_file: 'foto',
-                            })
-                          }
-                          className="text-[10px] text-[#2980B9] hover:underline cursor-pointer"
-                        >
-                          [Foto Aspal]
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNewDocForm({
-                              ...newDocForm,
-                              foto_url:
-                                'https://images.unsplash.com/photo-1590496793929-36417d3117de?w=800',
-                              tipe_file: 'foto',
-                            })
-                          }
-                          className="text-[10px] text-[#2980B9] hover:underline cursor-pointer"
-                        >
-                          [Foto Beton]
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNewDocForm({
-                              ...newDocForm,
-                              foto_url:
-                                'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800',
-                              tipe_file: 'foto',
-                            })
-                          }
-                          className="text-[10px] text-[#2980B9] hover:underline cursor-pointer"
-                        >
-                          [Foto Drainase]
-                        </button>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-bold text-[#1A4B76] truncate">
+                                      {selectedDocFile?.name || 'Berkas Terpilih'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 font-mono">
+                                      {selectedDocFile
+                                        ? `${(selectedDocFile.size / (1024 * 1024)).toFixed(2)} MB • ${selectedDocFile.type || 'Media'}`
+                                        : 'Siap diunggah'}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => docFileInputRef.current?.click()}
+                                      className="min-h-[44px] px-3.5 text-xs font-semibold text-[#1A4B76] bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                                    >
+                                      Ganti Berkas
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={handleClearDocFile}
+                                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                                      title="Hapus Berkas"
+                                      aria-label="Hapus Berkas"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {(docFieldErrors.source || docFileError) && (
+                              <p className="mt-2 text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>{docFieldErrors.source || docFileError}</span>
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-3">
+                            <div>
+                              <label
+                                htmlFor="doc-url-input"
+                                className="block text-xs font-bold text-[#1A4B76] mb-1.5"
+                              >
+                                URL Foto Bukti / Berkas File *
+                              </label>
+                              <input
+                                id="doc-url-input"
+                                type="url"
+                                placeholder="https://... tautan berkas foto atau video"
+                                value={newDocForm.foto_url}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const isVid = /\.(mp4|mov|webm|avi)(\?|$)/i.test(val);
+                                  setDocFileError(null);
+                                  setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                  setNewDocForm({
+                                    ...newDocForm,
+                                    foto_url: val,
+                                    tipe_file: isVid ? 'video' : 'foto',
+                                  });
+                                }}
+                                className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm bg-white transition-colors ${
+                                  docFieldErrors.source || docFileError
+                                    ? 'border-rose-400 focus:border-rose-500'
+                                    : 'border-slate-300 focus:border-[#1A4B76]'
+                                }`}
+                              />
+                              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                <span className="text-xs text-slate-500">Contoh Cepat:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDocFileError(null);
+                                    setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                    setNewDocForm({
+                                      ...newDocForm,
+                                      foto_url:
+                                        'https://images.unsplash.com/photo-1541888946425-d0fbb18fe111?w=800',
+                                      tipe_file: 'foto',
+                                    });
+                                  }}
+                                  className="text-xs font-semibold text-[#1A4B76] hover:underline cursor-pointer"
+                                >
+                                  [Foto Aspal]
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDocFileError(null);
+                                    setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                    setNewDocForm({
+                                      ...newDocForm,
+                                      foto_url:
+                                        'https://images.unsplash.com/photo-1590496793929-36417d3117de?w=800',
+                                      tipe_file: 'foto',
+                                    });
+                                  }}
+                                  className="text-xs font-semibold text-[#1A4B76] hover:underline cursor-pointer"
+                                >
+                                  [Foto Beton]
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDocFileError(null);
+                                    setDocFieldErrors((prev) => ({ ...prev, source: undefined }));
+                                    setNewDocForm({
+                                      ...newDocForm,
+                                      foto_url:
+                                        'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800',
+                                      tipe_file: 'foto',
+                                    });
+                                  }}
+                                  className="text-xs font-semibold text-[#1A4B76] hover:underline cursor-pointer"
+                                >
+                                  [Foto Drainase]
+                                </button>
+                              </div>
+                            </div>
+
+                            {isUrlPreviewValid && (
+                              <div className="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 max-h-48 flex items-center justify-center">
+                                {newDocForm.tipe_file === 'video' ? (
+                                  <video
+                                    src={newDocForm.foto_url.trim()}
+                                    controls
+                                    className="w-full max-h-48 object-contain bg-slate-900"
+                                  />
+                                ) : (
+                                  <img
+                                    src={newDocForm.foto_url.trim()}
+                                    alt="Pratinjau URL Dokumentasi"
+                                    className="w-full max-h-48 object-cover"
+                                  />
+                                )}
+                              </div>
+                            )}
+
+                            {(docFieldErrors.source || docFileError) && (
+                              <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>{docFieldErrors.source || docFileError}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {docFileError && (
-                        <div className="mt-2 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] font-semibold flex items-center gap-2 animate-fade-in shadow-xs">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                          <span>{docFileError}</span>
+
+                      {/* KOLOM KANAN: ISIAN DATA (SEMUA WAJIB) */}
+                      <div className="flex flex-col gap-4">
+                        <div>
+                          <label
+                            htmlFor="doc-project-select"
+                            className="block text-xs font-bold text-[#1A4B76] mb-1.5"
+                          >
+                            Proyek terkait *
+                          </label>
+                          <select
+                            id="doc-project-select"
+                            value={newDocForm.proyek_id}
+                            onChange={(e) => {
+                              const nextId = Number(e.target.value);
+                              setDocFieldErrors((prev) => ({
+                                ...prev,
+                                proyek_id: undefined,
+                                nama_tahap: undefined,
+                              }));
+                              setNewDocForm({
+                                ...newDocForm,
+                                proyek_id: nextId,
+                                nama_tahap: '',
+                              });
+                            }}
+                            disabled={currentUser.role === 'penanggung_jawab' && !!unlockedProject}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 disabled:bg-slate-100 ${
+                              docFieldErrors.proyek_id
+                                ? 'border-rose-400 focus:border-rose-500'
+                                : 'border-slate-300 focus:border-[#1A4B76]'
+                            }`}
+                          >
+                            {availableProjectsForDoc.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                [{getProjectEffectiveCode(p)}] {p.nama_proyek}
+                              </option>
+                            ))}
+                          </select>
+                          {docFieldErrors.proyek_id && (
+                            <p className="mt-1 text-xs font-semibold text-rose-600">
+                              {docFieldErrors.proyek_id}
+                            </p>
+                          )}
                         </div>
-                      )}
+
+                        <div>
+                          <label
+                            htmlFor="doc-stage-select"
+                            className="block text-xs font-bold text-[#1A4B76] mb-1.5"
+                          >
+                            Tahapan *
+                          </label>
+                          <select
+                            id="doc-stage-select"
+                            value={newDocForm.nama_tahap}
+                            onChange={(e) => {
+                              setDocFieldErrors((prev) => ({ ...prev, nama_tahap: undefined }));
+                              setNewDocForm({ ...newDocForm, nama_tahap: e.target.value });
+                            }}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 ${
+                              docFieldErrors.nama_tahap
+                                ? 'border-rose-400 focus:border-rose-500'
+                                : 'border-slate-300 focus:border-[#1A4B76]'
+                            }`}
+                          >
+                            <option value="">Pilih tahapan</option>
+                            {stageOptionsForDoc.map((st) => (
+                              <option key={st.id} value={st.nama_tahap}>
+                                Tahap {st.nomor_tahap}: {st.nama_tahap}
+                              </option>
+                            ))}
+                            {newDocForm.nama_tahap &&
+                              !stageOptionsForDoc.some((s) => s.nama_tahap === newDocForm.nama_tahap) && (
+                                <option value={newDocForm.nama_tahap}>
+                                  {newDocForm.nama_tahap}
+                                </option>
+                              )}
+                          </select>
+                          {docFieldErrors.nama_tahap && (
+                            <p className="mt-1 text-xs font-semibold text-rose-600">
+                              {docFieldErrors.nama_tahap}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="doc-title-input"
+                            className="block text-xs font-bold text-[#1A4B76] mb-1.5"
+                          >
+                            Judul dokumentasi *
+                          </label>
+                          <input
+                            id="doc-title-input"
+                            type="text"
+                            placeholder="Contoh: Uji kuat tekan beton silinder Sta 2+400"
+                            value={newDocForm.judul}
+                            onChange={(e) => {
+                              setDocFieldErrors((prev) => ({ ...prev, judul: undefined }));
+                              setNewDocForm({ ...newDocForm, judul: e.target.value });
+                            }}
+                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 ${
+                              docFieldErrors.judul
+                                ? 'border-rose-400 focus:border-rose-500'
+                                : 'border-slate-300 focus:border-[#1A4B76]'
+                            }`}
+                          />
+                          {docFieldErrors.judul && (
+                            <p className="mt-1 text-xs font-semibold text-rose-600">
+                              {docFieldErrors.judul}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="doc-notes-input"
+                            className="block text-xs font-bold text-[#1A4B76] mb-1.5"
+                          >
+                            Catatan teknis pengawas *
+                          </label>
+                          <textarea
+                            id="doc-notes-input"
+                            rows={4}
+                            placeholder="Kondisi visual dan hasil uji laboratorium"
+                            value={newDocForm.deskripsi}
+                            onChange={(e) => {
+                              setDocFieldErrors((prev) => ({ ...prev, deskripsi: undefined }));
+                              setNewDocForm({ ...newDocForm, deskripsi: e.target.value });
+                            }}
+                            className={`w-full px-3.5 py-2.5 border rounded-xl outline-none text-sm text-slate-900 leading-relaxed resize-y min-h-[104px] ${
+                              docFieldErrors.deskripsi
+                                ? 'border-rose-400 focus:border-rose-500'
+                                : 'border-slate-300 focus:border-[#1A4B76]'
+                            }`}
+                          />
+                          {docFieldErrors.deskripsi && (
+                            <p className="mt-1 text-xs font-semibold text-rose-600">
+                              {docFieldErrors.deskripsi}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Upload Progress Bar */}
+                  {isSubmittingDoc && (
+                    <div className="px-5 sm:px-7 py-2.5 bg-[#F4F8FB] border-t border-slate-200 shrink-0">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#1A4B76] mb-1.5">
+                        <span>Mengunggah dokumentasi...</span>
+                        <span className="tabular-nums">{docUploadProgress}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#1A4B76] transition-all duration-200 rounded-full"
+                          style={{ width: `${docUploadProgress}%` }}
+                        />
+                      </div>
                     </div>
                   )}
 
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Catatan Teknis Pengawas</label>
-                    <textarea
-                      rows={3}
-                      required
-                      placeholder="Keterangan kondisi visual dan hasil uji laboratorium..."
-                      value={newDocForm.deskripsi}
-                      onChange={(e) => setNewDocForm({ ...newDocForm, deskripsi: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs leading-relaxed resize-y min-h-[70px]"
-                    />
+                  {/* Sticky Footer */}
+                  <div className="px-5 sm:px-7 py-4 bg-white border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                    <span className="text-xs text-slate-500">* Wajib diisi</span>
+                    <div className="flex items-center justify-end gap-2.5">
+                      <button
+                        type="button"
+                        onClick={closeDocModal}
+                        disabled={isSubmittingDoc}
+                        className="flex-1 sm:flex-none min-h-[44px] px-5 text-sm font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingDoc}
+                        className="flex-1 sm:flex-none min-h-[44px] px-6 text-sm font-bold text-white bg-[#1A4B76] hover:bg-[#143B5E] rounded-xl transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        {isSubmittingDoc ? 'Mengunggah...' : 'Unggah Sekarang'}
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                {/* Sticky Responsive Footer */}
-                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsNewDocModalOpen(false);
-                      handleClearDocFile();
-                    }}
-                    className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmittingDoc}
-                    className="w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{isSubmittingDoc ? 'Mengunggah...' : 'Unggah Sekarang'}</span>
-                  </button>
-                </div>
-              </form>
+                </form>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── MODAL: VERIFIKASI TINDAKAN CACAT FHO ── */}
       {selectedEvalToVerify &&
@@ -4419,59 +4693,61 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
       {/* ── KONTEN UTAMA DASHBOARD ── */}
       <div className="space-y-6">
-        {/* ── TOP PENANGGUNG JAWAB PROYEK BANNER ── */}
-        <div className="bg-[#0D3050] rounded-2xl px-6 sm:px-8 py-6 sm:py-8 text-white relative overflow-hidden">
-          {/* Decorative subtle curved lines */}
-          <svg
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-2/3 sm:w-1/2"
-            viewBox="0 0 600 220"
-            fill="none"
-            preserveAspectRatio="xMaxYMid slice"
-          >
-            <path
-              d="M40 230 C160 120, 260 175, 360 90 C440 20, 520 55, 620 -10"
-              stroke="rgba(255,255,255,0.14)"
-              strokeWidth="2"
-            />
-            <path
-              d="M120 240 C220 130, 310 150, 410 55 C480 -10, 550 15, 640 -20"
-              stroke="rgba(255,255,255,0.10)"
-              strokeWidth="2"
-            />
-            <path
-              d="M270 -20 C310 90, 270 155, 340 240"
-              stroke="rgba(255,255,255,0.10)"
-              strokeWidth="2"
-            />
-          </svg>
+        {/* ── TOP PENANGGUNG JAWAB PROYEK BANNER (hanya di Kelola Data Proyek & Tahapan & Linimasa) ── */}
+        {!['dokumentasi', 'aduan', 'evaluasi'].includes(activeTab) && (
+          <div className="bg-[#0D3050] rounded-2xl px-6 sm:px-8 py-6 sm:py-8 text-white relative overflow-hidden">
+            {/* Decorative subtle curved lines */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-2/3 sm:w-1/2"
+              viewBox="0 0 600 220"
+              fill="none"
+              preserveAspectRatio="xMaxYMid slice"
+            >
+              <path
+                d="M40 230 C160 120, 260 175, 360 90 C440 20, 520 55, 620 -10"
+                stroke="rgba(255,255,255,0.14)"
+                strokeWidth="2"
+              />
+              <path
+                d="M120 240 C220 130, 310 150, 410 55 C480 -10, 550 15, 640 -20"
+                stroke="rgba(255,255,255,0.10)"
+                strokeWidth="2"
+              />
+              <path
+                d="M270 -20 C310 90, 270 155, 340 240"
+                stroke="rgba(255,255,255,0.10)"
+                strokeWidth="2"
+              />
+            </svg>
 
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div className="min-w-0">
-              <h1 className="font-heading text-2xl sm:text-[32px] font-extrabold tracking-tight leading-tight">
-                {currentUser.nama}
-              </h1>
-              <p className="text-white/90 text-sm sm:text-[15px] font-semibold mt-1.5 leading-snug">
-                {currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah'
-                  ? `Pimpinan, ${currentUser.nama_dinas || 'Pemerintah Kabupaten Lamongan'}`
-                  : `PPK, ${currentUser.nama_dinas || 'Dinas Pekerjaan Umum'}`}
-              </p>
-              <p className="text-xs sm:text-sm text-white/75 mt-3 leading-snug">
-                Akses penuh: pengawasan, linimasa, dan aduan
-              </p>
-            </div>
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="min-w-0">
+                <h1 className="font-heading text-2xl sm:text-[32px] font-extrabold tracking-tight leading-tight">
+                  {currentUser.nama}
+                </h1>
+                <p className="text-white/90 text-sm sm:text-[15px] font-semibold mt-1.5 leading-snug">
+                  {currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah'
+                    ? `Pimpinan, ${currentUser.nama_dinas || 'Pemerintah Kabupaten Lamongan'}`
+                    : `PPK, ${currentUser.nama_dinas || 'Dinas Pekerjaan Umum'}`}
+                </p>
+                <p className="text-xs sm:text-sm text-white/75 mt-3 leading-snug">
+                  Akses penuh: pengawasan, linimasa, dan aduan
+                </p>
+              </div>
 
-            <div className="shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsNewDocModalOpen(true)}
-                className="px-6 py-3.5 bg-white hover:bg-slate-100 text-[#0F172A] font-bold text-sm rounded-xl transition-colors cursor-pointer"
-              >
-                Unggah foto &amp; video
-              </button>
+              <div className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsNewDocModalOpen(true)}
+                  className="px-6 py-3.5 bg-white hover:bg-slate-100 text-[#0F172A] font-bold text-sm rounded-xl transition-colors cursor-pointer"
+                >
+                  Unggah foto &amp; video
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
         {/* ── SECTION 1: DAFTAR PROYEK DINAS / KELOLA DATA PROYEK ── */}
@@ -5259,11 +5535,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               <img
                                 src={selectedDocDetail.foto_url}
                                 alt={selectedDocDetail.judul}
-                                className={`transition-transform duration-200 ${
-                                  isDocZoomed
-                                    ? 'scale-150 cursor-zoom-out'
-                                    : 'max-w-full max-h-[60vh] object-contain cursor-zoom-in'
-                                }`}
+                                className={`transition-transform duration-200 ${isDocZoomed
+                                  ? 'scale-150 cursor-zoom-out'
+                                  : 'max-w-full max-h-[60vh] object-contain cursor-zoom-in'
+                                  }`}
                                 onClick={() => setIsDocZoomed((z) => !z)}
                               />
                             )

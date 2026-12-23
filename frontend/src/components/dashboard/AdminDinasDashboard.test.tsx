@@ -497,11 +497,12 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     await user.click(openUploadBtn);
 
     // Modal should appear
-    expect(screen.getByText(/Upload Bukti Dokumentasi Fisik/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Penyimpanan Perangkat/i)[0]).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Unggah Dokumentasi/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dari perangkat/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tautan \/ URL/i })).toBeInTheDocument();
 
     // Fill title
-    const judulInput = screen.getByPlaceholderText(/Contoh: Uji Kuat Tekan Beton Silinder/i);
+    const judulInput = screen.getByPlaceholderText(/Contoh: Uji kuat tekan beton silinder/i);
     await user.type(judulInput, 'Dokumentasi Beton Lapangan');
 
     // Select a file
@@ -517,7 +518,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     });
 
     // Fill technical note
-    const catatanInput = screen.getByPlaceholderText(/Keterangan kondisi visual/i);
+    const catatanInput = screen.getByPlaceholderText(/Kondisi visual dan hasil uji laboratorium/i);
     await user.type(catatanInput, 'Hasil pengujian beton telah memenuhi standar K-350.');
 
     // Submit upload
@@ -526,7 +527,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
 
     // Modal closes and new documentation is in the gallery
     await waitFor(() => {
-      expect(screen.queryByText(/Upload Bukti Dokumentasi Fisik/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Unggah Dokumentasi/i })).not.toBeInTheDocument();
       expect(screen.getByText(/Dokumentasi Beton Lapangan/i)).toBeInTheDocument();
     });
   });

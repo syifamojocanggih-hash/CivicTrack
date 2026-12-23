@@ -885,10 +885,10 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                               </div>
 
                               <div
-                                className="relative w-full overflow-x-auto"
+                                className="relative w-full"
                                 onMouseLeave={() => setActiveCurveIdx(null)}
                               >
-                                {/* Floating tooltip popover anchored directly to hovered point */}
+                                {/* Floating tooltip popover anchored directly to hovered point (outside overflow container so it never clips) */}
                                 {hoveredPt && (() => {
                                   const leftPct = (toX(hoveredPt.ratio) / chartW) * 100;
                                   const anchorY = toY(
@@ -896,11 +896,18 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                                       ? Math.max(hoveredPt.actual, showRencanaLine ? hoveredPt.plan : 0)
                                       : hoveredPt.plan
                                   );
+                                  const belowY = toY(
+                                    hoveredPt.actual !== null && showRealisasiLine
+                                      ? Math.min(hoveredPt.actual, showRencanaLine ? hoveredPt.plan : hoveredPt.actual)
+                                      : hoveredPt.plan
+                                  );
                                   const topPct = (anchorY / chartH) * 100;
+                                  const placeBelow = topPct < 48;
+                                  const yPct = placeBelow ? (belowY / chartH) * 100 : topPct;
                                   const xAlign =
-                                    leftPct < 22
+                                    leftPct < 20
                                       ? 'translate-x-0'
-                                      : leftPct > 78
+                                      : leftPct > 76
                                         ? '-translate-x-full'
                                         : '-translate-x-1/2';
 
@@ -908,9 +915,9 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                                     <div
                                       style={{
                                         left: `${leftPct}%`,
-                                        top: `${Math.max(4, topPct - 8)}%`,
+                                        top: placeBelow ? `calc(${yPct}% + 12px)` : `calc(${yPct}% - 12px)`,
                                       }}
-                                      className={`pointer-events-none absolute z-20 ${xAlign} -translate-y-full rounded-lg bg-[#0D3050] text-white shadow-xl px-3 py-2 text-[11px] min-w-[140px] border border-white/10`}
+                                      className={`pointer-events-none absolute z-20 ${xAlign} ${placeBelow ? '' : '-translate-y-full'} rounded-lg bg-[#0D3050] text-white shadow-xl px-3 py-2 text-[11px] min-w-[144px] border border-white/10`}
                                     >
                                       <div className="font-bold text-white leading-tight">
                                         {hoveredPt.label}
@@ -944,6 +951,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                                   );
                                 })()}
 
+                                <div className="w-full overflow-x-auto">
                                 <svg
                                   viewBox={`0 0 ${chartW} ${chartH}`}
                                   className="w-full h-auto min-w-[300px]"
@@ -1066,6 +1074,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                                     {fmtDayMonth(selectedDinasProject.estimasi_selesai)}
                                   </text>
                                 </svg>
+                                </div>
                               </div>
                             </div>
 
