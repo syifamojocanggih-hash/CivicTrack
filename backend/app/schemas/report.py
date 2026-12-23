@@ -40,6 +40,19 @@ class LaporanVerifikasiRequest(BaseModel):
     status_tindak_lanjut: LaporanStatus
     tanggapan_dinas: str = Field(..., min_length=5, max_length=2000)
 
+class LaporanStatusLogResponse(BaseModel):
+    id: int
+    laporan_id: int
+    status_dari: Optional[str] = None
+    status_ke: str
+    catatan_tanggapan: str
+    diubah_oleh: Optional[int] = None
+    nama_petugas: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class LaporanResponse(BaseModel):
     id: int
     proyek_id: int

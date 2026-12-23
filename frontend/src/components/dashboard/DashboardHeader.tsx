@@ -180,7 +180,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   setShowNotifMenu(!showNotifMenu);
                   setShowProfileMenu(false);
                 }}
-                className="relative p-2 text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8] rounded-full transition-colors cursor-pointer"
+                className="relative min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8] rounded-full transition-colors cursor-pointer"
                 title="Notifikasi Pembaruan"
               >
                 <Bell className="w-5 h-5" />
@@ -192,7 +192,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               </button>
 
               {showNotifMenu && (
-                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-[340px] max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-fade-in">
+                <div className="fixed left-3 right-3 top-[76px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[340px] sm:max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-fade-in">
                   <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
                     <span className="text-sm font-extrabold text-slate-900">Notifikasi</span>
                     {unreadCount > 0 && (
@@ -313,7 +313,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 aria-label="Menu Profil"
                 aria-expanded={showProfileMenu}
                 aria-haspopup="menu"
-                className="flex items-center gap-2 p-1 rounded-full sm:rounded-xl hover:bg-[#EEF2F8] transition-colors cursor-pointer"
+                className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] p-1 rounded-full sm:rounded-xl hover:bg-[#EEF2F8] transition-colors cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-full bg-[#184C78] text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
                   {currentUser.nama.charAt(0)}

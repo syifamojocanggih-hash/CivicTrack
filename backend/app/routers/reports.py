@@ -8,8 +8,20 @@ from app.core.profanity import contains_profanity, sanitize_profanity
 from app.core.limiter import limiter
 from app.models.user import User, UserRole
 from app.models.project import Proyek
-from app.models.report import LaporanMasyarakat, LaporanStatus, LaporanKategori
-from app.schemas.report import LaporanCreate, LaporanTanggapi, LaporanVerifikasiRequest, LaporanResponse
+from app.models.report import LaporanMasyarakat, LaporanStatusLog, LaporanStatus, LaporanKategori
+from app.schemas.report import (
+    LaporanCreate,
+    LaporanTanggapi,
+    LaporanVerifikasiRequest,
+    LaporanResponse,
+    LaporanStatusLogResponse,
+)
+
+MIN_RESPONSE_LEN_BY_STATUS = {
+    LaporanStatus.baru: 10,
+    LaporanStatus.diproses: 15,
+    LaporanStatus.ditanggapi: 20,
+}
 
 router = APIRouter(tags=["Laporan Masyarakat"])
 
@@ -59,6 +71,17 @@ def submit_report(
         status_tindak_lanjut=LaporanStatus.baru
     )
     db.add(laporan)
+    db.flush()
+    db.add(
+        LaporanStatusLog(
+            laporan_id=laporan.id,
+            status_dari=None,
+            status_ke=LaporanStatus.baru.value,
+            catatan_tanggapan="Aduan warga diterima sistem dan menunggu telaah dinas terkait.",
+            diubah_oleh=current_user.id,
+            nama_petugas=current_user.nama or "Warga",
+        )
+    )
     db.commit()
     db.refresh(laporan)
 
@@ -173,14 +196,74 @@ def reply_report(
             "Anda tidak memiliki wewenang untuk menanggapi pengaduan proyek milik dinas lain."
         )
 
-    laporan.status_tindak_lanjut = req.status_tindak_lanjut
-    laporan.tanggapan_dinas = req.tanggapan_dinas.strip()
+    status_lama = laporan.status_tindak_lanjut
+    status_baru = req.status_tindak_lanjut
+    catatan_bersih = req.tanggapan_dinas.strip()
+
+    # Cegah mundur dari Selesai (ditanggapi) kembali ke Diterima (baru)
+    if status_lama == LaporanStatus.ditanggapi and status_baru == LaporanStatus.baru:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Status aduan yang sudah selesai tidak dapat dikembalikan ke Diterima.",
+        )
+
+    # Validasi panjang tanggapan minimal per tahap proses
+    min_len = MIN_RESPONSE_LEN_BY_STATUS.get(status_baru, 5)
+    if len(catatan_bersih) < min_len:
+        label_map = {
+            LaporanStatus.baru: "Diterima",
+            LaporanStatus.diproses: "Diproses",
+            LaporanStatus.ditanggapi: "Selesai",
+        }
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Tanggapan untuk status '{label_map.get(status_baru, status_baru.value)}' minimal {min_len} karakter.",
+        )
+
+    # Cegah entri duplikat tanpa perubahan
+    if status_lama == status_baru and (laporan.tanggapan_dinas or "").strip() == catatan_bersih:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Tidak ada perubahan status atau isi tanggapan untuk disimpan.",
+        )
+
+    laporan.status_tindak_lanjut = status_baru
+    laporan.tanggapan_dinas = catatan_bersih
     laporan.ditanggapi_oleh = current_user.id
+
+    db.add(
+        LaporanStatusLog(
+            laporan_id=laporan.id,
+            status_dari=status_lama.value if status_lama else None,
+            status_ke=status_baru.value,
+            catatan_tanggapan=catatan_bersih,
+            diubah_oleh=current_user.id,
+            nama_petugas=current_user.nama or "Petugas Dinas",
+        )
+    )
 
     db.commit()
     db.refresh(laporan)
 
     return laporan
+
+
+@router.get("/laporan/{report_id}/riwayat", response_model=List[LaporanStatusLogResponse])
+def get_report_history(
+    report_id: int,
+    db: Session = Depends(get_db),
+):
+    """Mengambil riwayat kronologis tanggapan per proses untuk sebuah aduan."""
+    laporan = db.query(LaporanMasyarakat).filter(LaporanMasyarakat.id == report_id).first()
+    if not laporan:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Laporan tidak ditemukan.")
+
+    return (
+        db.query(LaporanStatusLog)
+        .filter(LaporanStatusLog.laporan_id == report_id)
+        .order_by(LaporanStatusLog.created_at.asc(), LaporanStatusLog.id.asc())
+        .all()
+    )
 
 
 @router.put("/laporan/{report_id}/verifikasi", response_model=LaporanResponse)

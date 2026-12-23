@@ -1,5 +1,5 @@
 import enum
-from sqlalchemy import Column, BigInteger, Text, SmallInteger, DateTime, Enum, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, BigInteger, String, Text, SmallInteger, DateTime, Enum, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base, PK_BIGINT
@@ -47,10 +47,32 @@ class LaporanMasyarakat(Base):
     pelapor = relationship("User", foreign_keys=[user_id])
     penanggap = relationship("User", foreign_keys=[ditanggapi_oleh])
     verifikator = relationship("User", foreign_keys=[diverifikasi_oleh])
+    status_logs = relationship(
+        "LaporanStatusLog",
+        back_populates="laporan",
+        order_by="LaporanStatusLog.created_at.asc(), LaporanStatusLog.id.asc()",
+        cascade="all, delete-orphan",
+    )
 
     @property
     def nama_proyek(self) -> str:
         return self.proyek.nama_proyek if self.proyek else "Proyek Daerah"
+
+
+class LaporanStatusLog(Base):
+    __tablename__ = "laporan_status_log"
+
+    id = Column(PK_BIGINT, primary_key=True, autoincrement=True, index=True)
+    laporan_id = Column(BigInteger, ForeignKey("laporan_masyarakat.id", ondelete="CASCADE"), nullable=False, index=True)
+    status_dari = Column(String(32), nullable=True)
+    status_ke = Column(String(32), nullable=False)
+    catatan_tanggapan = Column(Text, nullable=False)
+    diubah_oleh = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    nama_petugas = Column(String(200), nullable=False)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+    laporan = relationship("LaporanMasyarakat", back_populates="status_logs")
+    pengubah = relationship("User", foreign_keys=[diubah_oleh])
 
 class RatingKepuasan(Base):
     __tablename__ = "rating_kepuasan"

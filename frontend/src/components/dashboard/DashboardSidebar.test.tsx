@@ -36,11 +36,13 @@ describe('DashboardSidebar', () => {
         />
       );
 
-      const overviewBtn = screen.getByRole('button', { name: /Overview & Ringkasan/i });
+      const expectedLabel = role === 'pimpinan_instansi' ? /Ringkasan & Kinerja/i : /Overview & Ringkasan/i;
+      const expectedId = role === 'pimpinan_instansi' ? 'kinerja_dinas' : 'overview';
+      const overviewBtn = screen.getByRole('button', { name: expectedLabel });
       expect(overviewBtn).toBeInTheDocument();
 
       await user.click(overviewBtn);
-      expect(onSelectNavSection).toHaveBeenCalledWith('overview');
+      expect(onSelectNavSection).toHaveBeenCalledWith(expectedId);
     }
   );
 

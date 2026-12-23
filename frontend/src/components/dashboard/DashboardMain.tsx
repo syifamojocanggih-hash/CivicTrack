@@ -151,7 +151,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
 
       {/* ── 2. MAIN CONTENT WRAPPER ── */}
       <div
-        className={`flex-1 flex flex-col min-w-0 overflow-x-hidden pb-24 md:pb-0 transition-all duration-300 ${
+        className={`flex-1 flex flex-col min-w-0 overflow-x-hidden pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0 transition-all duration-300 ${
           isSidebarCollapsed ? 'md:pl-20' : 'md:pl-72'
         }`}
       >
@@ -249,7 +249,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
           <div
             role="dialog"
             aria-label="Menu Navigasi Mobile"
-            className="md:hidden fixed bottom-16 inset-x-0 z-50 bg-white rounded-t-2xl border-t border-slate-200 shadow-2xl p-4 max-h-[70vh] overflow-y-auto animate-fade-in"
+            className="md:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-50 bg-white rounded-t-2xl border-t border-slate-200 shadow-2xl p-4 max-h-[70dvh] overflow-y-auto animate-fade-in"
           >
             <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
               <span className="text-sm font-extrabold text-slate-900">Menu Navigasi</span>
@@ -352,7 +352,11 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
             <button
               type="button"
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#0D3050] transition-colors cursor-pointer"
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                isMobileSidebarOpen || ['dokumentasi', 'evaluasi'].includes(activeNavSection)
+                  ? 'text-[#0D3050]'
+                  : 'text-[#525C6D] hover:text-[#0D3050]'
+              }`}
             >
               <Menu className="w-5 h-5" />
               <span>Menu</span>
@@ -365,7 +369,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
             onClick={() =>
               setActiveNavSection(isAdminDinasRole(currentUser.role) ? 'proyek' : 'overview')
             }
-            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               (isAdminDinasRole(currentUser.role)
                 ? activeNavSection === 'proyek'
                 : activeNavSection === 'overview')
@@ -385,7 +389,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
             <button
               type="button"
               onClick={onOpenMapExplorer}
-              className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
             >
               <Map className="w-5 h-5" />
               <span>Peta</span>
@@ -398,7 +402,13 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
                   currentUser.role === 'warga' ? 'langganan' : 'linimasa'
                 )
               }
-              className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                (currentUser.role === 'warga'
+                  ? activeNavSection === 'langganan'
+                  : activeNavSection === 'linimasa')
+                  ? 'text-[#184C78]'
+                  : 'text-[#525C6D] hover:text-[#184C78]'
+              }`}
             >
               {currentUser.role === 'warga' ? (
                 <Bookmark className="w-5 h-5" />
@@ -420,7 +430,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
                   : 'aduan'
               )
             }
-            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               (currentUser.role === 'warga'
                 ? activeNavSection === 'laporan'
                 : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
@@ -447,7 +457,12 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              isMobileSidebarOpen ||
+              (currentUser.role === 'warga' && ['langganan', 'rating', 'rute'].includes(activeNavSection))
+                ? 'text-[#184C78]'
+                : 'text-[#525C6D] hover:text-[#184C78]'
+            }`}
           >
             <Menu className="w-5 h-5" />
             <span>Menu</span>

@@ -38,6 +38,7 @@ import type {
   VisionFinding,
   VisionHistory,
   VisionResult,
+  LaporanStatusLogItem,
 } from '../types';
 import { LAMONGAN_DESA_GEOJSON } from '../data/lamonganDesaGeoJSON';
 import { INITIAL_PROJECTS, STATS_DATA } from '../data/mockData';
@@ -2223,6 +2224,28 @@ export const apiService = {
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const res = await fetch(`${BASE_URL}/proyek/vision/temuan`, { headers });
     if (!res.ok) await handleApiError(res, 'Gagal memuat temuan Vision AI');
+    return res.json();
+  },
+
+  async getLaporanHistory(reportId: number): Promise<LaporanStatusLogItem[]> {
+    const res = await fetch(`${BASE_URL}/laporan/${reportId}/riwayat`);
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async getProjectDokumentasi(proyekId: number): Promise<Array<{
+    id: number;
+    proyek_id: number;
+    tahapan_id: number | null;
+    nama_tahap: string | null;
+    judul: string | null;
+    deskripsi: string | null;
+    tipe_media: string;
+    url_file: string;
+    created_at: string;
+  }>> {
+    const res = await fetch(`${BASE_URL}/proyek/${proyekId}/dokumentasi`);
+    if (!res.ok) return [];
     return res.json();
   },
 

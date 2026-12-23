@@ -58,6 +58,8 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   onOpenMapExplorer,
 }) => {
   const activeTab = (activeSection as any) || 'kinerja_dinas';
+  const isKinerjaGroup = ['kinerja_dinas', 'overview', 'lead_time', 'sebaran_wilayah'].includes(activeTab);
+  const isAiGroup = ['vision_monitoring', 'sentimen_ai'].includes(activeTab);
 
   // Live stats from API
   const [wilayahStats, setWilayahStats] = useState<WilayahStatItem[]>([]);
@@ -609,6 +611,62 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
       {/* ── SECTION 1: MATRIKS KINERJA DINAS ── */}
+      {/* Sub-tab strip untuk Ringkasan & Kinerja (gabungan OPD, Lead Time, Sebaran Wilayah) */}
+      {isKinerjaGroup && onSelectSection && (
+        <div className="bg-white border border-slate-200 rounded-xl p-1.5 inline-flex flex-wrap gap-1 w-full sm:w-auto">
+          {([
+            { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD' },
+            { id: 'lead_time', label: 'Lead Time Advantage' },
+            { id: 'sebaran_wilayah', label: 'Sebaran Wilayah' },
+          ]).map((tab) => {
+            const isActive = activeTab === tab.id || (tab.id === 'kinerja_dinas' && activeTab === 'overview');
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelectSection(tab.id)}
+                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0D3050] text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Sub-tab strip untuk Evaluasi & Vision AI (gabungan Vision AI, Sentimen, Cacat FHO) */}
+      {isAiGroup && onSelectSection && (
+        <div className="bg-white border border-slate-200 rounded-xl p-1.5 inline-flex flex-wrap gap-1 w-full sm:w-auto">
+          {([
+            { id: 'vision_monitoring', label: 'Pemantauan Vision AI' },
+            { id: 'sentimen_ai', label: 'Analisis Aspirasi (AI)' },
+            { id: 'evaluasi', label: 'Evaluasi Cacat (FHO)' },
+          ]).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelectSection(tab.id)}
+                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0D3050] text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'sentimen_ai', 'vision_monitoring', 'laporan_eksekutif'].includes(activeTab)) && (
         <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
           <div className="p-4 border-b border-[#DCE0E6] flex items-center justify-between">

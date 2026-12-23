@@ -8,6 +8,7 @@ import {
   Wrench,
   Plus,
   CheckCircle2,
+  ChevronDown,
   Upload,
   DollarSign,
   MapPin,
@@ -68,7 +69,9 @@ import {
 } from '../../utils/projectConsistency';
 import { getProjectTechnicalDetails } from '../../utils/projectTechnicalData';
 import { canAdminManageProject } from '../../utils/adminOwnership';
+import { REAL_PROJECT_IMAGES } from '../../utils/projectImages';
 import { VisionReview } from './VisionReview';
+import type { LaporanStatusLogItem } from '../../types';
 
 const KECAMATAN_ID_MAP: Record<string, number> = {
   'Kecamatan Sukorame': 2,
@@ -866,22 +869,69 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const [aduanList, setAduanList] = useState<LaporanAduan[]>(MOCK_LAPORAN_WARGA);
   const [selectedAduanToReply, setSelectedAduanToReply] = useState<LaporanAduan | null>(null);
   const [replyText, setReplyText] = useState<string>('');
-  const [replyStatus, setReplyStatus] = useState<'diproses' | 'selesai'>('diproses');
+  const [replyStatus, setReplyStatus] = useState<'baru' | 'diproses' | 'selesai'>('diproses');
+  const [replyHistory, setReplyHistory] = useState<LaporanStatusLogItem[]>([]);
+  const [isLoadingReplyHistory, setIsLoadingReplyHistory] = useState<boolean>(false);
   const [isSubmittingReply, setIsSubmittingReply] = useState<boolean>(false);
   const [replySuccessMessage, setReplySuccessMessage] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
 
+  const REPLY_MIN_LEN: Record<'baru' | 'diproses' | 'selesai', number> = {
+    baru: 10,
+    diproses: 15,
+    selesai: 20,
+  };
+  const REPLY_STATUS_LABEL: Record<string, string> = {
+    baru: 'Diterima',
+    menunggu: 'Diterima',
+    diproses: 'Diproses',
+    ditanggapi: 'Selesai',
+    selesai: 'Selesai',
+  };
+
   const handleOpenReplyModal = (aduan: LaporanAduan) => {
     setSelectedAduanToReply(aduan);
-    setReplyText(aduan.tanggapan_dinas || '');
-    setReplyStatus(aduan.status === 'selesai' ? 'selesai' : 'diproses');
+    setReplyText('');
+    setReplyStatus(
+      aduan.status === 'selesai'
+        ? 'selesai'
+        : aduan.status === 'menunggu'
+          ? 'baru'
+          : 'diproses'
+    );
     setReplyError(null);
     setReplySuccessMessage(null);
+    setReplyHistory([]);
+    if (typeof apiService.getLaporanHistory === 'function') {
+      setIsLoadingReplyHistory(true);
+      apiService
+        .getLaporanHistory(aduan.id)
+        .then((logs) => {
+          if (Array.isArray(logs)) setReplyHistory(logs);
+        })
+        .catch(() => setReplyHistory([]))
+        .finally(() => setIsLoadingReplyHistory(false));
+    }
   };
 
   const handleSubmitReplyAduan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAduanToReply || !replyText.trim()) return;
+    if (!selectedAduanToReply) return;
+
+    const cleanReply = replyText.trim();
+    const minLen = REPLY_MIN_LEN[replyStatus];
+    const isFinished = selectedAduanToReply.status === 'selesai';
+
+    if (isFinished && replyStatus === 'baru') {
+      setReplyError('Status aduan yang sudah selesai tidak dapat dikembalikan ke Diterima.');
+      return;
+    }
+    if (cleanReply.length < minLen) {
+      setReplyError(
+        `Tanggapan untuk status '${REPLY_STATUS_LABEL[replyStatus]}' minimal ${minLen} karakter.`
+      );
+      return;
+    }
 
     setIsSubmittingReply(true);
     setReplyError(null);
@@ -894,18 +944,22 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           : 'Dinas PU & Penataan Ruang')
         })`;
 
-      const resStatus = replyStatus === 'selesai' ? 'ditanggapi' : 'diproses';
+      const resStatus =
+        replyStatus === 'selesai' ? 'ditanggapi' : replyStatus === 'baru' ? 'baru' : 'diproses';
 
       await apiService.replyAduan(selectedAduanToReply.id, {
         status_tindak_lanjut: resStatus,
-        tanggapan_dinas: replyText.trim(),
+        tanggapan_dinas: cleanReply,
         petugas_penjawab: responder,
       });
 
+      const uiStatus: LaporanAduan['status'] =
+        replyStatus === 'baru' ? 'menunggu' : replyStatus;
+
       const updated: LaporanAduan = {
         ...selectedAduanToReply,
-        tanggapan_dinas: replyText.trim(),
-        status: replyStatus,
+        tanggapan_dinas: cleanReply,
+        status: uiStatus,
         tanggal_tanggapan: new Date().toLocaleString('id-ID', {
           dateStyle: 'short',
           timeStyle: 'short',
@@ -913,9 +967,25 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         petugas_penjawab: responder,
       };
 
+      setSelectedAduanToReply(updated);
       setAduanList((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item))
       );
+
+      setReplyHistory((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          laporan_id: updated.id,
+          status_dari: selectedAduanToReply.status,
+          status_ke: resStatus,
+          catatan_tanggapan: cleanReply,
+          diubah_oleh: currentUser.id,
+          nama_petugas: currentUser.nama,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      setReplyText('');
 
       setReplySuccessMessage('Tanggapan resmi dinas berhasil dipublikasikan secara transparan.');
       setTimeout(() => {
@@ -1491,16 +1561,45 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     setTimeout(() => setCopyFeedback(null), 3000);
   };
 
+  const [editStageError, setEditStageError] = useState<string | null>(null);
+
   // Handle edit / update timeline stage
   const handleUpdateTimelineStage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStage) return;
+    setEditStageError(null);
 
     const activeTargetId =
       currentUser.role === 'penanggung_jawab' && unlockedProject
         ? unlockedProject.id
         : selectedProjectForTimeline;
     if (!activeTargetId) return;
+
+    const bobotNum = Number(editStageForm.persentase_bobot);
+    if (!editStageForm.nama_tahap.trim()) {
+      setEditStageError('Nama tahapan wajib diisi.');
+      return;
+    }
+    if (Number.isNaN(bobotNum) || bobotNum < 1 || bobotNum > 100) {
+      setEditStageError('Bobot tahapan harus antara 1% hingga 100%.');
+      return;
+    }
+    if (
+      editStageForm.target_mulai &&
+      editStageForm.target_selesai &&
+      editStageForm.target_selesai < editStageForm.target_mulai
+    ) {
+      setEditStageError('Tanggal rencana selesai tidak boleh lebih awal dari rencana mulai.');
+      return;
+    }
+    if (
+      editStageForm.realisasi_mulai &&
+      editStageForm.realisasi_selesai &&
+      editStageForm.realisasi_selesai < editStageForm.realisasi_mulai
+    ) {
+      setEditStageError('Tanggal realisasi selesai tidak boleh lebih awal dari realisasi mulai.');
+      return;
+    }
 
     const cleanStatus = editStageForm.status;
     const nowStr = new Date().toISOString().split('T')[0];
@@ -1591,8 +1690,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       source?: string;
     } = {};
 
-    const selectedProjectId = Number(newDocForm.proyek_id);
+    const selectedProjectId = Number(newDocForm.proyek_id) || scopedProjects[0]?.id || 0;
     const selProj = projectList.find((p) => p.id === selectedProjectId)
+      || scopedProjects.find((p) => p.id === selectedProjectId)
       || (currentUser.role === 'penanggung_jawab' && unlockedProject?.id === selectedProjectId ? unlockedProject : undefined);
     if (!selectedProjectId) {
       nextErrors.proyek_id = 'Proyek terkait wajib dipilih.';
@@ -1744,6 +1844,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     setIsSubmittingDoc(false);
     setDocUploadProgress(0);
     setDocFieldErrors({});
+    setDocSearch('');
+    setDocFilterProyek('semua');
+    setDocFilterTahap('semua');
+    setDocFilterTipe('semua');
     setIsNewDocModalOpen(false);
     handleClearDocFile();
     setNewDocForm({
@@ -1821,6 +1925,50 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     }
     return projectList;
   }, [projectList, currentUser, unlockedProject, isPimpinanAccount, hasExplicitAdminScope]);
+
+  // Load dokumentasi proyek dari backend agar unggahan selalu muncul & tidak hilang saat refresh
+  React.useEffect(() => {
+    if (typeof apiService.getProjectDokumentasi !== 'function') return;
+    if (scopedProjects.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      scopedProjects.map(async (proj) => {
+        try {
+          const rows = await apiService.getProjectDokumentasi(proj.id);
+          return rows.map((row): DokumentasiProyek => ({
+            id: row.id,
+            proyek_id: row.proyek_id,
+            nama_proyek: proj.nama_proyek,
+            nama_tahap: row.nama_tahap || 'Dokumentasi Lapangan',
+            judul: row.judul || `Dokumentasi ${proj.nama_proyek}`,
+            deskripsi: row.deskripsi || 'Dokumentasi progres fisik lapangan.',
+            foto_url: row.url_file,
+            tanggal_unggah: (row.created_at || '').split('T')[0] || new Date().toISOString().split('T')[0],
+            diunggah_oleh: proj.nama_dinas || currentUser.nama_dinas || currentUser.nama,
+            tipe_file: row.tipe_media === 'video' ? 'video' : 'foto',
+          }));
+        } catch {
+          return [];
+        }
+      })
+    ).then((groups) => {
+      if (cancelled) return;
+      const serverDocs = groups.flat();
+      if (serverDocs.length === 0) return;
+      setDokumentasiList((prev) => {
+        const seenKeys = new Set(serverDocs.map((d) => `${d.id}|${d.foto_url}`));
+        const localOnly = prev.filter(
+          (d) => !seenKeys.has(`${d.id}|${d.foto_url}`) && !serverDocs.some((s) => s.foto_url === d.foto_url)
+        );
+        return [...serverDocs, ...localOnly];
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [scopedProjects.map((p) => p.id).join(',')]);
 
   const matchesScopedProject = (itemProyekId?: number | string | null, itemNamaProyek?: string | null) => {
     if (isPimpinanAccount) return true;
@@ -3653,174 +3801,299 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       )}
 
       {/* ── MODAL: EDIT TAHAPAN LINIMASA ── */}
-      {editingStage && renderPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-edit-stage-title"
-          className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
-          onClick={() => setEditingStage(null)}
-        >
-          <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
-            <div
-              className="relative w-full max-w-lg sm:max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header: Dark Blue #184C78 */}
-              <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <Edit3 className="w-4 h-4 text-cyan-300" />
-                  </div>
-                  <div>
-                    <h3 id="modal-edit-stage-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                      Edit Tahapan Linimasa (Tahap {editingStage.nomor_tahap})
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                      Perbarui rincian capaian, status pengerjaan fisik, dan catatan lapangan proyek.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingStage(null)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
-                  title="Tutup Modal"
-                  aria-label="Tutup Modal"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      {editingStage && (() => {
+        const activeProjForStage =
+          (currentUser.role === 'penanggung_jawab' && unlockedProject)
+            ? unlockedProject
+            : scopedProjects.find((p) => p.id === selectedProjectForTimeline) ||
+              projectList.find((p) => p.id === selectedProjectForTimeline) ||
+              null;
+        const shortStageLabel = (name: string, idx: number) => {
+          const clean = (name || '').trim();
+          const lower = clean.toLowerCase();
+          if (lower.includes('lahan') || lower.includes('persiapan') || lower.includes('pengukuran')) return 'Lahan';
+          if (lower.includes('paving') || lower.includes('drainase') || lower.includes('pondasi')) return 'Paving';
+          if (lower.includes('wahana') || lower.includes('struktur') || lower.includes('beton')) return 'Wahana';
+          if (lower.includes('vegetasi') || lower.includes('taman') || lower.includes('aspal')) return 'Vegetasi';
+          if (lower.includes('lampu') || lower.includes('serah') || lower.includes('fho') || lower.includes('finishing')) return 'Lampu';
+          return clean.split(/\s+/)[0] || `Tahap ${idx + 1}`;
+        };
 
-              {/* Scrollable Form Body */}
-              <form onSubmit={handleUpdateTimelineStage} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Nama Tahapan</label>
-                    <input
-                      type="text"
-                      required
-                      value={editStageForm.nama_tahap}
-                      onChange={(e) => setEditStageForm({ ...editStageForm, nama_tahap: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
+        return renderPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-edit-stage-title"
+            className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
+            onClick={() => {
+              setEditStageError(null);
+              setEditingStage(null);
+            }}
+          >
+            <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
+              <div
+                className="relative w-full max-w-[600px] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header: Navy #0D3050 + Stage Stepper */}
+                <div className="bg-[#0D3050] text-white px-5 sm:px-6 pt-5 pb-4 shrink-0 relative overflow-hidden">
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-2/3"
+                    viewBox="0 0 360 120"
+                    fill="none"
+                    preserveAspectRatio="xMaxYMid slice"
+                  >
+                    <path d="M40 125 C140 50, 220 95, 340 10" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+                    <path d="M120 130 C210 60, 270 80, 365 -5" stroke="rgba(255,255,255,0.08)" strokeWidth="1.5" />
+                  </svg>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Status Pengerjaan</label>
-                      <select
-                        value={editStageForm.status}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, status: e.target.value as any })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
-                      >
-                        <option value="belum_mulai">Belum Mulai</option>
-                        <option value="sedang_berjalan">Sedang Berjalan</option>
-                        <option value="selesai">Selesai (100%)</option>
-                        <option value="tertunda">Tertunda (Kendala)</option>
-                      </select>
+                  <div className="relative z-10 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 id="modal-edit-stage-title" className="font-heading text-lg sm:text-xl font-extrabold leading-tight">
+                        Edit tahap {editingStage.nomor_tahap}
+                      </h3>
+                      <p className="text-xs text-white/75 mt-1 truncate">
+                        {activeProjForStage?.nama_proyek || 'Proyek Pembangunan'}
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditStageError(null);
+                        setEditingStage(null);
+                      }}
+                      className="w-10 h-10 min-w-[40px] min-h-[40px] -mt-1 -mr-1 rounded-xl hover:bg-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      title="Tutup Modal"
+                      aria-label="Tutup Modal"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {/* Stage progress bars */}
+                  {timelineStages.length > 0 && (
+                    <div
+                      className="relative z-10 grid gap-2 mt-4"
+                      style={{ gridTemplateColumns: `repeat(${timelineStages.length}, minmax(0, 1fr))` }}
+                    >
+                      {timelineStages.map((st, idx) => {
+                        const isActive = st.id === editingStage.id;
+                        const isDone = st.status === 'selesai';
+                        return (
+                          <div key={st.id} className="min-w-0">
+                            <span
+                              className={`block h-1 rounded-full ${
+                                isActive
+                                  ? 'bg-[#E5A93B]'
+                                  : isDone
+                                    ? 'bg-emerald-400/80'
+                                    : 'bg-white/25'
+                              }`}
+                            />
+                            <span
+                              className={`block text-[10px] sm:text-[11px] mt-1.5 truncate ${
+                                isActive ? 'text-white font-bold' : 'text-white/65 font-medium'
+                              }`}
+                            >
+                              {shortStageLabel(st.nama_tahap, idx)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Scrollable Form Body */}
+                <form onSubmit={handleUpdateTimelineStage} className="flex flex-col flex-1 overflow-hidden min-h-0">
+                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 scrollbar-thin">
+                    {editStageError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{editStageError}</span>
+                      </div>
+                    )}
+
+                    {/* Nama tahapan */}
                     <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Bobot Tahap (%)</label>
+                      <label htmlFor="edit-stage-name" className="block text-xs font-bold text-slate-900 mb-1.5">
+                        Nama tahapan
+                      </label>
                       <input
-                        type="number"
-                        min={1}
-                        max={100}
+                        id="edit-stage-name"
+                        type="text"
                         required
-                        value={editStageForm.persentase_bobot}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, persentase_bobot: Number(e.target.value) })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                        value={editStageForm.nama_tahap}
+                        onChange={(e) => {
+                          setEditStageError(null);
+                          setEditStageForm({ ...editStageForm, nama_tahap: e.target.value });
+                        }}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl outline-none focus:border-[#0D3050] text-sm text-slate-900"
                       />
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Status 3-segment + Bobot (%) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-4 items-end">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900 mb-1.5">Status</div>
+                        <div className="grid grid-cols-3 border border-slate-300 rounded-xl overflow-hidden bg-white">
+                          {([
+                            { key: 'belum_mulai' as const, label: 'Belum mulai' },
+                            { key: 'sedang_berjalan' as const, label: 'Berjalan' },
+                            { key: 'selesai' as const, label: 'Selesai' },
+                          ]).map((opt, idx) => {
+                            const isActive = editStageForm.status === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                aria-pressed={isActive}
+                                onClick={() => setEditStageForm({ ...editStageForm, status: opt.key })}
+                                className={`min-h-[44px] px-2 text-xs font-bold transition-colors cursor-pointer ${
+                                  idx > 0 ? 'border-l border-slate-200' : ''
+                                } ${
+                                  isActive
+                                    ? 'bg-[#0D3050] text-white'
+                                    : 'bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="edit-stage-bobot" className="block text-xs font-bold text-slate-900 mb-1.5">
+                          Bobot (%)
+                        </label>
+                        <input
+                          id="edit-stage-bobot"
+                          type="number"
+                          min={1}
+                          max={100}
+                          required
+                          value={editStageForm.persentase_bobot}
+                          onChange={(e) => {
+                            setEditStageError(null);
+                            setEditStageForm({ ...editStageForm, persentase_bobot: Number(e.target.value) });
+                          }}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl outline-none focus:border-[#0D3050] text-sm font-semibold text-slate-900 tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Rencana & Realisasi Date Matrix */}
+                    <div className="bg-[#F4F6F9] rounded-xl p-4 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-[84px_1fr_1fr] gap-2 sm:gap-3 items-center">
+                        <span className="hidden sm:block" />
+                        <span className="hidden sm:block text-xs font-medium text-slate-500">Mulai</span>
+                        <span className="hidden sm:block text-xs font-medium text-slate-500">Selesai</span>
+
+                        <span className="text-xs font-bold text-slate-900">Rencana</span>
+                        <input
+                          type="date"
+                          aria-label="Rencana mulai"
+                          value={editStageForm.target_mulai}
+                          onChange={(e) => {
+                            setEditStageError(null);
+                            setEditStageForm({ ...editStageForm, target_mulai: e.target.value });
+                          }}
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0D3050] text-xs sm:text-sm text-slate-800"
+                        />
+                        <input
+                          type="date"
+                          aria-label="Rencana selesai"
+                          value={editStageForm.target_selesai}
+                          onChange={(e) => {
+                            setEditStageError(null);
+                            setEditStageForm({ ...editStageForm, target_selesai: e.target.value });
+                          }}
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0D3050] text-xs sm:text-sm text-slate-800"
+                        />
+
+                        <span className="text-xs font-bold text-slate-900 mt-1 sm:mt-0">Realisasi</span>
+                        <input
+                          type="date"
+                          aria-label="Realisasi mulai"
+                          value={editStageForm.realisasi_mulai}
+                          onChange={(e) => {
+                            setEditStageError(null);
+                            setEditStageForm({ ...editStageForm, realisasi_mulai: e.target.value });
+                          }}
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0D3050] text-xs sm:text-sm text-slate-800"
+                        />
+                        <input
+                          type="date"
+                          aria-label="Realisasi selesai"
+                          value={editStageForm.realisasi_selesai}
+                          onChange={(e) => {
+                            setEditStageError(null);
+                            setEditStageForm({ ...editStageForm, realisasi_selesai: e.target.value });
+                          }}
+                          className="w-full min-h-[42px] px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0D3050] text-xs sm:text-sm text-slate-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Uraian teknis */}
                     <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Target Mulai</label>
-                      <input
-                        type="date"
-                        value={editStageForm.target_mulai}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, target_mulai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      <label htmlFor="edit-stage-desc" className="block text-xs font-bold text-slate-900 mb-1.5">
+                        Uraian teknis
+                      </label>
+                      <textarea
+                        id="edit-stage-desc"
+                        rows={3}
+                        value={editStageForm.deskripsi}
+                        onChange={(e) => setEditStageForm({ ...editStageForm, deskripsi: e.target.value })}
+                        className="w-full p-3.5 border border-slate-300 rounded-xl outline-none focus:border-[#0D3050] text-sm text-slate-800 leading-relaxed resize-y min-h-[84px]"
+                        placeholder="Uraian rincian pekerjaan teknis yang dilaksanakan..."
                       />
                     </div>
+
+                    {/* Catatan pengawas */}
                     <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Target Selesai</label>
-                      <input
-                        type="date"
-                        value={editStageForm.target_selesai}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, target_selesai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      <label htmlFor="edit-stage-notes" className="block text-xs font-bold text-slate-900 mb-1.5">
+                        Catatan pengawas
+                      </label>
+                      <textarea
+                        id="edit-stage-notes"
+                        rows={3}
+                        value={editStageForm.catatan_lapangan}
+                        onChange={(e) => setEditStageForm({ ...editStageForm, catatan_lapangan: e.target.value })}
+                        className="w-full p-3.5 border border-slate-300 rounded-xl outline-none focus:border-[#0D3050] text-sm text-slate-800 leading-relaxed resize-y min-h-[84px]"
+                        placeholder="Contoh: Pekerjaan pondasi telah tuntas, siap lanjut ke tahap berikutnya."
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Realisasi Mulai (Opsional)</label>
-                      <input
-                        type="date"
-                        value={editStageForm.realisasi_mulai}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, realisasi_mulai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Realisasi Selesai (Opsional)</label>
-                      <input
-                        type="date"
-                        value={editStageForm.realisasi_selesai}
-                        onChange={(e) => setEditStageForm({ ...editStageForm, realisasi_selesai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
+                  {/* Sticky Footer */}
+                  <div className="px-5 sm:px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditStageError(null);
+                        setEditingStage(null);
+                      }}
+                      className="min-h-[44px] px-5 text-sm font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[44px] px-6 text-sm font-bold text-white bg-[#0D3050] hover:bg-[#0B2540] rounded-xl transition-colors cursor-pointer"
+                    >
+                      Simpan
+                    </button>
                   </div>
-
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Uraian Teknis Tahapan</label>
-                    <textarea
-                      rows={3}
-                      value={editStageForm.deskripsi}
-                      onChange={(e) => setEditStageForm({ ...editStageForm, deskripsi: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      placeholder="Uraian rincian pekerjaan teknis yang dilaksanakan..."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Catatan Pengawas &amp; Progres Lapangan</label>
-                    <textarea
-                      rows={2}
-                      value={editStageForm.catatan_lapangan}
-                      onChange={(e) => setEditStageForm({ ...editStageForm, catatan_lapangan: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      placeholder="Contoh: Pekerjaan pondasi telah tuntas 100%, siap lanjut ke tahap berikutnya."
-                    />
-                  </div>
-                </div>
-
-                {/* Sticky Responsive Footer */}
-                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setEditingStage(null)}
-                    className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Simpan Perubahan Tahapan</span>
-                  </button>
-                </div>
-              </form>
+                </form>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── MODAL: UNGGAH DOKUMENTASI (2-Kolom Responsif) ── */}
       {isNewDocModalOpen && (() => {
@@ -4182,34 +4455,51 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           >
                             Proyek terkait *
                           </label>
-                          <select
-                            id="doc-project-select"
-                            value={newDocForm.proyek_id}
-                            onChange={(e) => {
-                              const nextId = Number(e.target.value);
-                              setDocFieldErrors((prev) => ({
-                                ...prev,
-                                proyek_id: undefined,
-                                nama_tahap: undefined,
-                              }));
-                              setNewDocForm({
-                                ...newDocForm,
-                                proyek_id: nextId,
-                                nama_tahap: '',
-                              });
-                            }}
-                            disabled={currentUser.role === 'penanggung_jawab' && !!unlockedProject}
-                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 disabled:bg-slate-100 ${docFieldErrors.proyek_id
-                              ? 'border-rose-400 focus:border-rose-500'
-                              : 'border-slate-300 focus:border-[#1A4B76]'
-                              }`}
-                          >
-                            {availableProjectsForDoc.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                [{getProjectEffectiveCode(p)}] {p.nama_proyek}
-                              </option>
-                            ))}
-                          </select>
+                          {availableProjectsForDoc.length <= 1 ||
+                          (currentUser.role === 'penanggung_jawab' && !!unlockedProject) ? (
+                            <div
+                              id="doc-project-select"
+                              className="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 text-sm font-medium text-slate-800 flex items-center"
+                            >
+                              {selectedDocProject
+                                ? `[${getProjectEffectiveCode(selectedDocProject)}] ${selectedDocProject.nama_proyek}`
+                                : '-'}
+                            </div>
+                          ) : (
+                            <div className="relative">
+                              <select
+                                id="doc-project-select"
+                                value={newDocForm.proyek_id}
+                                onChange={(e) => {
+                                  const nextId = Number(e.target.value);
+                                  setDocFieldErrors((prev) => ({
+                                    ...prev,
+                                    proyek_id: undefined,
+                                    nama_tahap: undefined,
+                                  }));
+                                  setNewDocForm({
+                                    ...newDocForm,
+                                    proyek_id: nextId,
+                                    nama_tahap: '',
+                                  });
+                                }}
+                                className={`w-full min-h-[44px] pl-3.5 pr-10 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 appearance-none cursor-pointer ${docFieldErrors.proyek_id
+                                  ? 'border-rose-400 focus:border-rose-500'
+                                  : 'border-slate-300 focus:border-[#1A4B76]'
+                                  }`}
+                              >
+                                {availableProjectsForDoc.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    [{getProjectEffectiveCode(p)}] {p.nama_proyek}
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown
+                                className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          )}
                           {docFieldErrors.proyek_id && (
                             <p className="mt-1 text-xs font-semibold text-rose-600">
                               {docFieldErrors.proyek_id}
@@ -4224,31 +4514,37 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           >
                             Tahapan *
                           </label>
-                          <select
-                            id="doc-stage-select"
-                            value={newDocForm.nama_tahap}
-                            onChange={(e) => {
-                              setDocFieldErrors((prev) => ({ ...prev, nama_tahap: undefined }));
-                              setNewDocForm({ ...newDocForm, nama_tahap: e.target.value });
-                            }}
-                            className={`w-full min-h-[44px] px-3.5 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 ${docFieldErrors.nama_tahap
-                              ? 'border-rose-400 focus:border-rose-500'
-                              : 'border-slate-300 focus:border-[#1A4B76]'
-                              }`}
-                          >
-                            <option value="">Pilih tahapan</option>
-                            {stageOptionsForDoc.map((st) => (
-                              <option key={st.id} value={st.nama_tahap}>
-                                Tahap {st.nomor_tahap}: {st.nama_tahap}
-                              </option>
-                            ))}
-                            {newDocForm.nama_tahap &&
-                              !stageOptionsForDoc.some((s) => s.nama_tahap === newDocForm.nama_tahap) && (
-                                <option value={newDocForm.nama_tahap}>
-                                  {newDocForm.nama_tahap}
+                          <div className="relative">
+                            <select
+                              id="doc-stage-select"
+                              value={newDocForm.nama_tahap}
+                              onChange={(e) => {
+                                setDocFieldErrors((prev) => ({ ...prev, nama_tahap: undefined }));
+                                setNewDocForm({ ...newDocForm, nama_tahap: e.target.value });
+                              }}
+                              className={`w-full min-h-[44px] pl-3.5 pr-10 py-2.5 border rounded-xl bg-white outline-none text-sm font-medium text-slate-900 appearance-none cursor-pointer ${docFieldErrors.nama_tahap
+                                ? 'border-rose-400 focus:border-rose-500'
+                                : 'border-slate-300 focus:border-[#1A4B76]'
+                                }`}
+                            >
+                              <option value="">Pilih tahapan</option>
+                              {stageOptionsForDoc.map((st) => (
+                                <option key={st.id} value={st.nama_tahap}>
+                                  Tahap {st.nomor_tahap}: {st.nama_tahap}
                                 </option>
-                              )}
-                          </select>
+                              ))}
+                              {newDocForm.nama_tahap &&
+                                !stageOptionsForDoc.some((s) => s.nama_tahap === newDocForm.nama_tahap) && (
+                                  <option value={newDocForm.nama_tahap}>
+                                    {newDocForm.nama_tahap}
+                                  </option>
+                                )}
+                            </select>
+                            <ChevronDown
+                              className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                              aria-hidden="true"
+                            />
+                          </div>
                           {docFieldErrors.nama_tahap && (
                             <p className="mt-1 text-xs font-semibold text-rose-600">
                               {docFieldErrors.nama_tahap}
@@ -4359,45 +4655,43 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         );
       })()}
 
-      {/* ── MODAL: VERIFIKASI TINDAKAN CACAT FHO ── */}
+      {/* ── MODAL: VERIFIKASI PERBAIKAN FHO ── */}
       {selectedEvalToVerify &&
         renderPortal(
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-verify-title"
-            className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
+            className="fixed inset-0 z-[9999] overflow-y-auto bg-black/60 backdrop-blur-xs animate-fade-in"
             onClick={() => setSelectedEvalToVerify(null)}
           >
-            <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
+            <div className="flex min-h-full items-center justify-center p-3 sm:p-4 text-center">
               <div
-                className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                className="relative w-full max-w-[520px] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-1.5rem)] animate-fade-in"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Header: Dark Blue #184C78 */}
-                <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                      <Wrench className="w-4 h-4 text-amber-300" />
+                {/* Header */}
+                <div className="px-6 pt-6 pb-5 flex items-start justify-between gap-4 border-b border-slate-100 relative overflow-hidden shrink-0">
+                  <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-[#F4F8FB] border border-slate-200/80 flex items-center justify-center text-[#0D3050] shrink-0">
+                      <Wrench className="w-5 h-5" />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-mono font-bold text-white bg-white/15 px-2 py-0.5 rounded border border-white/20">
-                          #FHO-{selectedEvalToVerify.id}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                          Tinjauan Mutu
-                        </span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        #FHO-{selectedEvalToVerify.id} · Tinjauan mutu
                       </div>
-                      <h3 id="modal-verify-title" className="font-heading text-base sm:text-lg font-bold leading-tight text-white mt-0.5">
-                        Verifikasi Tindakan Perbaikan FHO
+                      <h3
+                        id="modal-verify-title"
+                        className="font-heading text-lg font-extrabold text-slate-900 leading-tight mt-0.5"
+                      >
+                        Verifikasi Perbaikan FHO
                       </h3>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedEvalToVerify(null)}
-                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
+                    className="relative z-10 w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     title="Tutup Modal"
                     aria-label="Tutup Modal"
                   >
@@ -4405,92 +4699,148 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                   </button>
                 </div>
 
-                {/* Scrollable Form Body */}
+                {/* Form Body */}
                 <form onSubmit={handleVerifyDefect} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                    <div className="p-3.5 bg-[#F5F7FA] rounded-xl border border-[#DCE0E6]/60">
-                      <div className="font-bold text-[#184C78] text-sm">{selectedEvalToVerify.nama_proyek}</div>
-                      <div className="text-[11px] text-[#6C757D] mt-0.5">{selectedEvalToVerify.lokasi_titik}</div>
-                      <p className="text-[#495057] mt-1.5 italic bg-white p-2.5 rounded-lg border border-[#DCE0E6]">"{selectedEvalToVerify.deskripsi}"</p>
+                  <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 scrollbar-thin">
+                    {/* Project & Report */}
+                    <div className="space-y-1.5 pb-5 border-b border-slate-100">
+                      <div className="font-heading font-extrabold text-sm text-slate-900 leading-snug">
+                        {selectedEvalToVerify.nama_proyek}
+                      </div>
+                      <div className="text-xs font-medium text-slate-500">Laporan warga</div>
+                      <p className="text-sm text-slate-800 leading-relaxed pt-0.5">
+                        “{selectedEvalToVerify.deskripsi}”
+                      </p>
                     </div>
 
-                    {/* Riwayat Jejak Audit Status (Audit Trail) */}
-                    <div className="p-3.5 bg-[#f8fafc] rounded-xl border border-slate-200 space-y-2">
-                      <div className="flex items-center gap-1.5 font-bold text-[#184C78]">
-                        <Clock className="w-3.5 h-3.5 text-[#2980B9]" />
-                        <span>Riwayat Jejak Audit Status (Linimasa Log)</span>
-                      </div>
-                      <div className="space-y-2 max-h-36 overflow-y-auto pr-1 scrollbar-thin">
+                    {/* Riwayat Status */}
+                    <div className="space-y-2.5 pb-5 border-b border-slate-100">
+                      <div className="text-xs font-bold text-slate-900">Riwayat status</div>
+                      <div className="space-y-3 max-h-36 overflow-y-auto pr-1 scrollbar-thin">
                         {evalStatusLogs.length > 0 ? (
-                          evalStatusLogs.map((log: any, idx: number) => (
-                            <div key={idx} className="bg-white p-2.5 rounded-lg border border-slate-200 text-[11px] space-y-0.5">
-                              <div className="flex items-center justify-between font-semibold text-[#184C78]">
-                                <span>
-                                  {log.status_sebelumnya ? `${log.status_sebelumnya} ➔ ` : ''}
-                                  <span className="text-emerald-700 font-bold">{log.status_baru}</span>
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  {log.created_at ? new Date(log.created_at).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' }) : log.waktu || ''}
-                                </span>
+                          evalStatusLogs.map((log: any, idx: number) => {
+                            const dotColor =
+                              String(log.status_baru || '').includes('selesai')
+                                ? 'bg-[#0D7A5F]'
+                                : String(log.status_baru || '').includes('menunggu')
+                                  ? 'bg-[#E5A93B]'
+                                  : 'bg-[#0D3050]';
+                            const labelStatus = String(log.status_baru || '').replace(/_/g, ' ');
+                            return (
+                              <div key={idx} className="flex items-start gap-2.5">
+                                <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${dotColor}`} />
+                                <div className="min-w-0 text-xs">
+                                  <div className="font-bold text-slate-900 capitalize">
+                                    {labelStatus || 'Status diperbarui'}
+                                  </div>
+                                  <div className="text-slate-600">
+                                    {log.nama_pengubah || log.diubah_oleh || 'Sistem'}
+                                    {log.catatan ? ` · ${log.catatan}` : ''}
+                                  </div>
+                                  <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                                    {log.created_at
+                                      ? new Date(log.created_at).toLocaleString('id-ID', {
+                                          day: '2-digit',
+                                          month: '2-digit',
+                                          year: 'numeric',
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })
+                                      : log.waktu || ''}
+                                  </div>
+                                </div>
                               </div>
-                              <p className="text-slate-600 text-[10.5px]">
-                                <strong className="text-slate-700">{log.nama_pengubah || log.diubah_oleh}:</strong> {log.catatan || '-'}
-                              </p>
-                            </div>
-                          ))
+                            );
+                          })
                         ) : (
-                          <p className="text-[11px] text-slate-400 italic">Belum ada riwayat perubahan status</p>
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#E5A93B] mt-1 shrink-0" />
+                            <div className="text-xs">
+                              <div className="font-bold text-slate-900">Menunggu verifikasi</div>
+                              <div className="text-slate-600">
+                                {selectedEvalToVerify.lokasi_titik || 'Lokasi proyek'}
+                              </div>
+                              <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                                {selectedEvalToVerify.tanggal_lapor}
+                              </div>
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>
 
-                    <div>
-                      <label htmlFor="verify-status-select" className="block font-semibold text-[#184C78] mb-1">Keputusan Status Verifikasi</label>
-                      <select
-                        id="verify-status-select"
-                        value={verifyStatus}
-                        onChange={(e) => setVerifyStatus(e.target.value as EvaluasiStatusType)}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl bg-white outline-none focus:border-[#2980B9] text-xs"
+                    {/* Keputusan Verifikasi */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="verify-status-select"
+                        className="block text-xs font-bold text-slate-900"
                       >
-                        <option value="terverifikasi_perlu_tindak_lanjut">
-                          Terverifikasi - Perlu Tindak Lanjut (Proyek beralih ke masa peninjauan ulang)
-                        </option>
-                        <option value="selesai_ditindaklanjuti">
-                          Selesai Ditindaklanjuti (Perbaikan tuntas)
-                        </option>
-                        <option value="ditolak_tidak_terbukti">
-                          Ditolak - Tidak Terbukti (Laporan tidak valid)
-                        </option>
-                      </select>
+                        Keputusan verifikasi
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="verify-status-select"
+                          value={verifyStatus}
+                          onChange={(e) => setVerifyStatus(e.target.value as EvaluasiStatusType)}
+                          className="w-full min-h-[44px] pl-3.5 pr-10 py-2.5 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0D3050] text-sm font-medium text-slate-900 appearance-none cursor-pointer"
+                        >
+                          <option value="terverifikasi_perlu_tindak_lanjut">
+                            Terverifikasi, perlu tindak lanjut
+                          </option>
+                          <option value="selesai_ditindaklanjuti">
+                            Selesai ditindaklanjuti
+                          </option>
+                          <option value="ditolak_tidak_terbukti">
+                            Ditolak, tidak terbukti
+                          </option>
+                        </select>
+                        <ChevronDown
+                          className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {verifyStatus === 'terverifikasi_perlu_tindak_lanjut'
+                          ? 'Proyek beralih ke masa peninjauan ulang.'
+                          : verifyStatus === 'selesai_ditindaklanjuti'
+                            ? 'Perbaikan dinyatakan tuntas oleh pengawas dinas.'
+                            : 'Laporan ditutup karena tidak terbukti di lapangan.'}
+                      </p>
                     </div>
 
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Catatan Tindakan Tim Lapangan</label>
+                    {/* Catatan Tindakan */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="verify-notes-textarea"
+                        className="block text-xs font-bold text-slate-900"
+                      >
+                        Catatan tindakan tim lapangan
+                      </label>
                       <textarea
+                        id="verify-notes-textarea"
                         rows={3}
                         required
                         value={tindakanDinasText}
                         onChange={(e) => setTindakanDinasText(e.target.value)}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs resize-y min-h-[70px]"
+                        className="w-full p-3.5 border border-slate-300 rounded-xl outline-none focus:border-[#0D3050] text-sm text-slate-800 leading-relaxed resize-y min-h-[88px]"
                       />
                     </div>
                   </div>
 
-                  {/* Sticky Responsive Footer */}
-                  <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+                  {/* Footer */}
+                  <div className="px-6 py-4 bg-white border-t border-slate-100 flex items-center gap-3 shrink-0">
                     <button
                       type="button"
                       onClick={() => setSelectedEvalToVerify(null)}
-                      className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
+                      className="min-h-[44px] px-6 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-full hover:bg-slate-50 transition-colors cursor-pointer"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
-                      className="w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5"
+                      className="flex-1 min-h-[44px] px-5 text-sm font-bold text-white bg-[#0D3050] hover:bg-[#0B2540] rounded-full transition-colors cursor-pointer"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Konfirmasi Penanganan</span>
+                      Konfirmasi penanganan
                     </button>
                   </div>
                 </form>
@@ -4511,11 +4861,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           >
             <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
               <div
-                className="relative w-full max-w-[960px] bg-white rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-[38%_62%] text-left my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                className="relative w-full max-w-[960px] bg-white rounded-2xl shadow-2xl overflow-y-auto md:overflow-hidden flex flex-col md:grid md:grid-cols-[38%_62%] text-left my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* ── KOLOM KIRI: RINGKASAN ADUAN (NAVY) ── */}
-                <div className="bg-[#0D3050] text-white p-6 sm:p-7 flex flex-col overflow-y-auto scrollbar-thin">
+                <div className="bg-[#0D3050] text-white p-6 sm:p-7 flex flex-col md:overflow-y-auto shrink-0 md:shrink scrollbar-thin">
                   <div className="text-xs text-white/70 font-medium">
                     Aduan #{selectedAduanToReply.id}, {selectedAduanToReply.kategori_aduan || 'Pengaduan Umum'}
                   </div>
@@ -4555,25 +4905,71 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Active Response item */}
-                    {selectedAduanToReply.tanggapan_dinas && (
-                      <div className="relative flex items-start gap-3.5">
-                        <span
-                          className="relative z-10 mt-2 w-3 h-3 rounded-full bg-[#6FCF97] shrink-0"
-                          aria-hidden="true"
-                        />
-                        <div className="flex-1 min-w-0 rounded-xl bg-white/10 p-4 space-y-1.5">
-                          <div className="text-xs font-bold text-white">
-                            Tanggapan dinas yang aktif
+                    {/* Chronological process timeline from laporan_status_log */}
+                    {isLoadingReplyHistory ? (
+                      <div className="text-[11px] text-white/60 pl-6">Memuat riwayat proses...</div>
+                    ) : replyHistory.length > 0 ? (
+                      replyHistory.map((log, idx) => {
+                        const isLast = idx === replyHistory.length - 1;
+                        const label = REPLY_STATUS_LABEL[log.status_ke] || log.status_ke;
+                        const dotColor =
+                          log.status_ke === 'ditanggapi' || log.status_ke === 'selesai'
+                            ? 'bg-[#6FCF97]'
+                            : log.status_ke === 'diproses'
+                              ? 'bg-[#56CCF2]'
+                              : 'bg-[#E5A93B]';
+                        const logTime = new Date(log.created_at).toLocaleString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        });
+                        return (
+                          <div key={log.id} className="relative flex items-start gap-3.5 pb-4 last:pb-0">
+                            {!isLast && (
+                              <span
+                                className="absolute left-[5px] top-4 bottom-0 w-px bg-white/20"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span
+                              className={`relative z-10 mt-2 w-3 h-3 rounded-full shrink-0 ${dotColor}`}
+                              aria-hidden="true"
+                            />
+                            <div className="flex-1 min-w-0 rounded-xl bg-white/10 p-3.5 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-white">{label}</span>
+                                <span className="text-[10px] text-white/60 tabular-nums">{logTime}</span>
+                              </div>
+                              <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap">
+                                {log.catatan_tanggapan}
+                              </p>
+                              <div className="text-[10px] text-white/55">{log.nama_petugas}</div>
+                            </div>
                           </div>
-                          <div className="text-[11px] text-white/65">
-                            {selectedAduanToReply.tanggal_tanggapan || selectedAduanToReply.tanggal_lapor}
+                        );
+                      })
+                    ) : (
+                      selectedAduanToReply.tanggapan_dinas && (
+                        <div className="relative flex items-start gap-3.5">
+                          <span
+                            className="relative z-10 mt-2 w-3 h-3 rounded-full bg-[#6FCF97] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <div className="flex-1 min-w-0 rounded-xl bg-white/10 p-4 space-y-1.5">
+                            <div className="text-xs font-bold text-white">
+                              Tanggapan dinas yang aktif
+                            </div>
+                            <div className="text-[11px] text-white/65">
+                              {selectedAduanToReply.tanggal_tanggapan || selectedAduanToReply.tanggal_lapor}
+                            </div>
+                            <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap pt-0.5">
+                              {selectedAduanToReply.tanggapan_dinas}
+                            </p>
                           </div>
-                          <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap pt-0.5">
-                            {selectedAduanToReply.tanggapan_dinas}
-                          </p>
                         </div>
-                      </div>
+                      )
                     )}
                   </div>
                 </div>
@@ -4624,52 +5020,37 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                       </div>
                       <div className="grid grid-cols-3 bg-[#F1F5F9] p-1 rounded-xl gap-1">
                         {([
-                          { key: 'diterima', label: 'Diterima', value: 'diproses' as const },
-                          { key: 'diproses', label: 'Diproses', value: 'diproses' as const },
-                          { key: 'selesai', label: 'Selesai', value: 'selesai' as const },
+                          { key: 'baru' as const, label: 'Diterima', disabled: selectedAduanToReply.status === 'selesai' },
+                          { key: 'diproses' as const, label: 'Diproses', disabled: false },
+                          { key: 'selesai' as const, label: 'Selesai', disabled: false },
                         ]).map((seg) => {
-                          const isActive =
-                            seg.key === 'selesai'
-                              ? replyStatus === 'selesai'
-                              : seg.key === 'diproses'
-                                ? replyStatus === 'diproses' && selectedAduanToReply.status !== 'menunggu'
-                                : replyStatus === 'diproses' && selectedAduanToReply.status === 'menunggu';
+                          const isActive = replyStatus === seg.key;
                           return (
                             <button
                               key={seg.key}
                               type="button"
                               aria-pressed={isActive}
-                              onClick={() => setReplyStatus(seg.value)}
-                              className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                                isActive
-                                  ? 'bg-white text-slate-900 font-bold shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
+                              disabled={seg.disabled}
+                              onClick={() => {
+                                setReplyError(null);
+                                setReplyStatus(seg.key);
+                              }}
+                              className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all ${seg.disabled
+                                ? 'text-slate-400 cursor-not-allowed opacity-60'
+                                : isActive
+                                  ? 'bg-white text-slate-900 font-bold shadow-xs cursor-pointer'
+                                  : 'text-slate-600 hover:text-slate-900 cursor-pointer'
+                                }`}
                             >
                               {seg.label}
                             </button>
                           );
                         })}
                       </div>
-                    </div>
-
-                    {/* Mulai dari template (pill chips) */}
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 mb-2">
-                        Mulai dari template
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {TEMPLATE_TANGGAPAN.map((tpl, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => setReplyText(tpl.text)}
-                            className="px-4 py-2 min-h-[38px] rounded-full bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                          >
-                            {tpl.label}
-                          </button>
-                        ))}
-                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1.5">
+                        Minimal {REPLY_MIN_LEN[replyStatus]} karakter untuk status{' '}
+                        <strong>{REPLY_STATUS_LABEL[replyStatus]}</strong>. Setiap pembaruan tersimpan ke riwayat proses.
+                      </p>
                     </div>
 
                     {/* Isi tanggapan dan tindakan dinas */}
@@ -5331,20 +5712,61 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
         {activeTab === 'dokumentasi' && (() => {
           const currentUserNameLower = (currentUser.nama || '').trim().toLowerCase();
-
-          const baseDocs = isPimpinanAccount
+          const uploadedDocsForScope = isPimpinanAccount
             ? dokumentasiList
             : dokumentasiList.filter((doc) => {
-              const matchesOwned = matchesScopedProject(doc.proyek_id, doc.nama_proyek);
-              const uploadedByMe =
-                !!currentUserNameLower &&
-                (doc.diunggah_oleh || '').trim().toLowerCase().startsWith(currentUserNameLower);
+                if (
+                  (doc.foto_url || '').includes('photo-1541888946425') ||
+                  (doc.judul || '').toLowerCase().includes('whatsapp image')
+                ) {
+                  return false;
+                }
+                const matchesOwned = matchesScopedProject(doc.proyek_id, doc.nama_proyek);
+                const uploadedByMe =
+                  !!currentUserNameLower &&
+                  (doc.diunggah_oleh || '').trim().toLowerCase().startsWith(currentUserNameLower);
+                return matchesOwned || uploadedByMe;
+              });
 
-              if (currentUser.role === 'penanggung_jawab' && unlockedProject) {
-                return matchesOwned;
-              }
-              return matchesOwned || uploadedByMe;
-            });
+          const stageDocsForScope: DokumentasiProyek[] = scopedProjects.flatMap((proj) => {
+            const imgUrl = REAL_PROJECT_IMAGES[proj.id] || proj.foto_url || '/assets/projects/proj-01.jpg';
+            const stages = getProjectTimelineStages(proj);
+            const activeOrDoneStages = stages.filter(
+              (st) => st.status === 'selesai' || st.status === 'sedang_berjalan'
+            );
+            const stagesToShow = activeOrDoneStages.length > 0 ? activeOrDoneStages : stages.slice(0, 1);
+
+            return stagesToShow.map((st) => ({
+              id: proj.id * 10000 + st.nomor_tahap,
+              proyek_id: proj.id,
+              nama_proyek: proj.nama_proyek,
+              nama_tahap: st.nama_tahap,
+              judul: `Tahap ${st.nomor_tahap}: ${st.nama_tahap}`,
+              deskripsi:
+                st.catatan_lapangan ||
+                st.deskripsi ||
+                `Dokumentasi progres tahap ${st.nomor_tahap} (${st.status === 'selesai' ? 'Selesai' : 'Sedang berjalan'}) pada proyek ${proj.nama_proyek}.`,
+              foto_url: imgUrl,
+              tanggal_unggah:
+                st.realisasi_selesai ||
+                st.realisasi_mulai ||
+                st.target_mulai ||
+                proj.tanggal_mulai ||
+                new Date().toISOString().split('T')[0],
+              diunggah_oleh: proj.nama_dinas || currentUser.nama_dinas || 'Tim Pengawas Dinas',
+              tipe_file: 'foto' as const,
+            }));
+          });
+
+          const existingKeys = new Set(
+            uploadedDocsForScope.map((d) => `${d.proyek_id}|${(d.nama_tahap || '').trim().toLowerCase()}`)
+          );
+          const baseDocs = [
+            ...uploadedDocsForScope,
+            ...stageDocsForScope.filter(
+              (d) => !existingKeys.has(`${d.proyek_id}|${(d.nama_tahap || '').trim().toLowerCase()}`)
+            ),
+          ];
 
           const proyekOptions = Array.from(
             new Set(baseDocs.map((d) => d.nama_proyek).filter(Boolean))
@@ -5405,20 +5827,20 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               </div>
 
               {/* Search & Filters */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
                 <input
                   type="text"
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Cari judul dokumentasi"
-                  className="flex-1 px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0D3050]"
+                  className="flex-1 min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0D3050]"
                 />
-                <div className="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex items-center gap-2 shrink-0">
                   <select
                     aria-label="Filter proyek dokumentasi"
                     value={docFilterProyek}
                     onChange={(e) => setDocFilterProyek(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
                   >
                     <option value="semua">Semua proyek</option>
                     {proyekOptions.map((name) => (
@@ -5429,7 +5851,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     aria-label="Filter tahapan dokumentasi"
                     value={docFilterTahap}
                     onChange={(e) => setDocFilterTahap(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
                   >
                     <option value="semua">Semua tahapan</option>
                     {tahapOptions.map((name) => (
@@ -5440,7 +5862,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     aria-label="Filter tipe media"
                     value={docFilterTipe}
                     onChange={(e) => setDocFilterTipe(e.target.value as 'semua' | 'foto' | 'video')}
-                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
                   >
                     <option value="semua">Foto &amp; video</option>
                     <option value="foto">Foto</option>
@@ -5725,16 +6147,14 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
         {/* ── TAB CONTENT 4: RESPON ADUAN WARGA ── */}
         {activeTab === 'aduan' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
-              <div>
-                <h2 className="text-base font-bold font-heading text-[#184C78]">
-                  Layanan &amp; Kanal Tanggapan Pengaduan Masyarakat
-                </h2>
-                <p className="text-xs text-[#6C757D]">
-                  Tanggapi masukan warga secara resmi untuk meningkatkan transparansi dan indeks kepuasan publik dinas.
-                </p>
-              </div>
+          <div className="space-y-5">
+            <div>
+              <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                Layanan &amp; Kanal Tanggapan Pengaduan Masyarakat
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Tanggapi masukan warga secara resmi untuk meningkatkan transparansi dan indeks kepuasan publik dinas.
+              </p>
             </div>
 
             {(() => {
@@ -5742,10 +6162,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
               if (filteredAduan.length === 0) {
                 return (
-                  <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                    <MessageSquare className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                    <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Aduan Warga</h4>
-                    <p className="text-xs text-[#6C757D] max-w-md mx-auto">
+                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                    <MessageSquare className="w-8 h-8 text-[#0D3050] mx-auto opacity-50" />
+                    <h4 className="font-bold text-sm text-slate-900">Tidak Ada Aduan Warga</h4>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
                       {currentUser.role === 'penanggung_jawab' && unlockedProject
                         ? `Belum ada laporan atau pengaduan masyarakat untuk proyek ${unlockedProject.nama_proyek}.`
                         : 'Belum ada aduan warga yang masuk untuk kategori ini.'}
@@ -5755,7 +6175,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               }
 
               return (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {filteredAduan.map((item) => {
                     const hasDistinctJudul =
                       item.judul &&
@@ -5763,47 +6183,134 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                       item.judul !== item.isi_laporan &&
                       !item.isi_laporan.startsWith(item.judul.replace(/\.{3}$/, '').trim());
 
+                    const isDone = item.status === 'selesai';
+                    const isProcessing = item.status === 'diproses';
+                    const steps = [
+                      {
+                        key: 'diterima',
+                        label: 'Diterima',
+                        state: 'done' as const,
+                        isCurrent: !isProcessing && !isDone,
+                      },
+                      {
+                        key: 'diproses',
+                        label: 'Diproses',
+                        state: isDone ? ('done' as const) : isProcessing ? ('active' as const) : ('pending' as const),
+                        isCurrent: isProcessing,
+                      },
+                      {
+                        key: 'selesai',
+                        label: 'Selesai',
+                        state: isDone ? ('done_green' as const) : ('pending' as const),
+                        isCurrent: isDone,
+                      },
+                    ];
+
                     return (
                       <div
                         key={item.id}
                         onClick={() => handleOpenReplyModal(item)}
-                        className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3.5 hover:border-[#184C78]/50 hover:shadow-md transition-all cursor-pointer group"
+                        className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-[175px_1fr] divide-y md:divide-y-0 md:divide-x divide-slate-200 hover:border-[#0D3050]/40 transition-colors cursor-pointer"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <h3 className="font-heading font-bold text-base sm:text-lg text-[#184C78] group-hover:text-[#0f3252] transition-colors leading-snug">
-                            {item.nama_proyek}
-                          </h3>
-                          <span className={`text-[11px] font-bold px-3 py-1 rounded-full capitalize shrink-0 self-start ${item.status === 'selesai'
-                            ? 'bg-[#E6F7F1] text-[#1A9E6E] border border-[#B7EBD8]'
-                            : item.status === 'diproses'
-                              ? 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                              : 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                            }`}>
-                            Status: {item.status}
-                          </span>
+                        {/* Kolom Kiri: Vertical 3-Step Status */}
+                        <div className="p-5 sm:p-6 flex md:flex-col items-center md:items-start justify-between md:justify-start gap-2 md:gap-0 bg-white">
+                          {steps.map((st, idx) => {
+                            const isLast = idx === steps.length - 1;
+                            const lineColor =
+                              st.state === 'done'
+                                ? 'bg-[#0D3050]'
+                                : 'bg-slate-200';
+                            const dotClass =
+                              st.state === 'done'
+                                ? 'bg-[#0D3050] border-[#0D3050]'
+                                : st.state === 'active'
+                                  ? 'bg-[#C26B00] border-[#C26B00]'
+                                  : st.state === 'done_green'
+                                    ? 'bg-[#0D7A5F] border-[#0D7A5F]'
+                                    : 'bg-white border-slate-300';
+                            const textClass =
+                              st.state === 'active'
+                                ? 'text-[#C26B00] font-bold'
+                                : st.state === 'done_green'
+                                  ? 'text-[#0D7A5F] font-bold'
+                                  : st.isCurrent
+                                    ? 'text-[#0D3050] font-bold'
+                                    : st.state === 'done'
+                                      ? 'text-slate-700 font-medium'
+                                      : 'text-slate-500 font-medium';
+
+                            return (
+                              <div
+                                key={st.key}
+                                className={`relative flex items-center gap-3 ${!isLast ? 'md:pb-6' : ''}`}
+                              >
+                                {!isLast && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={`hidden md:block absolute left-[5px] top-4 bottom-0 w-[1.5px] ${lineColor}`}
+                                  />
+                                )}
+                                <span
+                                  className={`relative z-10 w-3 h-3 rounded-full border-[1.5px] shrink-0 ${dotClass}`}
+                                />
+                                <span className={`text-xs sm:text-[13px] leading-none ${textClass}`}>
+                                  {st.label}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
 
-                        <div>
-                          {hasDistinctJudul && (
-                            <h4 className="font-heading font-bold text-sm text-[#212529] mb-1.5">{item.judul}</h4>
-                          )}
-                          <p className="text-xs sm:text-sm text-[#495057] leading-relaxed bg-[#F5F7FA] p-3.5 rounded-xl border border-[#DCE0E6]/50 italic">
-                            "{item.isi_laporan}"
-                          </p>
-                        </div>
-
-                        <div className="pt-2 flex items-center justify-end border-t border-[#DCE0E6]/50">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenReplyModal(item);
-                            }}
-                            className="text-xs font-bold text-[#184C78] hover:text-[#2980B9] hover:underline flex items-center gap-1.5 cursor-pointer py-1 transition-colors"
+                        {/* Kolom Kanan: Nama Proyek, Keluhan, Tombol Detail */}
+                        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4 relative overflow-hidden">
+                          {/* Subtle decorative curves */}
+                          <svg
+                            aria-hidden="true"
+                            className="pointer-events-none select-none absolute -top-6 -right-8 w-52 h-52 text-slate-200/70"
+                            viewBox="0 0 220 220"
+                            fill="none"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{item.tanggapan_dinas ? 'Buka Halaman Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}</span>
-                          </button>
+                            <circle cx="170" cy="60" r="46" fill="#F6EFE8" />
+                            <path
+                              d="M10 180 C60 120, 120 140, 210 90"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                            />
+                            <path
+                              d="M40 215 C95 160, 150 185, 225 140"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                            />
+                          </svg>
+
+                          <div className="relative z-10 space-y-3">
+                            <h3 className="font-heading text-base sm:text-lg font-extrabold text-[#0D3050] leading-snug">
+                              {item.nama_proyek}
+                            </h3>
+
+                            {hasDistinctJudul && (
+                              <h4 className="font-heading font-bold text-sm text-slate-900 -mt-1">
+                                {item.judul}
+                              </h4>
+                            )}
+
+                            <div className="bg-[#F4F6F9] rounded-xl px-4 py-3.5 text-sm text-slate-800 leading-relaxed">
+                              “{item.isi_laporan}”
+                            </div>
+                          </div>
+
+                          <div className="relative z-10 flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenReplyModal(item);
+                              }}
+                              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                            >
+                              {item.tanggapan_dinas ? 'Buka Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -5816,92 +6323,156 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
         {/* ── TAB CONTENT 5: VERIFIKASI CACAT PASCA PROYEK ── */}
         {activeTab === 'evaluasi' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-[#2980B9]" />
-                  <h2 className="text-base font-bold font-heading text-[#184C78]">
-                    Tinjauan Cacat Fisik &amp; Masa Pemeliharaan (FHO)
-                  </h2>
-                </div>
-                <p className="text-xs text-[#6C757D]">
-                  Laporan kerusakan fisik dari warga dengan penilaian prioritas AI. Verifikasi dan instruksikan rekanan pelaksana untuk perbaikan.
-                </p>
-              </div>
+          <div className="space-y-5">
+            <div>
+              <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                Tinjauan Cacat Fisik &amp; Masa Pemeliharaan (FHO)
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Laporan kerusakan fisik dari warga dengan penilaian prioritas AI. Verifikasi dan instruksikan rekanan pelaksana untuk perbaikan.
+              </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {projectEvaluasiList.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                  <Sparkles className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                  <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Evaluasi Cacat Fisik AI</h4>
-                  <p className="text-xs text-[#6C757D] max-w-md mx-auto">
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                  <Sparkles className="w-8 h-8 text-[#0D3050] mx-auto opacity-50" />
+                  <h4 className="font-bold text-sm text-slate-900">Tidak Ada Evaluasi Cacat Fisik AI</h4>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
                     {currentUser.role === 'penanggung_jawab' && unlockedProject
                       ? `Tidak ada temuan anomali atau aduan cacat fisik AI untuk proyek ${unlockedProject.nama_proyek}. Kondisi konstruksi prima.`
                       : 'Belum ada evaluasi cacat fisik pasca konstruksi yang dilaporkan masyarakat.'}
                   </p>
                 </div>
               ) : (
-                projectEvaluasiList.map((item) => (
-                  <div key={item.id} className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2.5 py-0.5 rounded-lg">
-                          {item.nama_proyek}
-                        </span>
-                        <span className="text-xs text-[#6C757D] font-mono">{item.tanggal_lapor}</span>
+                projectEvaluasiList.map((item) => {
+                  const score = Math.max(0, Math.min(5, Math.round(Number(item.skor_urgensi_ai) || 0)));
+                  const isHigh = score >= 4;
+                  const barFill = isHigh ? 'bg-[#B91C1C]' : 'bg-[#C26B00]';
+                  const scoreText = isHigh ? 'text-[#B91C1C]' : 'text-[#C26B00]';
+                  const isPending = item.status_verifikasi === 'menunggu_verifikasi' || !item.catatan_dinas;
+                  const statusLabel = (() => {
+                    const raw = (item.status_verifikasi || '').replace(/_/g, ' ').trim();
+                    if (!raw) return 'Menunggu verifikasi';
+                    return raw.charAt(0).toUpperCase() + raw.slice(1);
+                  })();
+                  const statusDot =
+                    item.status_verifikasi === 'menunggu_verifikasi'
+                      ? 'bg-[#D97706]'
+                      : item.status_verifikasi === 'selesai_ditindaklanjuti' ||
+                        item.status_verifikasi === 'selesai_diperbaiki'
+                        ? 'bg-[#0D7A5F]'
+                        : 'bg-[#0D3050]';
+                  const fmtEvalDate = (d?: string | null) => {
+                    if (!d) return '-';
+                    const parsed = new Date(d);
+                    if (Number.isNaN(parsed.getTime())) return d;
+                    return parsed.toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    });
+                  };
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_290px] divide-y lg:divide-y-0 lg:divide-x divide-slate-200"
+                    >
+                      {/* Kolom Kiri */}
+                      <div className="p-5 sm:p-7 space-y-4 min-w-0">
+                        <div>
+                          <div className="text-xs font-bold text-[#0D3050]">
+                            {item.nama_proyek}
+                          </div>
+                          <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug mt-1 break-words">
+                            {item.kategori_cacat || 'Laporan Cacat Fisik'}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1.5">
+                            <span>Titik: {item.lokasi_titik || '-'}</span>
+                            <span>Dilaporkan {fmtEvalDate(item.tanggal_lapor)}</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="text-xs font-medium text-slate-500">Keluhan warga</div>
+                          <p className="text-sm sm:text-[15px] text-slate-800 leading-relaxed">
+                            “{item.deskripsi}”
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#F4F8FB] p-4 space-y-1.5">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#0D3050]">
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Rekomendasi AI</span>
+                          </div>
+                          <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+                            {(item.analisis_ai || '').split('\n\n[RAW_AI_DEBUG]:')[0]}
+                          </p>
+                        </div>
+
+                        {item.status_verifikasi !== 'menunggu_verifikasi' && item.catatan_dinas && (
+                          <div className="rounded-xl bg-[#EAF5F1] p-4 space-y-1">
+                            <div className="text-xs font-bold text-[#0D7A5F]">
+                              Tindakan Verifikasi Dinas
+                            </div>
+                            <p className="text-xs sm:text-[13px] text-[#0E6243] leading-relaxed">
+                              {item.catatan_dinas}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.skor_urgensi_ai >= 4
-                          ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                          : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                          }`}>
-                          ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
-                        </span>
-                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EBF4FB] text-[#184C78]">
-                          {item.status_verifikasi.replace(/_/g, ' ')}
-                        </span>
+                      {/* Kolom Kanan */}
+                      <div className="p-5 sm:p-6 flex flex-col justify-between gap-6">
+                        <div className="space-y-5">
+                          <div>
+                            <div className="text-xs font-medium text-slate-500">
+                              Urgensi menurut AI
+                            </div>
+                            <div className="flex items-baseline gap-1.5 mt-1">
+                              <span className={`text-3xl font-extrabold tabular-nums leading-none ${scoreText}`}>
+                                {score}
+                              </span>
+                              <span className="text-sm font-semibold text-slate-600">dari 5</span>
+                            </div>
+                            <div className="grid grid-cols-5 gap-1.5 mt-2.5">
+                              {[1, 2, 3, 4, 5].map((bar) => (
+                                <span
+                                  key={bar}
+                                  className={`h-2 rounded-full ${bar <= score ? barFill : 'bg-slate-200'}`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="text-xs font-medium text-slate-500">Status</div>
+                            <div className="flex items-center gap-2 mt-1.5 text-sm font-bold text-slate-900">
+                              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusDot}`} />
+                              <span>{statusLabel}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEvalToVerify(item);
+                              setTindakanDinasText(
+                                'Tim Reaksi Cepat PUPR telah menginstruksikan pihak rekanan kontraktor untuk perbaikan masa garansi FHO.'
+                              );
+                            }}
+                            className="w-full min-h-[40px] px-3.5 py-2.5 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-bold sm:whitespace-nowrap cursor-pointer transition-colors"
+                          >
+                            Verifikasi &amp; Jadwalkan Tim Lapangan
+                          </button>
+                        )}
                       </div>
                     </div>
-
-                    <div className="text-xs text-[#212529]">
-                      <strong>Lokasi Titik:</strong> {item.lokasi_titik} | <strong>Kategori:</strong> {item.kategori_cacat}
-                      <p className="text-xs text-[#495057] mt-1 bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/50">
-                        "{item.deskripsi}"
-                      </p>
-                    </div>
-
-                    <div className="p-3 bg-[#EEF2F8] rounded-xl border-l-3 border-[#184C78] text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#0B1220]">Rekomendasi Analisis AI:</span>
-                        <span className="text-[10px] font-medium text-[#525C6D]">Disusun AI</span>
-                      </div>
-                      <p className="text-[#525C6D] text-[11px] mt-0.5">{item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}</p>
-                    </div>
-
-                    {item.status_verifikasi !== 'menunggu_verifikasi' && item.catatan_dinas ? (
-                      <div className="p-3 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-xs">
-                        <div className="font-bold text-[#1A9E6E]">Tindakan Verifikasi Dinas:</div>
-                        <p className="text-[#0E6243] text-[11px] mt-0.5">{item.catatan_dinas}</p>
-                      </div>
-                    ) : (
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          onClick={() => {
-                            setSelectedEvalToVerify(item);
-                            setTindakanDinasText('Tim Reaksi Cepat PUPR telah menginstruksikan pihak rekanan kontraktor untuk perbaikan masa garansi FHO.');
-                          }}
-                          className="btn-primary !h-8 text-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Wrench className="w-3.5 h-3.5" />
-                          <span>Verifikasi &amp; Jadwalkan Tim Lapangan</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

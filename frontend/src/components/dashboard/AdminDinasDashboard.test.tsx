@@ -69,7 +69,7 @@ describe('AdminDinasDashboard Form Validation', () => {
   });
 
   it('shows error when submitting empty form', async () => {
-    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => {}} />);
+    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => { }} />);
 
     const user = userEvent.setup();
     const addTabs = await screen.findAllByText(/Input Proyek Baru/i);
@@ -82,7 +82,7 @@ describe('AdminDinasDashboard Form Validation', () => {
   });
 
   it('shows error when submitting partially filled form', async () => {
-    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => {}} />);
+    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => { }} />);
 
     const user = userEvent.setup();
     const addTabs = await screen.findAllByText(/Input Proyek Baru/i);
@@ -102,8 +102,8 @@ describe('AdminDinasDashboard Form Validation', () => {
       isValid: true,
       message: 'Mock valid',
     });
-    
-    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => {}} />);
+
+    render(<AdminDinasDashboard currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }} projects={[]} onOpenProjectDetail={() => { }} />);
 
     const user = userEvent.setup();
     const addTabs = await screen.findAllByText(/Input Proyek Baru/i);
@@ -118,10 +118,10 @@ describe('AdminDinasDashboard Form Validation', () => {
     await user.selectOptions(screen.getByLabelText(/Kategori Sektor/i), 'jalan');
     await user.type(screen.getByLabelText(/Pagu Anggaran/i), '500000000');
     await user.type(screen.getByLabelText(/Deskripsi Pekerjaan/i), 'Deskripsi proyek jalan yang sangat panjang dan valid minimal sepuluh karakter');
-    
+
     await user.clear(screen.getByLabelText(/Latitude/i));
     await user.type(screen.getByLabelText(/Latitude/i), '-7.1197');
-    
+
     await user.clear(screen.getByLabelText(/Longitude/i));
     await user.type(screen.getByLabelText(/Longitude/i), '112.4150');
 
@@ -169,7 +169,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
       <AdminDinasDashboard
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }}
         projects={[dummyProject]}
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -208,7 +208,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
       <AdminDinasDashboard
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }}
         projects={[dummyProject]}
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -247,7 +247,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
       <AdminDinasDashboard
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin', email: 'admin@banyuwangi.go.id' }}
         projects={[dummyProject]}
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -313,7 +313,7 @@ describe('AdminDinasDashboard Defect Evaluation Verification', () => {
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin PUPR', email: 'admin@banyuwangi.go.id' }}
         projects={[]}
         activeSection="evaluasi"
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -326,7 +326,7 @@ describe('AdminDinasDashboard Defect Evaluation Verification', () => {
     await user.click(verifyBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Verifikasi Tindakan Perbaikan FHO/i)).toBeInTheDocument();
+      expect(screen.getByText(/Verifikasi Perbaikan FHO/i)).toBeInTheDocument();
     });
 
     const statusSelect = screen.getByRole('combobox');
@@ -384,7 +384,7 @@ describe('AdminDinasDashboard Aduan Response Modal', () => {
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin PUPR', email: 'admin@lamongan.go.id' }}
         projects={[]}
         activeSection="aduan"
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -402,12 +402,14 @@ describe('AdminDinasDashboard Aduan Response Modal', () => {
     expect(screen.getByText(/Perbarui tanggapan/i)).toBeInTheDocument();
     expect(screen.getByText(/Aduan #101/i)).toBeInTheDocument();
 
-    // Use a quick response template
-    const templateBtn = screen.getByRole('button', { name: /Penyiraman & Reduksi Debu/i });
-    await user.click(templateBtn);
+    // Switch status segment from Diterima to Diproses
+    const diprosesBtn = screen.getByRole('button', { name: /^Diproses$/i });
+    await user.click(diprosesBtn);
 
-    // Check textarea is filled
+    // Fill textarea directly
     const textarea = screen.getByPlaceholderText(/Tuliskan tindakan konkret/i) as HTMLTextAreaElement;
+    await user.clear(textarea);
+    await user.type(textarea, 'Dinas telah menginstruksikan penyiraman jalan secara berkala.');
     expect(textarea.value).toContain('penyiraman jalan');
 
     // Submit the response
@@ -434,7 +436,7 @@ describe('AdminDinasDashboard Aduan Response Modal', () => {
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin PUPR', email: 'admin@lamongan.go.id' }}
         projects={[]}
         activeSection="aduan"
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -486,7 +488,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
         currentUser={{ id: 2, role: 'admin_dinas', nama: 'Admin PUPR', email: 'admin@lamongan.go.id' }}
         projects={[]}
         activeSection="dokumentasi"
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -622,7 +624,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
       <AdminDinasDashboard
         currentUser={{ id: 13, role: 'penanggung_jawab', nama: 'ronnn', email: 'ronnn@gmail.com' }}
         projects={[mockUnlockedProj as any]}
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -720,7 +722,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
           },
         ]}
         activeSection="linimasa"
-        onOpenProjectDetail={() => {}}
+        onOpenProjectDetail={() => { }}
       />
     );
 
@@ -739,13 +741,13 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     // 4. Click Edit on the first stage
     await user.click(editButtons[0]);
 
-    // Modal Edit Tahapan Linimasa should open
+    // Modal Edit tahap should open
     await waitFor(() => {
-      expect(screen.getByText(/Edit Tahapan Linimasa \(Tahap 1\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Edit tahap 1/i)).toBeInTheDocument();
     });
 
     // 5. Submit changes
-    const saveStageBtn = screen.getByRole('button', { name: /Simpan Perubahan Tahapan/i });
+    const saveStageBtn = screen.getByRole('button', { name: /^Simpan$/i });
     await user.click(saveStageBtn);
 
     // Modal should close

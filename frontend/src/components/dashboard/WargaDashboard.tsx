@@ -2775,7 +2775,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                       setRatingForm((prev) => ({ ...prev, proyek_id: nextPid }));
                       setIsEditingRating(false);
                     }}
-                    className="px-3 py-1.5 border border-[#DCE0E6] rounded-xl bg-white text-xs font-medium text-slate-800 outline-none focus:border-[#2980B9] shadow-2xs max-w-[260px] sm:max-w-[320px] truncate"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-1.5 border border-[#DCE0E6] rounded-xl bg-white text-xs font-medium text-slate-800 outline-none focus:border-[#2980B9] shadow-2xs sm:max-w-[320px] truncate"
                   >
                     {completedProjects.length > 0 ? (
                       completedProjects.map((p) => (

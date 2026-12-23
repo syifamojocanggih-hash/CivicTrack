@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  MapPin,
   Bookmark,
   MessageSquare,
   MessageSquarePlus,
@@ -14,7 +13,6 @@ import {
   FolderKanban,
   ListTodo,
   Camera,
-  Clock,
   LayoutDashboard,
 } from 'lucide-react';
 import type { UserProfile, UserRole } from '../../types';
@@ -40,16 +38,11 @@ export const getDashboardNavItems = (role: UserRole) => {
     case 'aparatur_pemerintah':
     case 'pimpinan_instansi':
       return [
-        { id: 'overview', label: 'Overview & Ringkasan', icon: LayoutDashboard, desc: 'Ringkasan utama & peta sebaran proyek' },
-        { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD', icon: BarChart3, desc: 'Evaluasi kinerja 5 dinas teknis' },
-        { id: 'lead_time', label: 'Lead Time Advantage', icon: Clock, desc: 'Peringatan dini & jangkauan warga' },
-        { id: 'sebaran_wilayah', label: 'Sebaran Wilayah & Agregat', icon: MapPin, desc: 'Bagan rekapitulasi per kecamatan' },
-        { id: 'proyek', label: 'Kelola & Input Proyek', icon: FolderKanban, desc: 'Input proyek baru & status pengerjaan' },
-        { id: 'aduan', label: 'Tanggapan Aduan Warga', icon: MessageSquarePlus, desc: 'Respon tiket & aspirasi publik' },
-        { id: 'evaluasi', label: 'Verifikasi Evaluasi Cacat', icon: AlertTriangle, desc: 'Tindak lanjut laporan kerusakan' },
-        { id: 'vision_monitoring', label: 'Pemantauan Vision AI', icon: ScanEye, desc: 'Hasil verifikasi foto bukti proyek' },
-        { id: 'sentimen_ai', label: 'Analisis Aspirasi (AI)', icon: Sparkles, desc: 'AI sentimen kepuasan warga' },
-        { id: 'laporan_eksekutif', label: 'Unduh Laporan Eksekutif', icon: FileSpreadsheet, desc: 'Ekspor data CSV dan cetak PDF' },
+        { id: 'kinerja_dinas', label: 'Ringkasan & Kinerja', icon: BarChart3, desc: 'Ringkasan OPD, Lead Time & sebaran wilayah' },
+        { id: 'proyek', label: 'Kelola Proyek', icon: FolderKanban, desc: 'Input proyek baru & status pengerjaan' },
+        { id: 'aduan', label: 'Tanggapan Aduan', icon: MessageSquarePlus, desc: 'Respon tiket & aspirasi publik' },
+        { id: 'vision_monitoring', label: 'Evaluasi & Vision AI', icon: ScanEye, desc: 'Vision AI, sentimen warga & cacat FHO' },
+        { id: 'laporan_eksekutif', label: 'Laporan Eksekutif', icon: FileSpreadsheet, desc: 'Ekspor data CSV dan cetak PDF' },
       ];
     case 'penanggung_jawab':
     case 'admin_dinas':

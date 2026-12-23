@@ -861,3 +861,15 @@ export interface VisionFinding {
   analisis: VisionHistory;
 }
 
+// ── RIWAYAT TANGGAPAN ADUAN PER PROSES ────────────────────────
+export interface LaporanStatusLogItem {
+  id: number;
+  laporan_id: number;
+  status_dari: string | null;
+  status_ke: string;
+  catatan_tanggapan: string;
+  diubah_oleh: number | null;
+  nama_petugas: string;
+  created_at: string;
+}
+
