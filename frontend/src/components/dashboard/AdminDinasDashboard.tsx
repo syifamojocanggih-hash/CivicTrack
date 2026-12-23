@@ -36,6 +36,7 @@ import {
   Trash2,
   Globe,
   FileText,
+  ChevronRight,
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -4490,6 +4491,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     mode="dinas"
                     projects={adminScopedProjects}
                     reports={aduanList}
+                    currentUser={currentUser}
                     onRefresh={() => {
                       if (typeof apiService?.getProjects === 'function') {
                         apiService.getProjects().then((rows) => {
@@ -4512,75 +4514,92 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
             })()}
 
             {/* ── METRICS OVERVIEW - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
-            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {/* Card 1: Pagu Anggaran Proyek (Disesuaikan khusus 1 proyek yang dipegang) */}
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Pagu Anggaran</span>
-                    <DollarSign className="w-4 h-4 text-[#2980B9]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                    {Number(unlockedProject.anggaran || 0) >= 1000000000
-                      ? `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000000).toFixed(1).replace(/\.0$/, '')}M`
-                      : `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000).toFixed(0)} Jt`}
-                  </div>
-                  <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
-                    Total Kontrak: Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
-                  </div>
-                </div>
+            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (() => {
+              const progressPct = Math.max(0, Math.min(100, Math.round(Number(unlockedProject.progres_persen || 0))));
+              const fmtShortDate = (d?: string | null) => {
+                if (!d) return '-';
+                const parsed = new Date(d);
+                if (Number.isNaN(parsed.getTime())) return d;
+                return parsed
+                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                  .replace(/\./g, '');
+              };
+              const aduanSub = projectAduanMenungguCount > 0
+                ? `${projectAduanMenungguCount} perlu ditanggapi`
+                : projectAduanList.length > 0
+                  ? 'Sudah ditanggapi'
+                  : 'Belum ada laporan';
+              const evalSub = projectEvaluasiList.length > 0
+                ? 'Masa pemeliharaan'
+                : 'Nihil temuan kerusakan';
 
-                {/* Card 2: Realisasi Fisik Proyek */}
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Realisasi Fisik</span>
-                    <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
+              return (
+                <div className="bg-white rounded-[8px] border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-[1.45fr_1fr_0.9fr] divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+                  {/* Left: Realisasi fisik */}
+                  <div className="p-5 sm:p-6 flex flex-col justify-between gap-3.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-bold text-slate-900">Realisasi fisik</span>
+                      <span className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">
+                        {progressPct}%
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full bg-[#0D3050] rounded-full transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <span>Mulai {fmtShortDate(unlockedProject.tanggal_mulai)}</span>
+                      <span>Selesai {fmtShortDate(unlockedProject.estimasi_selesai)}</span>
+                    </div>
                   </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
-                    {unlockedProject.progres_persen || 0}%
-                  </div>
-                  <div className="text-[11px] font-semibold mt-1 capitalize text-[#1A9E6E]">
-                    {getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'selesai'
-                      ? '100% Rampung (FHO)'
-                      : getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'ditangguhkan'
-                        ? 'Ditangguhkan'
-                        : 'Sedang Berjalan'}
-                  </div>
-                </div>
 
-                {/* Card 3: Aduan Warga Proyek (Real-time live sync) */}
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Aduan Warga</span>
-                    <MessageSquare className="w-4 h-4 text-[#E67E22]" />
+                  {/* Middle: Pagu anggaran */}
+                  <div className="p-5 sm:p-6 flex flex-col justify-center">
+                    <span className="text-xs text-slate-500">Pagu anggaran</span>
+                    <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-tight">
+                      Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
+                    </div>
                   </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                    {projectAduanList.length}
-                  </div>
-                  <div className="text-[11px] text-[#E67E22] font-bold mt-1">
-                    {projectAduanMenungguCount > 0
-                      ? `${projectAduanMenungguCount} Perlu Ditanggapi!`
-                      : projectAduanList.length > 0
-                        ? 'Semua Telah Ditanggapi'
-                        : 'Belum Ada Laporan Masuk'}
-                  </div>
-                </div>
 
-                {/* Card 4: Evaluasi Cacat AI Proyek (Real-time live sync) */}
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Evaluasi Cacat AI</span>
-                    <Wrench className="w-4 h-4 text-[#E74C3C]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
-                    {projectEvaluasiList.length}
-                  </div>
-                  <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
-                    {projectEvaluasiList.length > 0 ? 'Masa Pemeliharaan' : 'Nihil Temuan Kerusakan'}
+                  {/* Right: Stacked Aduan & Evaluasi rows */}
+                  <div className="divide-y divide-slate-200 flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => onSelectSection?.('aduan')}
+                      className="flex-1 px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900">
+                          {projectAduanList.length} aduan warga
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5 truncate">
+                          {aduanSub}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectSection?.('evaluasi')}
+                      className="flex-1 px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900">
+                          {projectEvaluasiList.length} evaluasi cacat (AI)
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5 truncate">
+                          {evalSub}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                    </button>
                   </div>
                 </div>
-              </div>
-            ) : (
+              );
+            })() : (
               /* Regular 5-column grid for aparatur_pemerintah / pimpinan_instansi / admin_dinas */
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
                 <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
@@ -5019,112 +5038,174 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               )}
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-6">
-              <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Runtutan Tahapan Pengerjaan Konstruksi Fisik
-              </h3>
+            {(() => {
+              const activeTimelineProject =
+                (currentUser.role === 'penanggung_jawab' && unlockedProject)
+                  ? unlockedProject
+                  : projectList.find((p) => p.id === selectedProjectForTimeline) || null;
+              const fmtTimelineDate = (d?: string | null) => {
+                if (!d) return '-';
+                const parsed = new Date(d);
+                if (Number.isNaN(parsed.getTime())) return d;
+                return parsed
+                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                  .replace(/\./g, '');
+              };
+              const timelinePct = Math.max(
+                0,
+                Math.min(100, Math.round(Number(activeTimelineProject?.progres_persen || 0)))
+              );
 
-              {timelineStages.length === 0 ? (
-                <div className="p-8 sm:p-12 text-center bg-[#F8FAFC] border-2 border-dashed border-[#BDD7EE] rounded-2xl space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mx-auto shadow-2xs">
-                    <Clock className="w-7 h-7" />
+              return (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6">
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 leading-tight">
+                        Tahapan pekerjaan
+                      </h3>
+                      {activeTimelineProject && (
+                        <p className="text-xs sm:text-sm text-slate-500 mt-1 break-words">
+                          {activeTimelineProject.nama_proyek} · Jadwal {fmtTimelineDate(activeTimelineProject.tanggal_mulai)} – {fmtTimelineDate(activeTimelineProject.estimasi_selesai)}
+                        </p>
+                      )}
+                    </div>
+                    {activeTimelineProject && (
+                      <div className="text-3xl font-extrabold text-slate-900 tabular-nums shrink-0 leading-none">
+                        {timelinePct}%
+                      </div>
+                    )}
                   </div>
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-sm sm:text-base text-[#184C78]">Belum Ada Tahapan Linimasa</h4>
-                    <p className="text-xs text-[#6C757D] max-w-md mx-auto leading-relaxed">
-                      {currentUser.role === 'penanggung_jawab'
-                        ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu. Tahapan baru akan ditambahkan oleh dinas penanggung jawab.'
-                        : 'Proyek ini belum memiliki rincian tahapan pengerjaan konstruksi fisik. Sebagai aparatur pemerintah / dinas, Anda dapat menambahkan tahapan linimasa dan bobot secara manual.'}
-                    </p>
-                  </div>
-                  {currentUser.role !== 'penanggung_jawab' && (
-                    <button
-                      type="button"
-                      onClick={() => setIsNewStageModalOpen(true)}
-                      className="btn-primary !h-9 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Tambah Tahapan Linimasa Sekarang</span>
-                    </button>
+
+                  {timelineStages.length === 0 ? (
+                    <div className="p-8 sm:p-12 text-center bg-[#F8FAFC] border-2 border-dashed border-[#BDD7EE] rounded-2xl space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mx-auto shadow-2xs">
+                        <Clock className="w-7 h-7" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-bold text-sm sm:text-base text-[#184C78]">Belum Ada Tahapan Linimasa</h4>
+                        <p className="text-xs text-[#6C757D] max-w-md mx-auto leading-relaxed">
+                          {currentUser.role === 'penanggung_jawab'
+                            ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu. Tahapan baru akan ditambahkan oleh dinas penanggung jawab.'
+                            : 'Proyek ini belum memiliki rincian tahapan pengerjaan konstruksi fisik. Sebagai aparatur pemerintah / dinas, Anda dapat menambahkan tahapan linimasa dan bobot secara manual.'}
+                        </p>
+                      </div>
+                      {currentUser.role !== 'penanggung_jawab' && (
+                        <button
+                          type="button"
+                          onClick={() => setIsNewStageModalOpen(true)}
+                          className="btn-primary !h-9 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Tambah Tahapan Linimasa Sekarang</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {timelineStages.map((stage, idx) => {
+                        const isDone = stage.status === 'selesai';
+                        const isActive = stage.status === 'sedang_berjalan';
+                        const isLast = idx === timelineStages.length - 1;
+                        const statusText = isDone
+                          ? 'Selesai'
+                          : isActive
+                            ? 'Sedang berjalan'
+                            : 'Belum mulai';
+
+                        return (
+                          <div
+                            key={stage.id}
+                            className={`relative flex items-start gap-4 transition-colors ${
+                              isActive
+                                ? 'bg-[#F4F7FA] rounded-xl px-4 py-4 sm:px-5 sm:py-5 -mx-2 sm:-mx-3'
+                                : 'px-2 sm:px-2 py-3.5'
+                            }`}
+                          >
+                            {/* Left node + vertical connector */}
+                            <div className="relative flex flex-col items-center shrink-0">
+                              <div
+                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 ${
+                                  isDone
+                                    ? 'bg-[#0D7A5F] text-white'
+                                    : isActive
+                                      ? 'bg-[#0D3050] text-white'
+                                      : 'bg-white text-slate-600 border border-slate-300'
+                                }`}
+                              >
+                                {isDone ? <Check className="w-4 h-4 stroke-[2.5]" /> : (stage.nomor_tahap || idx + 1)}
+                              </div>
+                              {!isLast && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-[1.5px] flex-1 min-h-[28px] mt-1 ${
+                                    isDone ? 'bg-[#0D7A5F]/40' : 'bg-slate-200'
+                                  }`}
+                                />
+                              )}
+                            </div>
+
+                            {/* Center content */}
+                            <div className="flex-1 min-w-0 pt-0.5">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <div className="min-w-0">
+                                  <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug break-words">
+                                    {stage.nama_tahap}
+                                  </h4>
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {statusText} · Bobot {stage.persentase_bobot}%
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                                  {isActive ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditStageModal(stage)}
+                                      className="px-4 py-2 rounded-full bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                                    >
+                                      Perbarui progres
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditStageModal(stage)}
+                                      className="px-2 py-1 text-xs sm:text-sm font-bold text-[#0D3050] hover:underline cursor-pointer"
+                                      title="Edit Rincian & Status Tahapan"
+                                    >
+                                      Edit
+                                    </button>
+                                  )}
+                                  {currentUser.role !== 'penanggung_jawab' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteTimelineStage(stage.id)}
+                                      className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50 cursor-pointer"
+                                      title="Hapus Tahapan Ini"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isActive && (
+                                <div className="mt-3 space-y-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                                  {stage.deskripsi && <p>{stage.deskripsi}</p>}
+                                  {stage.catatan_lapangan && (
+                                    <p>Catatan pengawas: {stage.catatan_lapangan}</p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-              ) : (
-                <div className="relative border-l-2 border-[#DCE0E6] ml-4 pl-6 space-y-6">
-                  {timelineStages.map((stage, idx) => (
-                    <div key={stage.id} className="relative group">
-                      {/* Step indicator node */}
-                      <div
-                        className={`absolute -left-[35px] top-1 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-xs ${stage.status === 'selesai'
-                            ? 'bg-[#1A9E6E]'
-                            : stage.status === 'sedang_berjalan'
-                              ? 'bg-[#184C78] ring-4 ring-[#EBF4FB]'
-                              : 'bg-[#6C757D]'
-                          }`}
-                      >
-                        {stage.status === 'selesai' ? <Check className="w-3.5 h-3.5" /> : idx + 1}
-                      </div>
-
-                      <div className="bg-[#F5F7FA] p-4 rounded-xl border border-[#DCE0E6]/70 space-y-2 hover:border-[#2980B9] transition-all">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-[#212529]">
-                              Tahap {stage.nomor_tahap}: {stage.nama_tahap}
-                            </span>
-                            <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded">
-                              Bobot: {stage.persentase_bobot}%
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize ${stage.status === 'selesai'
-                                ? 'bg-[#E6F7F1] text-[#1A9E6E]'
-                                : stage.status === 'sedang_berjalan'
-                                  ? 'bg-[#FEF3E7] text-[#E67E22]'
-                                  : 'bg-white text-[#6C757D] border border-[#DCE0E6]'
-                              }`}>
-                              {stage.status ? stage.status.replace('_', ' ') : 'belum mulai'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditStageModal(stage)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg hover:bg-[#EBF4FB] transition-colors cursor-pointer shadow-2xs"
-                              title="Edit Rincian & Status Tahapan"
-                            >
-                              <Edit3 className="w-3.5 h-3.5 text-[#2980B9]" />
-                              <span>Edit</span>
-                            </button>
-                            {currentUser.role !== 'penanggung_jawab' && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTimelineStage(stage.id)}
-                                className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50 cursor-pointer"
-                                title="Hapus Tahapan Ini"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-[#495057]">{stage.deskripsi}</p>
-
-                        <div className="flex flex-wrap gap-4 text-[11px] text-[#6C757D] pt-1 border-t border-[#DCE0E6]/50">
-                          <span>Rencana: <strong className="text-[#212529]">{stage.target_mulai} s/d {stage.target_selesai}</strong></span>
-                          {stage.realisasi_selesai && (
-                            <span>Realisasi Selesai: <strong className="text-[#1A9E6E]">{stage.realisasi_selesai}</strong></span>
-                          )}
-                        </div>
-
-                        {stage.catatan_lapangan && (
-                          <div className="text-[11px] text-[#184C78] bg-white p-2 rounded-lg border border-[#DCE0E6]/60 italic">
-                            Catatan Pengawas: "{stage.catatan_lapangan}"
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+              );
+            })()}
           </div>
         )}
 

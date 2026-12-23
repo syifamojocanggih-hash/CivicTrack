@@ -647,10 +647,9 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     // 1. Total Proyek must be removed for penanggung_jawab handling 1 project
     expect(screen.queryByText(/^Total Proyek$/i)).not.toBeInTheDocument();
 
-    // 2. Budget must be tailored to the single project (Rp 6.8M / Rp 6.800.000.000)
+    // 2. Budget must be tailored to the single project (full Rp 6.800.000.000)
     expect(screen.getAllByText(/6\.800\.000\.000/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Rp 6\.8M/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/100% Rampung/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^100%$/).length).toBeGreaterThan(0);
 
     // 3. Status must not display dalam_peninjauan_ulang
     expect(screen.queryByText(/dalam_peninjauan_ulang/i)).not.toBeInTheDocument();
@@ -676,7 +675,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/1 Perlu Ditanggapi!/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 perlu ditanggapi/i)).toBeInTheDocument();
     });
   });
 

@@ -132,7 +132,36 @@ def test_admin_dinas_blocked_from_reports_routes_and_other_dinas_project(client,
     res_rapor_other = client.get(f"/api/v1/proyek/{proj_b.id}/rapor-evaluasi", headers=headers)
     assert res_rapor_other.status_code == 403, res_rapor_other.text
 
-    # 6. Diizinkan edit APBD proyek sendiri + mencatat audit trail nilai lama -> nilai baru
+    # 6. Ditolak jika ubah APBD tanpa alasan (< 10 karakter)
+    res_no_reason = client.put(
+        f"/api/v1/proyek/{proj_a.id}",
+        json={"anggaran": 1150000000},
+        headers=headers,
+    )
+    assert res_no_reason.status_code == 422, res_no_reason.text
+
+    # 7. Siapkan pimpinan berwenang & warga subscriber proyek A
+    from app.models.notification import Notifikasi, SubscriptionNotifikasi
+
+    pimpinan_a = User(
+        nama="Pimpinan PUBM",
+        email="pimpinan.pubm@test.go.id",
+        password_hash=get_password_hash("secret123"),
+        role=UserRole.pimpinan_instansi,
+        dinas_id=proj_a.dinas_id,
+    )
+    warga_sub = User(
+        nama="Warga Pemantau",
+        email="warga.pemantau@test.go.id",
+        password_hash=get_password_hash("secret123"),
+        role=UserRole.warga,
+    )
+    db_session.add_all([pimpinan_a, warga_sub])
+    db_session.flush()
+    db_session.add(SubscriptionNotifikasi(user_id=warga_sub.id, proyek_id=proj_a.id))
+    db_session.commit()
+
+    # 8. Diizinkan edit APBD proyek sendiri + mencatat audit trail + notifikasi pimpinan & warga
     res_edit_own = client.put(
         f"/api/v1/proyek/{proj_a.id}",
         json={
@@ -154,3 +183,45 @@ def test_admin_dinas_blocked_from_reports_routes_and_other_dinas_project(client,
     assert "1000000000" in audit_row.catatan
     assert "1250000000" in audit_row.catatan
     assert "APBD Perubahan 2026" in audit_row.catatan
+
+    pimpinan_notif = db_session.query(Notifikasi).filter(Notifikasi.user_id == pimpinan_a.id).first()
+    assert pimpinan_notif is not None
+    assert "Jalan Poros A" in pimpinan_notif.pesan
+    assert "Admin PUBM" in pimpinan_notif.pesan
+
+    warga_notif = db_session.query(Notifikasi).filter(Notifikasi.user_id == warga_sub.id).first()
+    assert warga_notif is not None
+    assert "admin.pubm@test.go.id" not in warga_notif.pesan
+    assert "Admin PUBM" not in warga_notif.pesan
+
+    # 9. Endpoint publik riwayat-apbd TIDAK boleh membocorkan nama akun atau email
+    res_pub_hist = client.get(f"/api/v1/proyek/{proj_a.id}/riwayat-apbd")
+    assert res_pub_hist.status_code == 200, res_pub_hist.text
+    pub_body = res_pub_hist.json()
+    assert len(pub_body["items"]) == 2
+    assert "pengubah" not in pub_body["items"][0]
+    assert "admin.pubm@test.go.id" not in str(pub_body)
+
+    # 10. Endpoint terautentikasi pimpinan menampilkan nama pengubah
+    pimpinan_headers = _login_headers(client, "pimpinan.pubm@test.go.id")
+    res_priv_hist = client.get(f"/api/v1/proyek/{proj_a.id}/riwayat-apbd", headers=pimpinan_headers)
+    assert res_priv_hist.status_code == 200
+    assert res_priv_hist.json()["items"][0]["pengubah"] == "Admin PUBM"
+
+    # 11. Simpan tanpa perubahan nilai -> TIDAK menambah riwayat atau notifikasi
+    notif_count_before = db_session.query(Notifikasi).count()
+    hist_count_before = db_session.query(TahapanProgres).filter(
+        TahapanProgres.proyek_id == proj_a.id,
+        TahapanProgres.nama_tahap == "Perubahan Data APBD",
+    ).count()
+    res_noop = client.put(
+        f"/api/v1/proyek/{proj_a.id}",
+        json={"anggaran": 1250000000, "sumber_dana": "APBD Perubahan 2026"},
+        headers=headers,
+    )
+    assert res_noop.status_code == 200
+    assert db_session.query(Notifikasi).count() == notif_count_before
+    assert db_session.query(TahapanProgres).filter(
+        TahapanProgres.proyek_id == proj_a.id,
+        TahapanProgres.nama_tahap == "Perubahan Data APBD",
+    ).count() == hist_count_before

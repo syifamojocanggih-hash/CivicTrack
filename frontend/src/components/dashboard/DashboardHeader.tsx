@@ -17,6 +17,7 @@ interface DashboardHeaderProps {
   onOpenAIRoute?: (projectName: string, project?: any) => void;
   onToggleMobileSidebar?: () => void;
   activeNavTitle?: string;
+  mobileNavTitle?: string;
   unreadCount?: number;
   onOpenMapExplorer?: () => void;
 }
@@ -28,6 +29,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onOpenAIRoute,
   onToggleMobileSidebar: _onToggleMobileSidebar,
   activeNavTitle = 'Dashboard Utama',
+  mobileNavTitle,
   onOpenMapExplorer: _onOpenMapExplorer,
 }) => {
   const [showNotifMenu, setShowNotifMenu] = useState(false);
@@ -158,8 +160,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#525C6D] hidden sm:inline">CivicTrack /</span>
-              <h1 className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight truncate max-w-[190px] sm:max-w-none">
-                {activeNavTitle}
+              <h1 className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight">
+                <span className="sm:hidden">{mobileNavTitle || activeNavTitle}</span>
+                <span className="hidden sm:inline">{activeNavTitle}</span>
               </h1>
             </div>
             <p className="text-[11px] text-[#525C6D] hidden md:block leading-tight">

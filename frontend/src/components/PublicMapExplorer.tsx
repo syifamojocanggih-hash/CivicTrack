@@ -260,6 +260,18 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   const [isEditingApbd, setIsEditingApbd] = useState(false);
   const [isSavingApbd, setIsSavingApbd] = useState(false);
   const [apbdFeedback, setApbdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [apbdHistory, setApbdHistory] = useState<{
+    last_updated: string | null;
+    items: Array<{
+      id: string;
+      tanggal: string | null;
+      field: string;
+      nilai_lama: string;
+      nilai_baru: string;
+      alasan: string;
+      instansi: string;
+    }>;
+  }>({ last_updated: null, items: [] });
   const [apbdForm, setApbdForm] = useState({
     anggaran: 0,
     sumber_dana: '',
@@ -277,6 +289,29 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       setDetailTab('ringkasan');
     }
   }, [userIsGov, detailTab]);
+
+  useEffect(() => {
+    if (!selectedProjectId || detailTab !== 'transparansi' || typeof apiService?.getApbdHistory !== 'function') {
+      return;
+    }
+    let cancelled = false;
+    apiService
+      .getApbdHistory(selectedProjectId)
+      .then((res) => {
+        if (!cancelled && res && Array.isArray(res.items)) {
+          setApbdHistory({
+            last_updated: res.last_updated || null,
+            items: res.items,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApbdHistory({ last_updated: null, items: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProjectId, detailTab]);
 
   // Modal Galeri & Cek Keseluruhan Rekap Foto/Video Publik
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
@@ -3169,10 +3204,17 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                       <h4 className="font-heading text-base font-bold text-[#0B1220] leading-snug">
                         Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
                       </h4>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
-                        {isAPBN
-                          ? `APBN Kementerian PUPR & APBD Kab. Lamongan · Tahun Anggaran ${getJakartaYear()}`
-                          : `APBD Kabupaten Lamongan · Tahun Anggaran ${getJakartaYear()}`}
+                      <p className="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>
+                          {isAPBN
+                            ? `APBN Kementerian PUPR & APBD Kab. Lamongan · Tahun Anggaran ${getJakartaYear()}`
+                            : `APBD Kabupaten Lamongan · Tahun Anggaran ${getJakartaYear()}`}
+                        </span>
+                        {apbdHistory.last_updated && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">
+                            Diperbarui {formatFullDateJakarta(apbdHistory.last_updated)}
+                          </span>
+                        )}
                       </p>
                     </div>
                     {canEditApbd && !isEditingApbd && (
@@ -3348,7 +3390,48 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   </div>
                 </div>
 
-                {/* Section 3: Legalitas & sertifikasi teknis */}
+                {/* Section 3: Riwayat perubahan anggaran (publik, hanya baca) */}
+                <div className="pt-5 border-t border-[#EEF2F8] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-heading text-sm font-bold text-[#0B1220]">
+                      Riwayat perubahan anggaran
+                    </h4>
+                    <span className="text-[10px] font-semibold text-[#64748B]">
+                      Hanya baca
+                    </span>
+                  </div>
+                  {apbdHistory.items.length === 0 ? (
+                    <p className="text-xs text-[#64748B]">
+                      Belum ada perubahan anggaran atau kontrak yang tercatat.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#EEF2F8] border border-[#E2E8F0] rounded-xl overflow-hidden">
+                      {apbdHistory.items.map((item) => (
+                        <div key={item.id} className="p-3 bg-white space-y-1 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-bold text-[#0B1220]">{item.field}</span>
+                            <span className="text-[10px] text-[#64748B] tabular-nums">
+                              {item.tanggal ? formatFullDateJakarta(item.tanggal) : '-'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#334155] tabular-nums break-words">
+                            <span className="text-[#64748B]">{item.nilai_lama}</span>
+                            <span className="mx-1.5 text-[#94A3B8]">→</span>
+                            <span className="font-bold text-[#0B1220]">{item.nilai_baru}</span>
+                          </div>
+                          <div className="text-[11px] text-[#475569] leading-relaxed">
+                            Alasan: {item.alasan}
+                          </div>
+                          <div className="text-[10px] text-[#64748B]">
+                            Instansi: {item.instansi}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 4: Legalitas & sertifikasi teknis */}
                 <div className="pt-5 border-t border-[#EEF2F8] space-y-2.5">
                   <h4 className="font-heading text-sm font-bold text-[#0B1220]">
                     Legalitas &amp; sertifikasi teknis

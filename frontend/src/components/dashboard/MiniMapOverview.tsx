@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Compass, Maximize2, MapPin, ArrowRight } from 'lucide-react';
+import { Compass, Maximize2 } from 'lucide-react';
 import type { ProyekItem } from '../../types';
 
 interface MiniMapOverviewProps {
@@ -125,11 +125,46 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
         );
       });
 
-      // Fit bounds if markers exist
-      if (validMarkers.length > 0) {
+      // Center marker cleanly on desktop & mobile
+      if (validMarkers.length === 1) {
+        map.setView(validMarkers[0], 14, { animate: false });
+      } else if (validMarkers.length > 1) {
         const bounds = L.latLngBounds(validMarkers);
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
       }
+
+      const recenter = () => {
+        if (!mapInstanceRef.current) return;
+        mapInstanceRef.current.invalidateSize({ animate: false });
+        if (validMarkers.length === 1) {
+          mapInstanceRef.current.setView(validMarkers[0], 14, { animate: false });
+        } else if (validMarkers.length > 1) {
+          mapInstanceRef.current.fitBounds(L.latLngBounds(validMarkers), { padding: [40, 40], maxZoom: 13 });
+        }
+      };
+
+      const resizeTimer = window.setTimeout(recenter, 150);
+      const observer =
+        typeof ResizeObserver !== 'undefined' ? new ResizeObserver(recenter) : null;
+      if (observer && mapContainerRef.current) {
+        observer.observe(mapContainerRef.current);
+      }
+
+      return () => {
+        window.clearTimeout(resizeTimer);
+        observer?.disconnect();
+        if (mapInstanceRef.current) {
+          try {
+            mapInstanceRef.current.remove();
+          } catch (e) {
+            console.warn('MiniMap cleanup error:', e);
+          }
+          mapInstanceRef.current = null;
+        }
+        if (containerEl && (containerEl as any)._leaflet_id) {
+          delete (containerEl as any)._leaflet_id;
+        }
+      };
     } catch (err) {
       console.warn('MiniMapOverview map render warning:', err);
     }
@@ -173,54 +208,28 @@ export const MiniMapOverview: React.FC<MiniMapOverviewProps> = ({
           </div>
         </div>
 
-        {/* Right Expand CTA */}
-        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+        {/* Right Expand CTA (hanya 1 tombol sesuai arahan) */}
+        <div className="flex items-center shrink-0 self-start sm:self-auto">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onOpenMapExplorer();
             }}
-            className="px-4 py-2 bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm flex items-center gap-2 transition-all cursor-pointer group/btn"
+            className="min-h-[44px] px-4 py-2 bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-bold rounded-[6px] flex items-center gap-2 transition-colors cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span>Buka Peta Penuh</span>
-            <ArrowRight className="w-3.5 h-3.5 text-cyan-300 transition-transform group-hover/btn:translate-x-0.5" />
+            <span>Buka peta penuh</span>
           </button>
         </div>
       </div>
 
-      {/* ── MINIMAP CONTAINER ── */}
+      {/* ── MINIMAP CONTAINER (seluruh area peta bisa diklik, tanpa tombol overlay tambahan) ── */}
       <div
-        className="relative h-60 sm:h-72 w-full overflow-hidden bg-slate-100 z-0 isolate"
+        className="relative h-60 sm:h-72 w-full overflow-hidden bg-slate-100 z-0 isolate cursor-pointer"
         style={{ isolation: 'isolate' }}
       >
-        {/* Leaflet map */}
         <div ref={mapContainerRef} className="w-full h-full z-0" style={{ isolation: 'isolate' }} />
-
-        {/* Top-Left Informational Pill */}
-        <div className="absolute top-3 left-3 z-10 pointer-events-none">
-          <div className="bg-white/90 backdrop-blur-md border border-slate-200/80 px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-2 text-xs text-[#184C78] font-semibold">
-            <MapPin className="w-3.5 h-3.5 text-[#2980B9]" />
-            <span>Klik peta untuk masuk ke Peta Spasial (GIS) Layar Penuh</span>
-          </div>
-        </div>
-
-        {/* Bottom-Right Floating Action Badge */}
-        <div className="absolute bottom-3 right-3 z-10 pointer-events-none">
-          <div className="bg-[#184C78]/95 backdrop-blur-md text-white px-3.5 py-1.5 rounded-xl shadow-md flex items-center gap-2 text-xs font-bold transition-transform group-hover:scale-105">
-            <Compass className="w-4 h-4 text-cyan-300" />
-            <span>Jelajahi Peta Spasial &rarr;</span>
-          </div>
-        </div>
-
-        {/* Hover Highlight Overlay */}
-        <div className="absolute inset-0 bg-[#0B2540]/10 backdrop-blur-[0.5px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-          <div className="px-4 py-2 rounded-xl bg-[#184C78]/95 text-white text-xs font-bold shadow-xl flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0 transition-transform">
-            <Maximize2 className="w-4 h-4 text-cyan-300" />
-            <span>Buka Peta Spasial Layar Penuh (GIS Explorer)</span>
-          </div>
-        </div>
       </div>
     </div>
   );

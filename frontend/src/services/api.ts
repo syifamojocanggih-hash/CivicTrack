@@ -971,6 +971,31 @@ export const apiService = {
     }
   },
 
+  async getApbdHistory(projectId: number): Promise<{
+    proyek_id: number;
+    last_updated: string | null;
+    items: Array<{
+      id: string;
+      tanggal: string | null;
+      field: string;
+      nilai_lama: string;
+      nilai_baru: string;
+      alasan: string;
+      instansi: string;
+      pengubah?: string;
+    }>;
+  }> {
+    const headers = getAuthHeaders();
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/riwayat-apbd`, {
+      method: 'GET',
+      headers,
+    });
+    if (!res.ok) {
+      return { proyek_id: projectId, last_updated: null, items: [] };
+    }
+    return await res.json();
+  },
+
   async updateProject(id: number, data: ProyekUpdatePayload): Promise<ProyekItem> {
     const headers = getAuthHeaders();
 

@@ -605,6 +605,108 @@ def create_project(
     detail_resp.kode_akses = kode_akses
     return detail_resp
 
+def _format_rupiah_short(value) -> str:
+    try:
+        num = int(round(float(value)))
+        return f"Rp {num:,.0f}".replace(",", ".")
+    except Exception:
+        return str(value) if value is not None else "-"
+
+def _format_apbd_value(field_key: str, val) -> str:
+    if val is None or str(val).strip() == "":
+        return "-"
+    if field_key == "anggaran":
+        return _format_rupiah_short(val)
+    return str(val).strip()
+
+def _parse_apbd_audit_note(note: str):
+    """Parse structured APBD audit note into (actor_raw, changes_list, reason)."""
+    actor_raw = ""
+    reason = ""
+    changes: List[dict] = []
+    if not note:
+        return actor_raw, changes, reason
+    parts = [p.strip() for p in note.split("|") if p.strip()]
+    for part in parts:
+        if part.startswith("Diubah oleh "):
+            actor_raw = part[len("Diubah oleh "):].strip()
+        elif part.startswith("Catatan:"):
+            reason = part[len("Catatan:"):].strip()
+        elif ":" in part and "->" in part:
+            field_part, val_part = part.split(":", 1)
+            old_v, new_v = val_part.split("->", 1)
+            field_label = field_part.strip()
+            old_clean = old_v.strip()
+            new_clean = new_v.strip()
+            if field_label.lower() == "pagu anggaran":
+                old_clean = _format_apbd_value("anggaran", old_clean)
+                new_clean = _format_apbd_value("anggaran", new_clean)
+            changes.append({
+                "field": field_label,
+                "nilai_lama": old_clean,
+                "nilai_baru": new_clean,
+            })
+    return actor_raw, changes, reason
+
+@router.get("/{id}/riwayat-apbd")
+def get_apbd_change_history(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """
+    Riwayat perubahan data APBD (hanya baca, terbaru di atas).
+    Untuk warga/publik: TIDAK menampilkan nama akun, email, atau catatan internal.
+    Untuk pimpinan/admin dinas pemilik: menampilkan juga nama pengubah.
+    """
+    proyek = db.query(Proyek).options(joinedload(Proyek.dinas)).filter(Proyek.id == id).first()
+    if not proyek:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
+
+    instansi_name = proyek.dinas.nama_dinas if proyek.dinas else "Instansi Pemerintah Daerah"
+    is_privileged = bool(
+        current_user
+        and (
+            current_user.role == UserRole.pimpinan_instansi
+            or (current_user.role == UserRole.admin_dinas and current_user.dinas_id == proyek.dinas_id)
+        )
+    )
+
+    rows = (
+        db.query(TahapanProgres)
+        .filter(
+            TahapanProgres.proyek_id == id,
+            TahapanProgres.nama_tahap == "Perubahan Data APBD",
+        )
+        .order_by(TahapanProgres.tanggal_pencatatan.desc(), TahapanProgres.id.desc())
+        .all()
+    )
+
+    items = []
+    for row in rows:
+        actor_raw, changes, reason = _parse_apbd_audit_note(row.catatan or "")
+        entry_date = row.tanggal_pencatatan.isoformat() if row.tanggal_pencatatan else None
+        for ch in changes:
+            item = {
+                "id": f"{row.id}-{ch['field']}",
+                "tanggal": entry_date,
+                "field": ch["field"],
+                "nilai_lama": ch["nilai_lama"],
+                "nilai_baru": ch["nilai_baru"],
+                "alasan": reason or "-",
+                "instansi": instansi_name,
+            }
+            if is_privileged:
+                # Hilangkan email agar tetap ringkas namun identitas nama pengubah jelas
+                item["pengubah"] = actor_raw.split("(")[0].strip() if actor_raw else "Sistem"
+            items.append(item)
+
+    return {
+        "proyek_id": id,
+        "last_updated": rows[0].tanggal_pencatatan.isoformat() if rows and rows[0].tanggal_pencatatan else None,
+        "items": items,
+    }
+
 @router.put("/{id}", response_model=ProyekResponse)
 def update_project(
     id: int,
@@ -740,23 +842,40 @@ def update_project(
         ("pejabat_pembuat_komitmen", "PPK"),
     ]
     apbd_changes = []
+    apbd_summary_readable = []
     for field_key, field_label in apbd_audit_fields:
         if field_key in update_data:
             old_val = getattr(proyek, field_key)
             new_val = update_data[field_key]
-            if str(old_val if old_val is not None else "") != str(new_val if new_val is not None else ""):
+            # Normalisasi angka agar 1000000000.00 == 1000000000 tidak dianggap berubah
+            if field_key == "anggaran" and old_val is not None and new_val is not None:
+                is_changed = float(old_val) != float(new_val)
+            else:
+                is_changed = str(old_val if old_val is not None else "").strip() != str(new_val if new_val is not None else "").strip()
+            if is_changed:
                 apbd_changes.append(f"{field_label}: {old_val if old_val is not None else '-'} -> {new_val if new_val is not None else '-'}")
+                apbd_summary_readable.append(
+                    f"{field_label}: {_format_apbd_value(field_key, old_val)} -> {_format_apbd_value(field_key, new_val)}"
+                )
+
+    clean_reason = catatan_perubahan.strip() if catatan_perubahan else ""
+    if apbd_changes and len(clean_reason) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Alasan perubahan data APBD wajib diisi minimal 10 karakter untuk jejak audit.",
+        )
 
     for field, value in update_data.items():
         setattr(proyek, field, value)
 
     if apbd_changes:
+        from app.models.notification import Notifikasi, SubscriptionNotifikasi
+
         audit_note = (
             f"Diubah oleh {current_user.nama} ({current_user.email}) | "
-            + "; ".join(apbd_changes)
+            + " | ".join(apbd_changes)
+            + f" | Catatan: {clean_reason}"
         )
-        if catatan_perubahan and catatan_perubahan.strip():
-            audit_note += f" | Catatan: {catatan_perubahan.strip()}"
         db.add(TahapanProgres(
             proyek_id=proyek.id,
             nama_tahap="Perubahan Data APBD",
@@ -765,14 +884,65 @@ def update_project(
             dicatat_oleh=current_user.id,
         ))
 
+        # Notifikasi dalam transaksi yang sama untuk pimpinan yang berwenang
+        pimpinan_users = (
+            db.query(User)
+            .filter(
+                User.role == UserRole.pimpinan_instansi,
+                (User.dinas_id == proyek.dinas_id) | (User.dinas_id.is_(None)),
+                User.id != current_user.id,
+            )
+            .all()
+        )
+        summary_text = "; ".join(apbd_summary_readable)
+        pimpinan_msg = (
+            f"[APBD] {proyek.nama_proyek}: {summary_text}. "
+            f"Oleh: {current_user.nama}. Alasan: {clean_reason}"
+        )[:255]
+        for p_user in pimpinan_users:
+            db.add(Notifikasi(
+                user_id=p_user.id,
+                proyek_id=proyek.id,
+                pesan=pimpinan_msg,
+                is_read=False,
+            ))
+
+        # Notifikasi singkat untuk warga yang mengikuti proyek (tanpa nama akun/email internal)
+        field_names = ", ".join(c.split(":", 1)[0].strip() for c in apbd_changes)
+        warga_subs = (
+            db.query(SubscriptionNotifikasi)
+            .filter(
+                SubscriptionNotifikasi.proyek_id == proyek.id,
+                SubscriptionNotifikasi.user_id != current_user.id,
+            )
+            .all()
+        )
+        pimpinan_ids = {p.id for p in pimpinan_users}
+        warga_msg = (
+            f"Pembaruan anggaran/kontrak pada {proyek.nama_proyek} ({field_names}). "
+            f"Lihat riwayat perubahan di transparansi proyek."
+        )[:255]
+        for sub in warga_subs:
+            if sub.user_id not in pimpinan_ids:
+                db.add(Notifikasi(
+                    user_id=sub.user_id,
+                    proyek_id=proyek.id,
+                    pesan=warga_msg,
+                    is_read=False,
+                ))
+
     # Jaminan konsistensi progres dan status proyek
     if proyek.progres_persen >= 100 and proyek.status not in (ProyekStatus.selesai, ProyekStatus.completed):
         proyek.status = ProyekStatus.selesai
     elif proyek.status in (ProyekStatus.selesai, ProyekStatus.completed) and proyek.progres_persen < 100:
         proyek.progres_persen = 100
 
-    db.commit()
-    db.refresh(proyek)
+    try:
+        db.commit()
+        db.refresh(proyek)
+    except Exception:
+        db.rollback()
+        raise
 
     # Notifikasi pembaruan data proyek ke subscriber via BackgroundTasks
     progres_changed = (proyek.progres_persen != old_progres)

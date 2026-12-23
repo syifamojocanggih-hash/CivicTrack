@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, Map, FolderKanban, MessageSquarePlus, BarChart3, Bookmark, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Map, FolderKanban, ListTodo, MessageSquare, MessageSquarePlus, BarChart3, Bookmark, Menu, X, LogOut } from 'lucide-react';
 import { DashboardSidebar, getDashboardNavItems } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 import { WargaDashboard } from './WargaDashboard';
@@ -115,6 +115,23 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
     }
   };
 
+  const getMobileNavTitle = () => {
+    switch (activeNavSection) {
+      case 'proyek':
+        return 'Kelola Proyek';
+      case 'linimasa':
+        return 'Tahapan & Linimasa';
+      case 'dokumentasi':
+        return 'Dokumentasi';
+      case 'aduan':
+        return 'Aduan Warga';
+      case 'evaluasi':
+        return 'Evaluasi Cacat';
+      default:
+        return getNavTitle();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F5F7FA] flex font-sans text-[#212529] relative">
       {/* ── 1. SIDEBAR NAVIGATION ── */}
@@ -134,7 +151,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
 
       {/* ── 2. MAIN CONTENT WRAPPER ── */}
       <div
-        className={`flex-1 flex flex-col min-w-0 pb-20 md:pb-0 transition-all duration-300 ${
+        className={`flex-1 flex flex-col min-w-0 overflow-x-hidden pb-24 md:pb-0 transition-all duration-300 ${
           isSidebarCollapsed ? 'md:pl-20' : 'md:pl-72'
         }`}
       >
@@ -144,6 +161,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
           onLogout={onLogout}
           onToggleMobileSidebar={() => setIsMobileSidebarOpen(true)}
           activeNavTitle={getNavTitle()}
+          mobileNavTitle={getMobileNavTitle()}
           onSelectProjectNotification={(pId) => {
             const found = projects.find((p) => p.id === pId);
             if (found) onOpenProjectDetail(found);
@@ -256,17 +274,30 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
                       setActiveNavSection(item.id);
                       setIsMobileSidebarOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[#EBF4FB] text-[#184C78]'
                         : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
+            </div>
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  onLogout();
+                }}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Keluar Akun</span>
+              </button>
             </div>
           </div>
         </>
@@ -277,6 +308,57 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
         aria-label="Navigasi Cepat Mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[rgba(11,18,32,0.08)] pb-[env(safe-area-inset-bottom)]"
       >
+        {isAdminDinasRole(currentUser.role) ? (
+          <div className="grid grid-cols-4 h-16 max-w-md mx-auto px-1">
+            <button
+              type="button"
+              onClick={() => setActiveNavSection('proyek')}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeNavSection === 'proyek'
+                  ? 'text-[#0D3050]'
+                  : 'text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              <FolderKanban className="w-5 h-5" />
+              <span>Proyek</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveNavSection('linimasa')}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeNavSection === 'linimasa'
+                  ? 'text-[#0D3050]'
+                  : 'text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              <ListTodo className="w-5 h-5" />
+              <span>Tahapan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveNavSection('aduan')}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                activeNavSection === 'aduan'
+                  ? 'text-[#0D3050]'
+                  : 'text-[#525C6D] hover:text-[#0B1220]'
+              }`}
+            >
+              <MessageSquare className="w-5 h-5" />
+              <span>Aduan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#0D3050] transition-colors cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+              <span>Menu</span>
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-4 h-16 max-w-md mx-auto px-1">
           <button
             type="button"
@@ -365,12 +447,13 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
+            className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
           >
             <Menu className="w-5 h-5" />
             <span>Menu</span>
           </button>
         </div>
+        )}
       </nav>
     </div>
   );

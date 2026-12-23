@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarRange, FileWarning, Send, ShieldCheck, RefreshCw, Printer } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CalendarRange, CheckCircle2, FileWarning, Send, ShieldCheck, RefreshCw, Printer, X } from 'lucide-react';
 import type {
   EskalasiKontraktorItem,
   KeterlambatanStatsData,
@@ -8,6 +8,7 @@ import type {
   RiwayatRevisiJadwalItem,
   SuratTeguranData,
   RaporProyekData,
+  UserProfile,
 } from '../../types';
 
 interface StageOption {
@@ -33,6 +34,7 @@ interface DelayMonitoringPanelProps {
   mode: 'dinas' | 'pimpinan';
   projects: ProyekItem[];
   reports?: LaporanAduan[];
+  currentUser?: UserProfile | null;
   onRefresh?: () => void;
   onProjectUpdated?: (updated: ProyekItem) => void;
 }
@@ -41,6 +43,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   mode,
   projects,
   reports = [],
+  currentUser,
   onRefresh,
   onProjectUpdated,
 }) => {
@@ -49,11 +52,41 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [revisions, setRevisions] = useState<RiwayatRevisiJadwalItem[]>([]);
   const [selectedProjForRevision, setSelectedProjForRevision] = useState<number>(() => projects[0]?.id || 0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [printLoadingKey, setPrintLoadingKey] = useState<string | null>(null);
-  const [printError, setPrintError] = useState<string | null>(null);
   const [printDoc, setPrintDoc] = useState<PrintDocState | null>(null);
   const [raporProjectId, setRaporProjectId] = useState<number>(() => projects[0]?.id || 0);
+
+  // Single floating toast system (success auto-dismiss 3s, error persists until dismissed/resolved)
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback((type: 'success' | 'error', message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast({ type, message });
+    if (type === 'success') {
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 3000);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Escalation form state (Dinas)
   const [escProjectId, setEscProjectId] = useState<number>(() => projects[0]?.id || 0);
@@ -68,7 +101,6 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [isEditingApbd, setIsEditingApbd] = useState<boolean>(false);
   const [apbdConfirmStep, setApbdConfirmStep] = useState<boolean>(false);
   const [isSavingApbd, setIsSavingApbd] = useState<boolean>(false);
-  const [apbdSuccess, setApbdSuccess] = useState<string | null>(null);
   const [apbdError, setApbdError] = useState<string | null>(null);
   const [apbdForm, setApbdForm] = useState({
     anggaran: 0,
@@ -78,7 +110,6 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     pejabat_pembuat_komitmen: '',
     catatan_perubahan: '',
   });
-  const [reloadSuccess, setReloadSuccess] = useState<string | null>(null);
 
   // Schedule & realization form state (Dinas)
   const [schedProjectId, setSchedProjectId] = useState<number>(() => projects[0]?.id || 0);
@@ -93,9 +124,9 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [isSubmittingSched, setIsSubmittingSched] = useState<boolean>(false);
   const [schedFeedback, setSchedFeedback] = useState<string | null>(null);
 
-  const loadMonitoringData = useCallback(async () => {
+  const loadMonitoringData = useCallback(async (notifySuccess = false) => {
     setIsLoading(true);
-    setErrorMsg(null);
+    clearToast();
     try {
       const [statsRes, escRes] = await Promise.all([
         typeof apiService.getKeterlambatanStats === 'function' ? apiService.getKeterlambatanStats() : Promise.resolve(null),
@@ -103,12 +134,15 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       ]);
       if (statsRes) setKeterlambatanStats(statsRes);
       if (Array.isArray(escRes)) setEscalations(escRes);
+      if (notifySuccess) {
+        showToast('success', 'Data diperbarui');
+      }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Gagal memuat data pemantauan keterlambatan.');
+      showToast('error', err?.message || 'Gagal memuat data pemantauan keterlambatan.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [clearToast, showToast]);
 
   useEffect(() => {
     const timer = Promise.resolve().then(() => loadMonitoringData());
@@ -272,7 +306,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   };
 
   const handlePrintSuratTeguran = async (eskalasiId: number) => {
-    setPrintError(null);
+    clearToast();
     setPrintLoadingKey(`surat-${eskalasiId}`);
     try {
       if (typeof apiService.getSuratTeguran !== 'function') {
@@ -285,7 +319,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         data,
       });
     } catch (err: any) {
-      setPrintError(err?.message || 'Gagal memuat Surat Teguran Kontraktor.');
+      showToast('error', err?.message || 'Gagal memuat Surat Teguran Kontraktor.');
     } finally {
       setPrintLoadingKey(null);
     }
@@ -293,10 +327,10 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
   const handlePrintRapor = async (projectId: number) => {
     if (!projectId) {
-      setPrintError('Pilih proyek terlebih dahulu.');
+      showToast('error', 'Pilih proyek terlebih dahulu.');
       return;
     }
-    setPrintError(null);
+    clearToast();
     setPrintLoadingKey(`rapor-${projectId}`);
     try {
       if (typeof apiService.getRaporEvaluasi !== 'function') {
@@ -309,7 +343,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         data,
       });
     } catch (err: any) {
-      setPrintError(err?.message || 'Gagal memuat Rapor Evaluasi Proyek.');
+      showToast('error', err?.message || 'Gagal memuat Rapor Evaluasi Proyek.');
     } finally {
       setPrintLoadingKey(null);
     }
@@ -317,6 +351,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
   const handleVerifyComplaint = async (reportId: number) => {
     setVerifyingId(reportId);
+    clearToast();
     try {
       await apiService.verifyReport(reportId, {
         status_tindak_lanjut: 'terverifikasi',
@@ -324,8 +359,9 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       });
       await loadMonitoringData();
       if (onRefresh) onRefresh();
+      showToast('success', 'Aduan berhasil diverifikasi.');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Gagal memverifikasi aduan.');
+      showToast('error', err?.message || 'Gagal memverifikasi aduan.');
     } finally {
       setVerifyingId(null);
     }
@@ -334,17 +370,22 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const selectedDinasProject =
     projects.find((p) => p.id === selectedDinasProjectId) || projects[0] || null;
 
+  const canPrintProjectRapor = (proj: ProyekItem | null): boolean => {
+    if (!proj) return false;
+    if (mode === 'pimpinan' || !currentUser) return true;
+    if (currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah') return true;
+    return currentUser.dinas_id != null && proj.dinas_id === currentUser.dinas_id;
+  };
+
   const handleReloadClick = async () => {
-    setReloadSuccess(null);
-    await loadMonitoringData();
+    if (isLoading) return;
+    await loadMonitoringData(true);
     onRefresh?.();
-    setReloadSuccess('Data berhasil dimuat ulang dari server.');
-    setTimeout(() => setReloadSuccess(null), 3000);
   };
 
   const handleOpenApbdEdit = (proj: ProyekItem) => {
+    clearToast();
     setApbdError(null);
-    setApbdSuccess(null);
     setApbdConfirmStep(false);
     setApbdForm({
       anggaran: Number(proj.anggaran) || 0,
@@ -374,8 +415,8 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const handleConfirmSaveApbd = async () => {
     if (!selectedDinasProject) return;
     setIsSavingApbd(true);
+    clearToast();
     setApbdError(null);
-    setApbdSuccess(null);
     try {
       const updated = await apiService.updateProject(selectedDinasProject.id, {
         anggaran: Number(apbdForm.anggaran),
@@ -388,11 +429,11 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       onProjectUpdated?.(updated);
       setIsEditingApbd(false);
       setApbdConfirmStep(false);
-      setApbdSuccess('Perubahan data APBD berhasil disimpan dan dicatat dalam jejak audit.');
+      showToast('success', 'Data APBD berhasil disimpan.');
       await loadMonitoringData();
       onRefresh?.();
     } catch (err: any) {
-      setApbdError(err?.message || 'Gagal menyimpan perubahan data APBD.');
+      showToast('error', err?.message || 'Gagal menyimpan perubahan data APBD.');
       setApbdConfirmStep(false);
     } finally {
       setIsSavingApbd(false);
@@ -421,29 +462,33 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         </div>
       )}
 
-      {errorMsg && (
-        <div className="p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {printError && (
-        <div className="p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{printError}</span>
-        </div>
-      )}
-
-      {reloadSuccess && (
-        <div className="p-2.5 rounded-[6px] bg-slate-50 border border-slate-200 text-xs text-slate-700">
-          {reloadSuccess}
-        </div>
-      )}
-
-      {apbdSuccess && (
-        <div className="p-2.5 rounded-[6px] bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
-          {apbdSuccess}
+      {/* Single floating toast (desktop top-right, mobile bottom) */}
+      {toast && (
+        <div
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+          className={`fixed z-50 bottom-20 inset-x-4 sm:bottom-auto sm:left-auto sm:top-5 sm:right-5 sm:max-w-sm rounded-[8px] border shadow-lg px-4 py-3 text-xs font-semibold flex items-start gap-2.5 animate-fade-in ${
+            toast.type === 'error'
+              ? 'bg-red-50 border-red-200 text-[#B91C1C]'
+              : 'bg-[#0D3050] border-[#0B2540] text-white'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
+          )}
+          <span className="flex-1 leading-relaxed">{toast.message}</span>
+          <button
+            type="button"
+            onClick={clearToast}
+            aria-label="Tutup notifikasi"
+            className={`p-0.5 rounded cursor-pointer shrink-0 ${
+              toast.type === 'error' ? 'hover:bg-red-100 text-[#B91C1C]' : 'hover:bg-white/10 text-white/80'
+            }`}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -545,7 +590,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                             setIsEditingApbd(false);
                             setApbdConfirmStep(false);
                             setApbdError(null);
-                            setApbdSuccess(null);
+                            clearToast();
                           }}
                           className={`text-left p-2.5 rounded-[6px] border transition-colors cursor-pointer ${
                             active
@@ -647,11 +692,17 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
               {/* Inline APBD Edit Form with Validation & Confirmation */}
               {isEditingApbd && (
-                <div className="rounded-[8px] border border-slate-300 bg-slate-50 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                    <h4 className="text-sm font-bold text-slate-900">
-                      Ubah data APBD — {selectedDinasProject.nama_proyek}
-                    </h4>
+                <div className="rounded-[8px] border border-slate-200 bg-white shadow-sm overflow-hidden">
+                  {/* Header */}
+                  <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="font-heading text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+                        Ubah data APBD
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5 break-words">
+                        {selectedDinasProject.nama_proyek}
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -659,115 +710,157 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                         setApbdConfirmStep(false);
                         setApbdError(null);
                       }}
-                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                      aria-label="Tutup form ubah data APBD"
+                      className="p-1.5 rounded-[6px] text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer shrink-0 transition-colors"
                     >
-                      Tutup
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
 
                   {apbdError && (
-                    <div className="p-2.5 rounded-[6px] bg-red-50 border border-red-200 text-xs text-[#B91C1C]">
+                    <div className="mx-5 sm:mx-6 mt-4 p-2.5 rounded-[6px] bg-red-50 border border-red-200 text-xs text-[#B91C1C]">
                       {apbdError}
                     </div>
                   )}
 
                   {!apbdConfirmStep ? (
-                    <form onSubmit={handleRequestApbdConfirm} className="space-y-3 text-xs">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label className="block space-y-1">
-                          <span className="font-semibold text-slate-700">Pagu Anggaran (Rp)</span>
-                          <input
-                            type="number"
-                            min={0}
-                            required
-                            value={apbdForm.anggaran}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, anggaran: Number(e.target.value) }))}
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
-                          />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="font-semibold text-slate-700">Sumber Dana</span>
-                          <input
-                            type="text"
-                            value={apbdForm.sumber_dana}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, sumber_dana: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
-                          />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="font-semibold text-slate-700">Nomor Kontrak LPSE</span>
-                          <input
-                            type="text"
-                            value={apbdForm.nomor_kontrak_lpse}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, nomor_kontrak_lpse: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-mono"
-                          />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="font-semibold text-slate-700">Kontraktor Pelaksana</span>
-                          <input
-                            type="text"
-                            value={apbdForm.kontraktor_pelaksana}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, kontraktor_pelaksana: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
-                          />
-                        </label>
-                        <label className="block space-y-1 sm:col-span-2">
-                          <span className="font-semibold text-slate-700">Pejabat Pembuat Komitmen (PPK)</span>
-                          <input
-                            type="text"
-                            value={apbdForm.pejabat_pembuat_komitmen}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, pejabat_pembuat_komitmen: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
-                          />
-                        </label>
-                        <label className="block space-y-1 sm:col-span-2">
-                          <span className="font-semibold text-slate-700">Alasan Perubahan (wajib min. 10 karakter untuk jejak audit)</span>
-                          <textarea
-                            rows={2}
-                            required
-                            value={apbdForm.catatan_perubahan}
-                            onChange={(e) => setApbdForm((prev) => ({ ...prev, catatan_perubahan: e.target.value }))}
-                            placeholder="Jelaskan dasar penyesuaian data APBD/kontrak..."
-                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
-                          />
-                        </label>
+                    <form onSubmit={handleRequestApbdConfirm}>
+                      <div className="px-5 sm:px-6 py-5 space-y-5 text-xs">
+                        {/* Section: Anggaran */}
+                        <div className="space-y-3">
+                          <div className="text-xs font-semibold text-slate-500">
+                            Anggaran
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <label className="block space-y-1.5">
+                              <span className="font-bold text-slate-900 block">Pagu anggaran</span>
+                              <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 select-none pointer-events-none">
+                                  Rp
+                                </span>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  required
+                                  value={Number(apbdForm.anggaran || 0).toLocaleString('id-ID')}
+                                  onChange={(e) => {
+                                    const digits = e.target.value.replace(/[^\d]/g, '');
+                                    setApbdForm((prev) => ({
+                                      ...prev,
+                                      anggaran: digits ? Number(digits) : 0,
+                                    }));
+                                  }}
+                                  className="w-full pl-9 pr-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-900 tabular-nums outline-none focus:border-[#0D3050]"
+                                />
+                              </div>
+                              <span className="block text-[11px] text-slate-500 tabular-nums">
+                                Nilai tersimpan: Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}
+                              </span>
+                            </label>
+
+                            <label className="block space-y-1.5">
+                              <span className="font-bold text-slate-900 block">Sumber dana</span>
+                              <input
+                                type="text"
+                                value={apbdForm.sumber_dana}
+                                onChange={(e) => setApbdForm((prev) => ({ ...prev, sumber_dana: e.target.value }))}
+                                className="w-full px-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-[#0D3050]"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Section: Kontrak */}
+                        <div className="space-y-3">
+                          <div className="text-xs font-semibold text-slate-500">
+                            Kontrak
+                          </div>
+                          <label className="block space-y-1.5">
+                            <span className="font-bold text-slate-900 block">Nomor kontrak LPSE</span>
+                            <input
+                              type="text"
+                              value={apbdForm.nomor_kontrak_lpse}
+                              onChange={(e) => setApbdForm((prev) => ({ ...prev, nomor_kontrak_lpse: e.target.value }))}
+                              className="w-full px-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 font-mono outline-none focus:border-[#0D3050]"
+                            />
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <label className="block space-y-1.5">
+                              <span className="font-bold text-slate-900 block">Kontraktor pelaksana</span>
+                              <input
+                                type="text"
+                                value={apbdForm.kontraktor_pelaksana}
+                                onChange={(e) => setApbdForm((prev) => ({ ...prev, kontraktor_pelaksana: e.target.value }))}
+                                className="w-full px-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-[#0D3050]"
+                              />
+                            </label>
+                            <label className="block space-y-1.5">
+                              <span className="font-bold text-slate-900 block">Pejabat Pembuat Komitmen (PPK)</span>
+                              <input
+                                type="text"
+                                value={apbdForm.pejabat_pembuat_komitmen}
+                                onChange={(e) => setApbdForm((prev) => ({ ...prev, pejabat_pembuat_komitmen: e.target.value }))}
+                                className="w-full px-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-[#0D3050]"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Divider + Alasan perubahan */}
+                        <div className="pt-4 border-t border-slate-200 space-y-1.5">
+                          <label className="block space-y-1.5">
+                            <span className="font-bold text-slate-900 block">Alasan perubahan</span>
+                            <textarea
+                              rows={3}
+                              required
+                              value={apbdForm.catatan_perubahan}
+                              onChange={(e) => setApbdForm((prev) => ({ ...prev, catatan_perubahan: e.target.value }))}
+                              placeholder="Dasar penyesuaian, misalnya nomor adendum"
+                              className="w-full px-3 py-2.5 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0D3050]"
+                            />
+                            <span className="block text-[11px] text-slate-500">
+                              Minimal 10 karakter. Tercatat di jejak audit.
+                            </span>
+                          </label>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-end gap-2">
+
+                      {/* Footer */}
+                      <div className="px-5 sm:px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2.5">
                         <button
                           type="button"
                           onClick={() => setIsEditingApbd(false)}
-                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
+                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 cursor-pointer transition-colors"
                         >
                           Batal
                         </button>
                         <button
                           type="submit"
-                          className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-semibold cursor-pointer"
+                          className="px-5 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
                         >
-                          Lanjut ke konfirmasi
+                          Tinjau perubahan
                         </button>
                       </div>
                     </form>
                   ) : (
-                    <div className="space-y-3 text-xs">
+                    <div className="px-5 sm:px-6 py-5 space-y-4 text-xs">
                       <p className="text-slate-700">
                         Pastikan perubahan data APBD berikut sudah benar. Sistem akan mencatat nama pengguna, waktu, nilai lama, dan nilai baru di jejak audit.
                       </p>
-                      <div className="bg-white rounded-[6px] border border-slate-200 p-3 space-y-1.5 tabular-nums">
-                        <div><span className="text-slate-500">Pagu Anggaran:</span> <strong>Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}</strong> → <strong>Rp {Number(apbdForm.anggaran).toLocaleString('id-ID')}</strong></div>
-                        <div><span className="text-slate-500">Sumber Dana:</span> {selectedDinasProject.sumber_dana || '-'} → <strong>{apbdForm.sumber_dana || '-'}</strong></div>
-                        <div><span className="text-slate-500">Nomor Kontrak:</span> <span className="font-mono">{selectedDinasProject.nomor_kontrak_lpse || '-'}</span> → <strong className="font-mono">{apbdForm.nomor_kontrak_lpse || '-'}</strong></div>
-                        <div><span className="text-slate-500">Pelaksana:</span> {selectedDinasProject.kontraktor_pelaksana || '-'} → <strong>{apbdForm.kontraktor_pelaksana || '-'}</strong></div>
+                      <div className="bg-slate-50 rounded-[6px] border border-slate-200 p-3.5 space-y-1.5 tabular-nums">
+                        <div><span className="text-slate-500">Pagu anggaran:</span> <strong>Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}</strong> → <strong>Rp {Number(apbdForm.anggaran).toLocaleString('id-ID')}</strong></div>
+                        <div><span className="text-slate-500">Sumber dana:</span> {selectedDinasProject.sumber_dana || '-'} → <strong>{apbdForm.sumber_dana || '-'}</strong></div>
+                        <div><span className="text-slate-500">Nomor kontrak LPSE:</span> <span className="font-mono">{selectedDinasProject.nomor_kontrak_lpse || '-'}</span> → <strong className="font-mono">{apbdForm.nomor_kontrak_lpse || '-'}</strong></div>
+                        <div><span className="text-slate-500">Kontraktor pelaksana:</span> {selectedDinasProject.kontraktor_pelaksana || '-'} → <strong>{apbdForm.kontraktor_pelaksana || '-'}</strong></div>
                         <div><span className="text-slate-500">PPK:</span> {selectedDinasProject.pejabat_pembuat_komitmen || '-'} → <strong>{apbdForm.pejabat_pembuat_komitmen || '-'}</strong></div>
-                        <div><span className="text-slate-500">Alasan:</span> {apbdForm.catatan_perubahan}</div>
+                        <div><span className="text-slate-500">Alasan perubahan:</span> {apbdForm.catatan_perubahan}</div>
                       </div>
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
                         <button
                           type="button"
                           onClick={() => setApbdConfirmStep(false)}
                           disabled={isSavingApbd}
-                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-60"
+                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 cursor-pointer disabled:opacity-60 transition-colors"
                         >
                           Kembali
                         </button>
@@ -775,7 +868,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                           type="button"
                           onClick={handleConfirmSaveApbd}
                           disabled={isSavingApbd}
-                          className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                          className="px-5 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
                         >
                           {isSavingApbd ? 'Menyimpan...' : 'Konfirmasi & simpan'}
                         </button>
@@ -799,20 +892,30 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handlePrintRapor(selectedDinasProject.id)}
-                    disabled={printLoadingKey === `rapor-${selectedDinasProject.id}`}
-                    className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
-                  >
-                    {printLoadingKey === `rapor-${selectedDinasProject.id}` ? 'Memuat...' : 'Cetak rapor'}
-                  </button>
+                  {canPrintProjectRapor(selectedDinasProject) && (
+                    <button
+                      type="button"
+                      onClick={() => handlePrintRapor(selectedDinasProject.id)}
+                      disabled={printLoadingKey === `rapor-${selectedDinasProject.id}`}
+                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
+                    >
+                      {printLoadingKey === `rapor-${selectedDinasProject.id}` ? 'Memuat...' : 'Cetak rapor'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowActionPanels((v) => !v)}
-                    className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                    className={`px-4 py-2 rounded-[6px] text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                      isLate || isRisk
+                        ? 'bg-[#0D3050] hover:bg-[#0B2540] text-white'
+                        : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-800'
+                    }`}
                   >
-                    {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
+                    {showActionPanels
+                      ? 'Sembunyikan eskalasi & revisi'
+                      : isLate || isRisk
+                        ? 'Buka eskalasi & revisi'
+                        : 'Ajukan revisi jadwal'}
                   </button>
                 </div>
               </div>

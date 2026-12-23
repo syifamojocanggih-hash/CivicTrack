@@ -2,6 +2,7 @@ import React from 'react';
 import {
   MapPin,
   Bookmark,
+  MessageSquare,
   MessageSquarePlus,
   Star,
   Sparkles,
@@ -55,7 +56,7 @@ export const getDashboardNavItems = (role: UserRole) => {
         { id: 'proyek', label: 'Kelola Data Proyek', icon: FolderKanban, desc: 'Input proyek baru & status pengerjaan' },
         { id: 'linimasa', label: 'Tahapan & Linimasa', icon: ListTodo, desc: 'Update kurva-S & bobot progres' },
         { id: 'dokumentasi', label: 'Dokumentasi Foto & Video', icon: Camera, desc: 'Unggah berkas foto & drone video' },
-        { id: 'aduan', label: 'Tanggapan Aduan Warga', icon: MessageSquarePlus, desc: 'Respon tiket & aspirasi publik' },
+        { id: 'aduan', label: 'Tanggapan Aduan Warga', icon: MessageSquare, desc: 'Respon tiket & aspirasi publik' },
         { id: 'evaluasi', label: 'Verifikasi Evaluasi Cacat', icon: AlertTriangle, desc: 'Tindak lanjut laporan kerusakan' },
       ];
     case 'warga':

@@ -94,7 +94,7 @@ describe('DelayMonitoringPanel', () => {
     });
   });
 
-  it('shows on-schedule status in formal panel when project is tepat_waktu', async () => {
+  it('shows on-schedule status in formal panel with secondary Ajukan revisi jadwal button', async () => {
     const okProject: ProyekItem = { ...sampleProject, status_keterlambatan: 'tepat_waktu', selisih_progres: 0, progres_persen: 60, progres_rencana: 60 };
     vi.mocked(apiService.getKeterlambatanStats).mockResolvedValue({
       per_status: { tepat_waktu: 1, berisiko: 0, terlambat: 0, selesai: 0, data_jadwal_belum_lengkap: 0 },
@@ -106,7 +106,45 @@ describe('DelayMonitoringPanel', () => {
     render(<DelayMonitoringPanel mode="dinas" projects={[okProject]} />);
     await waitFor(() => {
       expect(screen.getByText(/Sesuai jadwal/i)).toBeInTheDocument();
-      expect(screen.getByText(/Ubah data APBD/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Ajukan revisi jadwal/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Buka eskalasi & revisi/i })).not.toBeInTheDocument();
+    });
+  });
+
+  it('hides Cetak rapor for non-owner admin_dinas and shows single toast Data diperbarui on reload', async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiService.getKeterlambatanStats).mockResolvedValue({
+      per_status: { tepat_waktu: 0, berisiko: 0, terlambat: 1, selesai: 0, data_jadwal_belum_lengkap: 0 },
+      per_dinas: [],
+      per_kecamatan: [],
+    });
+    vi.mocked(apiService.getEscalations).mockResolvedValue([]);
+
+    const nonOwnerAdmin = {
+      id: 99,
+      nama: 'Admin Dinas Lain',
+      email: 'lain@civictrack.id',
+      role: 'admin_dinas' as const,
+      dinas_id: 2,
+    };
+
+    render(
+      <DelayMonitoringPanel
+        mode="dinas"
+        projects={[sampleProject]}
+        currentUser={nonOwnerAdmin}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Peningkatan Jalan Poros')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: /^Cetak rapor$/i })).not.toBeInTheDocument();
+
+    const reloadBtn = screen.getByRole('button', { name: /Muat ulang/i });
+    await user.click(reloadBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Data diperbarui');
     });
   });
 
