@@ -27,6 +27,12 @@ def submit_report(
     Memvalidasi panjang teks (10-2000 karakter non-spasi), menyaring kata kasar,
     serta menerapkan rate limiting (maksimal 5 laporan per 10 menit per user/IP).
     """
+    if current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akun pemerintah/admin dinas tidak diperbolehkan membuat pengaduan warga.",
+        )
+
     proyek = db.query(Proyek).filter(Proyek.id == id).first()
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")

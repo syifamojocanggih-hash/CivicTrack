@@ -8,6 +8,7 @@ vi.mock('./DashboardSidebar', () => ({
   DashboardSidebar: ({ activeNavSection }: { activeNavSection: string }) => (
     <div data-testid="sidebar-section">{activeNavSection}</div>
   ),
+  getDashboardNavItems: () => [],
 }));
 
 vi.mock('./DashboardHeader', () => ({
@@ -68,7 +69,7 @@ describe('DashboardMain', () => {
     expect(screen.getByTestId('header-title')).toHaveTextContent('Lead Time Advantage & Peringatan Dini');
   });
 
-  it('resets nav section to overview only when user role changes', () => {
+  it('resets nav section to role default when user role changes', () => {
     sessionStorage.setItem('civictrack_active_nav_section', 'sebaran_wilayah');
 
     const { rerender } = render(
@@ -95,7 +96,7 @@ describe('DashboardMain', () => {
       />
     );
 
-    expect(screen.getByTestId('sidebar-section')).toHaveTextContent('overview');
+    expect(screen.getByTestId('sidebar-section')).toHaveTextContent('proyek');
   });
 
   it('renders mobile PWA bottom navigation bar with Overview button that switches to overview', async () => {

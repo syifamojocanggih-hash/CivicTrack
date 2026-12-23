@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarRange, Clock, FileWarning, Send, ShieldCheck, RefreshCw, Printer } from 'lucide-react';
+import { AlertTriangle, CalendarRange, FileWarning, Send, ShieldCheck, RefreshCw, Printer } from 'lucide-react';
 import type {
   EskalasiKontraktorItem,
   KeterlambatanStatsData,
@@ -21,7 +21,6 @@ interface StageOption {
   tanggal_realisasi_selesai?: string;
 }
 import { apiService } from '../../services/api';
-import { DelayStatusBadge } from '../DelayStatusBadge';
 import { PrintPreviewModal } from '../print/PrintPreviewModal';
 import { SuratTeguranDocument } from '../print/SuratTeguranDocument';
 import { RaporEvaluasiDocument } from '../print/RaporEvaluasiDocument';
@@ -35,6 +34,7 @@ interface DelayMonitoringPanelProps {
   projects: ProyekItem[];
   reports?: LaporanAduan[];
   onRefresh?: () => void;
+  onProjectUpdated?: (updated: ProyekItem) => void;
 }
 
 export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
@@ -42,6 +42,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   projects,
   reports = [],
   onRefresh,
+  onProjectUpdated,
 }) => {
   const [keterlambatanStats, setKeterlambatanStats] = useState<KeterlambatanStatsData | null>(null);
   const [escalations, setEscalations] = useState<EskalasiKontraktorItem[]>([]);
@@ -63,6 +64,21 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [escFeedback, setEscFeedback] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [showActionPanels, setShowActionPanels] = useState<boolean>(mode === 'pimpinan');
+  const [selectedDinasProjectId, setSelectedDinasProjectId] = useState<number>(() => projects[0]?.id || 0);
+  const [isEditingApbd, setIsEditingApbd] = useState<boolean>(false);
+  const [apbdConfirmStep, setApbdConfirmStep] = useState<boolean>(false);
+  const [isSavingApbd, setIsSavingApbd] = useState<boolean>(false);
+  const [apbdSuccess, setApbdSuccess] = useState<string | null>(null);
+  const [apbdError, setApbdError] = useState<string | null>(null);
+  const [apbdForm, setApbdForm] = useState({
+    anggaran: 0,
+    sumber_dana: '',
+    nomor_kontrak_lpse: '',
+    kontraktor_pelaksana: '',
+    pejabat_pembuat_komitmen: '',
+    catatan_perubahan: '',
+  });
+  const [reloadSuccess, setReloadSuccess] = useState<string | null>(null);
 
   // Schedule & realization form state (Dinas)
   const [schedProjectId, setSchedProjectId] = useState<number>(() => projects[0]?.id || 0);
@@ -103,11 +119,12 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     if (projects.length === 0) return;
     const hasProject = (id: number) => projects.some((p) => p.id === id);
     const fallbackId = projects[0].id;
+    if (!hasProject(selectedDinasProjectId)) setSelectedDinasProjectId(fallbackId);
     if (!hasProject(raporProjectId)) setRaporProjectId(fallbackId);
     if (!hasProject(escProjectId)) setEscProjectId(fallbackId);
     if (!hasProject(schedProjectId)) setSchedProjectId(fallbackId);
     if (!hasProject(selectedProjForRevision)) setSelectedProjForRevision(fallbackId);
-  }, [projects, raporProjectId, escProjectId, schedProjectId, selectedProjForRevision]);
+  }, [projects, selectedDinasProjectId, raporProjectId, escProjectId, schedProjectId, selectedProjForRevision]);
 
   useEffect(() => {
     if (mode === 'dinas' && showActionPanels && schedProjectId > 0 && typeof apiService.getProjectDetail === 'function') {
@@ -202,9 +219,25 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     }
   }, [selectedProjForRevision]);
 
-  const delayedProjects = projects.filter(
-    (p) => p.status_keterlambatan === 'terlambat' || p.status_keterlambatan === 'berisiko'
-  );
+  const getGap = (p: ProyekItem): number => {
+    if (p.selisih_progres != null) return Math.max(0, Math.round(Number(p.selisih_progres)));
+    if (p.progres_rencana != null) {
+      return Math.max(0, Math.round(Number(p.progres_rencana) - Number(p.progres_persen || 0)));
+    }
+    return 0;
+  };
+
+  const lateProjects = projects
+    .filter((p) => p.status_keterlambatan === 'terlambat')
+    .sort((a, b) => getGap(b) - getGap(a));
+
+  const riskProjects = projects
+    .filter((p) => p.status_keterlambatan === 'berisiko')
+    .sort((a, b) => getGap(b) - getGap(a));
+
+  const delayedProjects = [...lateProjects, ...riskProjects];
+
+  const maxGap = Math.max(1, ...delayedProjects.map(getGap));
 
   const delayComplaints = reports.filter(
     (r) =>
@@ -298,37 +331,119 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
     }
   };
 
+  const selectedDinasProject =
+    projects.find((p) => p.id === selectedDinasProjectId) || projects[0] || null;
+
+  const handleReloadClick = async () => {
+    setReloadSuccess(null);
+    await loadMonitoringData();
+    onRefresh?.();
+    setReloadSuccess('Data berhasil dimuat ulang dari server.');
+    setTimeout(() => setReloadSuccess(null), 3000);
+  };
+
+  const handleOpenApbdEdit = (proj: ProyekItem) => {
+    setApbdError(null);
+    setApbdSuccess(null);
+    setApbdConfirmStep(false);
+    setApbdForm({
+      anggaran: Number(proj.anggaran) || 0,
+      sumber_dana: proj.sumber_dana || '',
+      nomor_kontrak_lpse: proj.nomor_kontrak_lpse || '',
+      kontraktor_pelaksana: proj.kontraktor_pelaksana || '',
+      pejabat_pembuat_komitmen: proj.pejabat_pembuat_komitmen || '',
+      catatan_perubahan: '',
+    });
+    setIsEditingApbd(true);
+  };
+
+  const handleRequestApbdConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    setApbdError(null);
+    if (Number(apbdForm.anggaran) < 0 || Number.isNaN(Number(apbdForm.anggaran))) {
+      setApbdError('Pagu anggaran tidak boleh bernilai negatif.');
+      return;
+    }
+    if (apbdForm.catatan_perubahan.trim().length < 10) {
+      setApbdError('Isi alasan perubahan data APBD minimal 10 karakter untuk jejak audit.');
+      return;
+    }
+    setApbdConfirmStep(true);
+  };
+
+  const handleConfirmSaveApbd = async () => {
+    if (!selectedDinasProject) return;
+    setIsSavingApbd(true);
+    setApbdError(null);
+    setApbdSuccess(null);
+    try {
+      const updated = await apiService.updateProject(selectedDinasProject.id, {
+        anggaran: Number(apbdForm.anggaran),
+        sumber_dana: apbdForm.sumber_dana.trim() || undefined,
+        nomor_kontrak_lpse: apbdForm.nomor_kontrak_lpse.trim() || undefined,
+        kontraktor_pelaksana: apbdForm.kontraktor_pelaksana.trim() || undefined,
+        pejabat_pembuat_komitmen: apbdForm.pejabat_pembuat_komitmen.trim() || undefined,
+        catatan_perubahan: apbdForm.catatan_perubahan.trim(),
+      });
+      onProjectUpdated?.(updated);
+      setIsEditingApbd(false);
+      setApbdConfirmStep(false);
+      setApbdSuccess('Perubahan data APBD berhasil disimpan dan dicatat dalam jejak audit.');
+      await loadMonitoringData();
+      onRefresh?.();
+    } catch (err: any) {
+      setApbdError(err?.message || 'Gagal menyimpan perubahan data APBD.');
+      setApbdConfirmStep(false);
+    } finally {
+      setIsSavingApbd(false);
+    }
+  };
+
   return (
-    <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(11,18,32,0.08)] pb-3">
-        <div>
-          <h3 className="font-heading text-base font-extrabold text-[#0B1220] flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#8A5300]" />
-            <span>Pemantauan Keterlambatan Proyek &amp; Eskalasi Kontraktor</span>
-          </h3>
-          <p className="text-[11px] text-[#525C6D]">Status dihitung otomatis dari jadwal vs progres • Berdasarkan aturan</p>
+    <div className="bg-white rounded-[8px] border border-slate-200 p-5 sm:p-6 space-y-5">
+      {mode === 'pimpinan' && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-heading text-xl sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight leading-tight">
+              Seberapa jauh proyek tertinggal?
+            </h3>
+            <p className="text-sm text-[#475569] mt-0.5">Selisih progres sekarang dengan target</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleReloadClick}
+            disabled={isLoading}
+            className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-sm font-bold text-[#0F172A] hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+          >
+            {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#475569]" />}
+            <span>{isLoading ? 'Memuat...' : 'Muat ulang'}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={loadMonitoringData}
-          className="px-3.5 py-1.5 rounded-full border border-[rgba(11,18,32,0.12)] text-xs font-semibold text-[#0B1220] hover:bg-[#EEF2F8] flex items-center gap-1.5 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>Muat Ulang</span>
-        </button>
-      </div>
+      )}
 
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+        <div className="p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {printError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+        <div className="p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{printError}</span>
+        </div>
+      )}
+
+      {reloadSuccess && (
+        <div className="p-2.5 rounded-[6px] bg-slate-50 border border-slate-200 text-xs text-slate-700">
+          {reloadSuccess}
+        </div>
+      )}
+
+      {apbdSuccess && (
+        <div className="p-2.5 rounded-[6px] bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+          {apbdSuccess}
         </div>
       )}
 
@@ -377,51 +492,443 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         </div>
       )}
 
-      {/* Daftar Proyek Berisiko / Terlambat */}
-      <div className="space-y-2">
-        <h4 className="text-xs font-bold text-[#184C78]">Proyek Berisiko &amp; Terlambat ({delayedProjects.length})</h4>
-        {delayedProjects.length === 0 ? (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-            Tidak ada proyek berstatus berisiko atau terlambat berdasarkan jadwal rencana saat ini.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {delayedProjects.map((p) => (
-              <div key={p.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-800 truncate">{p.nama_proyek}</div>
-                  <div className="text-[11px] text-slate-500">
-                    Aktual {p.progres_persen}% {p.progres_rencana != null ? `vs Rencana ${p.progres_rencana}%` : ''} • Kontraktor: {p.kontraktor_pelaksana || '-'}
+      {/* Formal Government Panel (Mode Admin Dinas) */}
+      {mode === 'dinas' && (
+        selectedDinasProject ? (() => {
+          const aktual = Math.max(0, Math.min(100, Math.round(Number(selectedDinasProject.progres_persen || 0))));
+          const hasTarget = selectedDinasProject.progres_rencana != null;
+          const target = hasTarget ? Math.max(0, Math.min(100, Math.round(Number(selectedDinasProject.progres_rencana)))) : null;
+          const deviasi = hasTarget ? aktual - (target as number) : null;
+          const isLate = selectedDinasProject.status_keterlambatan === 'terlambat';
+          const isRisk = selectedDinasProject.status_keterlambatan === 'berisiko';
+          const statusLabel = isLate ? 'Terlambat' : isRisk ? 'Berisiko' : 'Sesuai jadwal';
+          const statusBadgeClass = isLate
+            ? 'bg-red-50 text-[#B91C1C] border border-red-200'
+            : isRisk
+              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+              : 'bg-slate-50 text-[#0D3050] border border-slate-200';
+          const isLockedFho = selectedDinasProject.status === 'selesai';
+
+          return (
+            <div className="space-y-4">
+              {projects.length > 1 && (
+                <div className="border-b border-slate-200 pb-3">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-xs font-semibold text-slate-600">
+                      Pilih proyek tanggung jawab Anda ({projects.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleReloadClick}
+                      disabled={isLoading}
+                      className="px-3 py-1.5 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {isLoading && <RefreshCw className="w-3 h-3 animate-spin" />}
+                      <span>{isLoading ? 'Memuat...' : 'Muat ulang'}</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {projects.map((p) => {
+                      const active = p.id === selectedDinasProject.id;
+                      const pLate = p.status_keterlambatan === 'terlambat';
+                      const pRisk = p.status_keterlambatan === 'berisiko';
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedDinasProjectId(p.id);
+                            setRaporProjectId(p.id);
+                            setEscProjectId(p.id);
+                            setSchedProjectId(p.id);
+                            setSelectedProjForRevision(p.id);
+                            setIsEditingApbd(false);
+                            setApbdConfirmStep(false);
+                            setApbdError(null);
+                            setApbdSuccess(null);
+                          }}
+                          className={`text-left p-2.5 rounded-[6px] border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#0D3050] bg-slate-50'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-900 leading-snug break-words">
+                            {p.nama_proyek}
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-slate-500 tabular-nums">
+                              {Math.round(Number(p.progres_persen || 0))}%
+                            </span>
+                            <span className={pLate ? 'text-[#B91C1C] font-semibold' : pRisk ? 'text-amber-800 font-semibold' : 'text-slate-600'}>
+                              {pLate ? 'Terlambat' : pRisk ? 'Berisiko' : 'Sesuai jadwal'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <DelayStatusBadge status={p.status_keterlambatan} hariTerlambat={p.hari_terlambat} compact />
+              )}
+
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs text-slate-600">Proyek yang Anda tangani</div>
+                  <h3 className="font-heading text-lg sm:text-xl font-bold text-slate-900 leading-snug mt-0.5 break-words">
+                    {selectedDinasProject.nama_proyek}
+                  </h3>
+                  <div className="text-xs text-slate-600 mt-1">
+                    Pelaksana: {selectedDinasProject.kontraktor_pelaksana || '-'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 self-start">
+                  <span className={`px-3 py-1 rounded-[6px] text-xs font-semibold ${statusBadgeClass}`}>
+                    {statusLabel}
+                  </span>
+                  {projects.length === 1 && (
+                    <button
+                      type="button"
+                      onClick={handleReloadClick}
+                      disabled={isLoading}
+                      className="px-3 py-1 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {isLoading && <RefreshCw className="w-3 h-3 animate-spin" />}
+                      <span>{isLoading ? 'Memuat...' : 'Muat ulang'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-4 space-y-4">
+                {/* 3-Column Metrics Table */}
+                <div className="rounded-[6px] border border-slate-200 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                  <div className="p-3.5 sm:p-4">
+                    <div className="text-xs text-slate-600">Realisasi fisik</div>
+                    <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                      {aktual}%
+                    </div>
+                  </div>
+                  <div className="p-3.5 sm:p-4">
+                    <div className="text-xs text-slate-600">Target rencana</div>
+                    <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                      {target != null ? `${target}%` : '-'}
+                    </div>
+                  </div>
+                  <div className="p-3.5 sm:p-4">
+                    <div className="text-xs text-slate-600">Deviasi</div>
+                    <div className={`text-xl font-bold tabular-nums mt-1 ${deviasi != null && deviasi < 0 ? 'text-[#B91C1C]' : 'text-slate-900'}`}>
+                      {deviasi != null ? `${deviasi > 0 ? '+' : ''}${deviasi}%` : '-'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Progress Bar with Target Marker */}
+                <div className="space-y-1.5">
+                  <div className="relative h-2.5 w-full bg-slate-100 rounded-[4px]">
+                    <div
+                      className="h-full bg-[#0D3050] rounded-[4px] transition-all duration-300"
+                      style={{ width: `${aktual}%` }}
+                    />
+                    {target != null && (
+                      <div
+                        title={`Target rencana: ${target}%`}
+                        className={`absolute -top-[3px] w-[2px] h-4 ${isLate ? 'bg-[#B91C1C]' : 'bg-[#0D3050]'}`}
+                        style={{ left: `calc(${target}% - 1px)` }}
+                      />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                    <span>0%</span>
+                    <span>100%</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Inline APBD Edit Form with Validation & Confirmation */}
+              {isEditingApbd && (
+                <div className="rounded-[8px] border border-slate-300 bg-slate-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Ubah data APBD — {selectedDinasProject.nama_proyek}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingApbd(false);
+                        setApbdConfirmStep(false);
+                        setApbdError(null);
+                      }}
+                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  {apbdError && (
+                    <div className="p-2.5 rounded-[6px] bg-red-50 border border-red-200 text-xs text-[#B91C1C]">
+                      {apbdError}
+                    </div>
+                  )}
+
+                  {!apbdConfirmStep ? (
+                    <form onSubmit={handleRequestApbdConfirm} className="space-y-3 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-slate-700">Pagu Anggaran (Rp)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            required
+                            value={apbdForm.anggaran}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, anggaran: Number(e.target.value) }))}
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-slate-700">Sumber Dana</span>
+                          <input
+                            type="text"
+                            value={apbdForm.sumber_dana}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, sumber_dana: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-slate-700">Nomor Kontrak LPSE</span>
+                          <input
+                            type="text"
+                            value={apbdForm.nomor_kontrak_lpse}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, nomor_kontrak_lpse: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-mono"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-slate-700">Kontraktor Pelaksana</span>
+                          <input
+                            type="text"
+                            value={apbdForm.kontraktor_pelaksana}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, kontraktor_pelaksana: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
+                          />
+                        </label>
+                        <label className="block space-y-1 sm:col-span-2">
+                          <span className="font-semibold text-slate-700">Pejabat Pembuat Komitmen (PPK)</span>
+                          <input
+                            type="text"
+                            value={apbdForm.pejabat_pembuat_komitmen}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, pejabat_pembuat_komitmen: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
+                          />
+                        </label>
+                        <label className="block space-y-1 sm:col-span-2">
+                          <span className="font-semibold text-slate-700">Alasan Perubahan (wajib min. 10 karakter untuk jejak audit)</span>
+                          <textarea
+                            rows={2}
+                            required
+                            value={apbdForm.catatan_perubahan}
+                            onChange={(e) => setApbdForm((prev) => ({ ...prev, catatan_perubahan: e.target.value }))}
+                            placeholder="Jelaskan dasar penyesuaian data APBD/kontrak..."
+                            className="w-full px-3 py-2 rounded-[6px] border border-slate-300 bg-white text-xs"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingApbd(false)}
+                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Lanjut ke konfirmasi
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="space-y-3 text-xs">
+                      <p className="text-slate-700">
+                        Pastikan perubahan data APBD berikut sudah benar. Sistem akan mencatat nama pengguna, waktu, nilai lama, dan nilai baru di jejak audit.
+                      </p>
+                      <div className="bg-white rounded-[6px] border border-slate-200 p-3 space-y-1.5 tabular-nums">
+                        <div><span className="text-slate-500">Pagu Anggaran:</span> <strong>Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}</strong> → <strong>Rp {Number(apbdForm.anggaran).toLocaleString('id-ID')}</strong></div>
+                        <div><span className="text-slate-500">Sumber Dana:</span> {selectedDinasProject.sumber_dana || '-'} → <strong>{apbdForm.sumber_dana || '-'}</strong></div>
+                        <div><span className="text-slate-500">Nomor Kontrak:</span> <span className="font-mono">{selectedDinasProject.nomor_kontrak_lpse || '-'}</span> → <strong className="font-mono">{apbdForm.nomor_kontrak_lpse || '-'}</strong></div>
+                        <div><span className="text-slate-500">Pelaksana:</span> {selectedDinasProject.kontraktor_pelaksana || '-'} → <strong>{apbdForm.kontraktor_pelaksana || '-'}</strong></div>
+                        <div><span className="text-slate-500">PPK:</span> {selectedDinasProject.pejabat_pembuat_komitmen || '-'} → <strong>{apbdForm.pejabat_pembuat_komitmen || '-'}</strong></div>
+                        <div><span className="text-slate-500">Alasan:</span> {apbdForm.catatan_perubahan}</div>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setApbdConfirmStep(false)}
+                          disabled={isSavingApbd}
+                          className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-60"
+                        >
+                          Kembali
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleConfirmSaveApbd}
+                          disabled={isSavingApbd}
+                          className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        >
+                          {isSavingApbd ? 'Menyimpan...' : 'Konfirmasi & simpan'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Bottom Action Bar */}
+              <div className="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
                   <button
                     type="button"
-                    onClick={() => handlePrintRapor(p.id)}
-                    disabled={printLoadingKey === `rapor-${p.id}`}
-                    className="px-2 py-1 rounded-lg border border-[#184C78]/30 bg-white text-[10px] font-bold text-[#184C78] hover:bg-[#EBF4FB] disabled:opacity-60 cursor-pointer flex items-center gap-1"
+                    onClick={() => handleOpenApbdEdit(selectedDinasProject)}
+                    disabled={isLockedFho}
+                    title={isLockedFho ? 'Proyek selesai (FHO) terkunci untuk audit' : 'Ubah data APBD proyek ini'}
+                    className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
-                    <Printer className="w-3 h-3" />
-                    <span>{printLoadingKey === `rapor-${p.id}` ? 'Memuat...' : 'Cetak Rapor'}</span>
+                    {isLockedFho ? 'Data APBD terkunci (FHO)' : 'Ubah data APBD'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintRapor(selectedDinasProject.id)}
+                    disabled={printLoadingKey === `rapor-${selectedDinasProject.id}`}
+                    className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
+                  >
+                    {printLoadingKey === `rapor-${selectedDinasProject.id}` ? 'Memuat...' : 'Cetak rapor'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowActionPanels((v) => !v)}
+                    className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                  >
+                    {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
                   </button>
                 </div>
               </div>
-            ))}
+            </div>
+          );
+        })() : (
+          <div className="p-4 rounded-[6px] bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            Tidak ada proyek berstatus berisiko atau terlambat yang berada di bawah tanggung jawab instansi Anda.
           </div>
-        )}
-      </div>
+        )
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#184C78]">Tindak Lanjut Eskalasi, Aduan &amp; Revisi Jadwal</span>
-        <button
-          type="button"
-          onClick={() => setShowActionPanels((v) => !v)}
-          className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-[#184C78] hover:bg-slate-100 cursor-pointer"
-        >
-          {showActionPanels ? 'Sembunyikan Panel Detail' : 'Buka Panel Eskalasi & Revisi'}
-        </button>
-      </div>
+      {/* Daftar Proyek Berisiko / Terlambat (Mode Pimpinan - Tidak Diubah) */}
+      {mode === 'pimpinan' && (delayedProjects.length === 0 ? (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+          Tidak ada proyek berstatus berisiko atau terlambat berdasarkan jadwal rencana saat ini.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {lateProjects.length > 0 && (
+            <div className="rounded-2xl bg-[#FEF2F2] p-5 sm:p-6 space-y-4">
+              <div className="text-sm font-bold text-[#B91C1C]">
+                {lateProjects.length} terlambat
+              </div>
+              <div className="space-y-4">
+                {lateProjects.map((p) => {
+                  const gap = getGap(p);
+                  const barWidth = `${Math.max(12, Math.round((gap / maxGap) * 82))}%`;
+                  const aktual = Math.round(Number(p.progres_persen || 0));
+                  const target = p.progres_rencana != null ? `${Math.round(Number(p.progres_rencana))}%` : '-';
+                  return (
+                    <div
+                      key={p.id}
+                      className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] items-center gap-2 sm:gap-5"
+                    >
+                      <div className="text-sm font-bold text-[#0F172A] truncate" title={p.nama_proyek}>
+                        {p.nama_proyek}
+                      </div>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="h-7 rounded-md bg-[#B91C1C] transition-all duration-300 shrink-0"
+                          style={{ width: barWidth }}
+                        />
+                        <span className="text-base font-extrabold text-[#B91C1C] tabular-nums shrink-0">
+                          {gap}%
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#475569] tabular-nums shrink-0 sm:text-right">
+                        {aktual}% dari {target}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {riskProjects.length > 0 && (
+            <div className="rounded-2xl bg-[#FFF9EB] p-5 sm:p-6 space-y-4">
+              <div className="text-sm font-bold text-[#8A5300]">
+                {riskProjects.length} berisiko
+              </div>
+              <div className="space-y-4">
+                {riskProjects.map((p) => {
+                  const gap = getGap(p);
+                  const barWidth = `${Math.max(12, Math.round((gap / maxGap) * 82))}%`;
+                  const aktual = Math.round(Number(p.progres_persen || 0));
+                  const target = p.progres_rencana != null ? `${Math.round(Number(p.progres_rencana))}%` : '-';
+                  return (
+                    <div
+                      key={p.id}
+                      className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] items-center gap-2 sm:gap-5"
+                    >
+                      <div className="text-sm font-bold text-[#0F172A] truncate" title={p.nama_proyek}>
+                        {p.nama_proyek}
+                      </div>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="h-7 rounded-md bg-[#8A5300] transition-all duration-300 shrink-0"
+                          style={{ width: barWidth }}
+                        />
+                        <span className="text-base font-extrabold text-[#8A5300] tabular-nums shrink-0">
+                          {gap}%
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#475569] tabular-nums shrink-0 sm:text-right">
+                        {aktual}% dari {target}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {mode === 'pimpinan' && (
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => handlePrintRapor(raporProjectId || delayedProjects[0]?.id || projects[0]?.id || 0)}
+            disabled={printLoadingKey?.startsWith('rapor-') || projects.length === 0}
+            className="px-5 py-2.5 rounded-xl border border-[#DCE0E6] bg-white text-sm font-bold text-[#0F172A] hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
+          >
+            {printLoadingKey?.startsWith('rapor-') ? 'Memuat...' : 'Cetak rapor'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowActionPanels((v) => !v)}
+            className="px-5 py-2.5 rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white text-sm font-bold cursor-pointer transition-colors"
+          >
+            {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
+          </button>
+        </div>
+      )}
 
       {/* Cetak Rapor Evaluasi Proyek (Admin Dinas/OPD & Pimpinan) */}
       {showActionPanels && (

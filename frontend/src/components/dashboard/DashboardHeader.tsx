@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Menu,
   Bell,
   ChevronRight,
   AlertTriangle,
+  LogOut,
 } from 'lucide-react';
 import type { UserProfile, NotificationItem } from '../../types';
 import { apiService } from '../../services/api';
@@ -15,7 +15,7 @@ interface DashboardHeaderProps {
   onLogout: () => void;
   onSelectProjectNotification?: (projectId: number) => void;
   onOpenAIRoute?: (projectName: string, project?: any) => void;
-  onToggleMobileSidebar: () => void;
+  onToggleMobileSidebar?: () => void;
   activeNavTitle?: string;
   unreadCount?: number;
   onOpenMapExplorer?: () => void;
@@ -23,32 +23,38 @@ interface DashboardHeaderProps {
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   currentUser,
-  onLogout: _onLogout,
+  onLogout,
   onSelectProjectNotification,
   onOpenAIRoute,
-  onToggleMobileSidebar,
+  onToggleMobileSidebar: _onToggleMobileSidebar,
   activeNavTitle = 'Dashboard Utama',
   onOpenMapExplorer: _onOpenMapExplorer,
 }) => {
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
-  // Tutup dropdown saat klik di luar area notifikasi (sembarang arah) atau tombol Escape
+  // Tutup dropdown saat klik di luar area notifikasi/profil atau tombol Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setShowNotifMenu(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+        setShowProfileMenu(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setShowNotifMenu(false);
+        setShowProfileMenu(false);
       }
     };
 
-    if (showNotifMenu) {
+    if (showNotifMenu || showProfileMenu) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('touchstart', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
@@ -59,7 +65,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showNotifMenu]);
+  }, [showNotifMenu, showProfileMenu]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -143,16 +149,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(11,18,32,0.08)] h-[72px] flex items-center px-4 sm:px-6">
       <div className="w-full flex items-center justify-between">
-        {/* Left: Mobile Sidebar Toggle + Breadcrumb */}
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={onToggleMobileSidebar}
-            className="md:hidden p-2 rounded-full text-[#525C6D] hover:bg-[#EEF2F8] transition-colors cursor-pointer"
-            title="Buka Menu Sidebar"
-          >
-            <Menu className="w-5 h-5 text-[#0B1220]" />
-          </button>
-
+        {/* Left: Logo (mobile) + Breadcrumb */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="md:hidden shrink-0">
             <CivicTrackLogo size="xs" showText={false} />
           </div>
@@ -160,7 +158,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#525C6D] hidden sm:inline">CivicTrack /</span>
-              <h1 className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight truncate max-w-[165px] sm:max-w-none">
+              <h1 className="font-heading font-extrabold text-sm sm:text-lg text-[#0B1220] leading-tight truncate max-w-[190px] sm:max-w-none">
                 {activeNavTitle}
               </h1>
             </div>
@@ -171,11 +169,14 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </div>
 
         {/* Right: Notifications, Profile & Logout */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Notification Bell with Dynamic Feed */}
             <div className="relative" ref={notifRef}>
               <button
-                onClick={() => setShowNotifMenu(!showNotifMenu)}
+                onClick={() => {
+                  setShowNotifMenu(!showNotifMenu);
+                  setShowProfileMenu(false);
+                }}
                 className="relative p-2 text-[#525C6D] hover:text-[#0B1220] hover:bg-[#EEF2F8] rounded-full transition-colors cursor-pointer"
                 title="Notifikasi Pembaruan"
               >
@@ -298,19 +299,61 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               )}
             </div>
 
-            {/* User Profile info */}
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-[#DCE0E6]">
-              <div className="w-8 h-8 rounded-full bg-[#184C78] text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                {currentUser.nama.charAt(0)}
-              </div>
-              <div className="text-left">
-                <div className="text-xs font-bold text-[#212529] leading-tight line-clamp-1 max-w-[150px]">
-                  {currentUser.nama}
+            {/* User Profile button with Logout dropdown */}
+            <div className="relative sm:pl-2 sm:border-l sm:border-[#DCE0E6]" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu((prev) => !prev);
+                  setShowNotifMenu(false);
+                }}
+                aria-label="Menu Profil"
+                aria-expanded={showProfileMenu}
+                aria-haspopup="menu"
+                className="flex items-center gap-2 p-1 rounded-full sm:rounded-xl hover:bg-[#EEF2F8] transition-colors cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#184C78] text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+                  {currentUser.nama.charAt(0)}
                 </div>
-                <div className="text-[10px] text-[#6C757D] leading-tight truncate max-w-[150px]">
-                  {currentUser.email}
+                <div className="hidden sm:block text-left">
+                  <div className="text-xs font-bold text-[#212529] leading-tight line-clamp-1 max-w-[150px]">
+                    {currentUser.nama}
+                  </div>
+                  <div className="text-[10px] text-[#6C757D] leading-tight truncate max-w-[150px]">
+                    {currentUser.email}
+                  </div>
                 </div>
-              </div>
+              </button>
+
+              {showProfileMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-fade-in"
+                >
+                  <div className="px-4 py-3 border-b border-slate-100">
+                    <div className="text-sm font-bold text-slate-900 truncate">
+                      {currentUser.nama}
+                    </div>
+                    <div className="text-xs text-slate-500 truncate mt-0.5">
+                      {currentUser.email}
+                    </div>
+                  </div>
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        onLogout();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>Keluar Akun</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

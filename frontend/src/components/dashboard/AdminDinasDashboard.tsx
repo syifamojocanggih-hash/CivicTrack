@@ -15,7 +15,6 @@ import {
   Check,
   AlertTriangle,
   Clock,
-  BarChart3,
   Key,
   ShieldCheck,
   Lock,
@@ -55,7 +54,6 @@ import {
   MOCK_DOKUMENTASI_PROYEK,
 } from '../../data/dashboardMockData';
 import { apiService } from '../../services/api';
-import { ProjectStructuredDescription } from '../ProjectStructuredDescription';
 import { MiniMapOverview } from './MiniMapOverview';
 import { DelayMonitoringPanel } from './DelayMonitoringPanel';
 import { LocationPickerMap } from '../LocationPickerMap';
@@ -71,6 +69,7 @@ import {
   broadcastProjectDeletion,
 } from '../../utils/projectConsistency';
 import { getProjectTechnicalDetails } from '../../utils/projectTechnicalData';
+import { canAdminManageProject } from '../../utils/adminOwnership';
 
 const KECAMATAN_ID_MAP: Record<string, number> = {
   'Kecamatan Sukorame': 2,
@@ -568,8 +567,6 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(sanitizedProj));
         setSelectedProjectForTimeline(sanitizedProj.id);
         setNewDocForm((prev) => ({ ...prev, proyek_id: sanitizedProj.id }));
-        setCopyFeedback(`Mode Demo Aktif: Lembar kerja "${sanitizedProj.nama_proyek}" dibuka!`);
-        setTimeout(() => setCopyFeedback(null), 3500);
         return;
       }
     } catch (err: any) {
@@ -594,8 +591,6 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(fallbackSanitized));
     setSelectedProjectForTimeline(fallbackSanitized.id);
     setNewDocForm((prev) => ({ ...prev, proyek_id: fallbackSanitized.id }));
-    setCopyFeedback(`Mode Demo Aktif: Lembar kerja "${fallbackSanitized.nama_proyek}" dibuka!`);
-    setTimeout(() => setCopyFeedback(null), 3500);
   };
 
   // Edit project state
@@ -793,7 +788,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     try {
       const saved = localStorage.getItem('civictrack_dokumentasi_proyek');
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch { }
     return MOCK_DOKUMENTASI_PROYEK;
   });
   const [isNewDocModalOpen, setIsNewDocModalOpen] = useState(false);
@@ -880,12 +875,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     setReplySuccessMessage(null);
 
     try {
-      const responder = `${currentUser.nama} (${
-        currentUser.nama_dinas ||
+      const responder = `${currentUser.nama} (${currentUser.nama_dinas ||
         (currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
           ? 'Pemerintah Kabupaten Lamongan'
           : 'Dinas PU & Penataan Ruang')
-      })`;
+        })`;
 
       const resStatus = replyStatus === 'selesai' ? 'ditanggapi' : 'diproses';
 
@@ -955,12 +949,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           prev.map((item) =>
             item.id === reportId
               ? {
-                  ...item,
-                  status: status || item.status,
-                  tanggapan_dinas: tanggapan_dinas || item.tanggapan_dinas,
-                  tanggal_tanggapan: tanggal_tanggapan || item.tanggal_tanggapan,
-                  petugas_penjawab: petugas_penjawab || item.petugas_penjawab,
-                }
+                ...item,
+                status: status || item.status,
+                tanggapan_dinas: tanggapan_dinas || item.tanggapan_dinas,
+                tanggal_tanggapan: tanggal_tanggapan || item.tanggal_tanggapan,
+                petugas_penjawab: petugas_penjawab || item.petugas_penjawab,
+              }
               : item
           )
         );
@@ -1037,7 +1031,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
             setEvaluasiList(mapped);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     loadEvaluations();
@@ -1539,8 +1533,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         calculatedProgress >= 100
           ? 'selesai'
           : projToUpdate.status === 'rencana' && cleanStatus !== 'belum_mulai'
-          ? 'berjalan'
-          : projToUpdate.status;
+            ? 'berjalan'
+            : projToUpdate.status;
 
       const updatedProj: ProyekItem = {
         ...projToUpdate,
@@ -1638,9 +1632,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       deskripsi: newDocForm.deskripsi.trim(),
       foto_url: finalFileUrl,
       tanggal_unggah: new Date().toISOString().split('T')[0],
-      diunggah_oleh: `${currentUser.nama} (${
-        currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
-      })`,
+      diunggah_oleh: `${currentUser.nama} (${currentUser.role === 'penanggung_jawab' ? 'Penanggung Jawab Proyek' : 'Admin Dinas PUPR'
+        })`,
       tipe_file: finalType,
     };
 
@@ -1651,7 +1644,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('civictrack_documentation_updated', { detail: newDoc }));
       }
-    } catch {}
+    } catch { }
 
     setIsSubmittingDoc(false);
     setIsNewDocModalOpen(false);
@@ -1684,11 +1677,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         prev.map((item) =>
           item.id === selectedEvalToVerify.id
             ? {
-                ...item,
-                status_verifikasi: verifyStatus,
-                catatan_dinas: tindakanDinasText,
-                tanggal_tindakan: new Date().toLocaleDateString('id-ID'),
-              }
+              ...item,
+              status_verifikasi: verifyStatus,
+              catatan_dinas: tindakanDinasText,
+              tanggal_tindakan: new Date().toLocaleDateString('id-ID'),
+            }
             : item
         )
       );
@@ -1696,7 +1689,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       if (onProjectUpdated) {
         apiService.getProjectDetail(selectedEvalToVerify.proyek_id).then((p) => {
           onProjectUpdated(p);
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       setSelectedEvalToVerify(null);
@@ -2035,670 +2028,665 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               {/* Scrollable Form Body */}
               <form onSubmit={handleCreateProject} className="flex flex-col flex-1 overflow-hidden min-h-0">
                 <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-              <div>
-                <label htmlFor="nama_proyek" className="block font-semibold text-[#184C78] mb-1">Nama Proyek</label>
-                <input
-                  id="nama_proyek"
-                  type="text"
-                  required
-                  placeholder="Contoh: Peningkatan Jalan Raya Arjuno KM 1–3"
-                  value={newProjectForm.nama_proyek}
-                  onChange={(e) => setNewProjectForm({ ...newProjectForm, nama_proyek: e.target.value })}
-                  className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="kategori" className="block font-semibold text-[#184C78] mb-1">Kategori Sektor</label>
-                  <select
-                    id="kategori"
-                    value={newProjectForm.kategori}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, kategori: e.target.value as any })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                  >
-                    <option value="jalan">Jalan Raya &amp; Koridor</option>
-                    <option value="jembatan">Jembatan &amp; Penghubung</option>
-                    <option value="drainase">Drainase &amp; Sanitasi</option>
-                    <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
-                    <option value="taman">Taman &amp; RTH</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="anggaran" className="block font-semibold text-[#184C78] mb-1">Pagu Anggaran (Rp)</label>
-                  <input
-                    id="anggaran"
-                    type="number"
-                    required
-                    min={10000000}
-                    step={10000000}
-                    value={newProjectForm.anggaran}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, anggaran: Number(e.target.value) })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-              </div>
-
-              {/* Periode Pelaksanaan Proyek */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="tanggal_mulai" className="block font-semibold text-[#184C78] mb-1">
-                    Tanggal Mulai Pelaksanaan
-                  </label>
-                  <input
-                    id="tanggal_mulai"
-                    type="date"
-                    required
-                    value={newProjectForm.tanggal_mulai}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, tanggal_mulai: e.target.value })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="estimasi_selesai" className="block font-semibold text-[#184C78] mb-1">
-                    Estimasi Selesai (Target Rampung)
-                  </label>
-                  <input
-                    id="estimasi_selesai"
-                    type="date"
-                    required
-                    min={newProjectForm.tanggal_mulai}
-                    value={newProjectForm.estimasi_selesai}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, estimasi_selesai: e.target.value })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-              </div>
-
-              {/* Section Pihak & Tim Penanggung Jawab Proyek (LPSE & Pelaksana Lapangan) */}
-              <div className="p-4 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-blue-50/70 border border-[#184C78]/25 rounded-2xl space-y-3.5 shadow-2xs">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 font-bold text-[#184C78] text-xs sm:text-sm">
-                    <Building2 className="w-4 h-4 text-[#184C78]" />
-                    <span>Pihak &amp; Tim Penanggung Jawab Proyek (Sesuai LPSE di Peta)</span>
-                  </div>
-                  <span className="text-[10.5px] bg-[#184C78] text-white px-2.5 py-0.5 rounded-full font-semibold shadow-2xs flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-cyan-300" />
-                    Transparansi Publik
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 leading-snug">
-                  Data penanggung jawab ini akan langsung tercantum pada kartu detail proyek di peta publik warga dan transparansi LPSE.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  {/* Instansi Pengampu / Dinas Penanggung Jawab */}
-                  <div className="sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Instansi Pengampu (Dinas Penanggung Jawab)</span>
-                      <span className="text-red-600">*</span>
-                    </label>
-                    <select
-                      value={newProjectForm.dinas_id}
-                      onChange={(e) => {
-                        const selId = Number(e.target.value);
-                        const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
-                        setNewProjectForm({
-                          ...newProjectForm,
-                          dinas_id: selId,
-                          nama_dinas: selDinas ? selDinas.nama : newProjectForm.nama_dinas,
-                        });
-                      }}
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
-                    >
-                      {DAFTAR_DINAS_LAMONGAN.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.nama}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Pejabat Pembuat Komitmen (PPK) */}
                   <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <User className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Pejabat Pembuat Komitmen (PPK)</span>
-                    </label>
+                    <label htmlFor="nama_proyek" className="block font-semibold text-[#184C78] mb-1">Nama Proyek</label>
                     <input
+                      id="nama_proyek"
                       type="text"
-                      value={newProjectForm.pejabat_pembuat_komitmen}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, pejabat_pembuat_komitmen: e.target.value })
-                      }
-                      placeholder="Contoh: Suyitno, S.T. / Dwi Prasetyo, S.T."
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  {/* Kontraktor Pelaksana */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Kontraktor Pelaksana (Rekanan Lapangan)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newProjectForm.kontraktor_pelaksana}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, kontraktor_pelaksana: e.target.value })
-                      }
-                      placeholder="Contoh: PT Surya Bhakti Persada / CV Jaya Abadi"
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  {/* Konsultan Pengawas */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Konsultan Pengawas / Supervisi</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newProjectForm.konsultan_pengawas}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, konsultan_pengawas: e.target.value })
-                      }
-                      placeholder="Contoh: CV Sinar Karya Konsultan"
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  {/* Kepala Mandor / Site Manager */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <Wrench className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Kepala Mandor / Site Manager</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newProjectForm.kepala_mandor}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, kepala_mandor: e.target.value })
-                      }
-                      placeholder="Contoh: H. Suwandi (Site Manager) & Suprapto (Mandor)"
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  {/* Nomor Kontrak LPSE */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <FileText className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Nomor Kontrak LPSE</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newProjectForm.nomor_kontrak_lpse}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, nomor_kontrak_lpse: e.target.value })
-                      }
-                      placeholder="Contoh: 602/SPK-JLN/LAM-JLN-2026-003 (SiRUP-4728195)"
-                      className="w-full p-2.5 font-mono text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  {/* Sumber Pembiayaan */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                      <DollarSign className="w-3.5 h-3.5 text-[#184C78]" />
-                      <span>Sumber Pembiayaan</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newProjectForm.sumber_dana}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, sumber_dana: e.target.value })
-                      }
-                      placeholder="Contoh: APBD Kab. Lamongan (Alokasi Khusus JAMULA)"
-                      className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Titik Lokasi Peta & Koordinat Spasial (Diposisikan di atas Skala & Cakupan Wilayah) */}
-              <div className="space-y-3">
-                <LocationPickerMap
-                  latitude={newProjectForm.latitude}
-                  longitude={newProjectForm.longitude}
-                  onChange={handleMapLocationChange}
-                  kategori={newProjectForm.kategori}
-                  wilayahName={newProjectForm.nama_wilayah}
-                  desaName={newProjectForm.nama_desa}
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="latitude" className="block font-semibold text-[#184C78] mb-1">
-                      Latitude (Lintang)
-                    </label>
-                    <input
-                      id="latitude"
-                      type="number"
-                      step="0.0001"
                       required
-                      value={newProjectForm.latitude}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value) || 0;
-                        handleMapLocationChange({ lat: val, lng: newProjectForm.longitude });
-                      }}
+                      placeholder="Contoh: Peningkatan Jalan Raya Arjuno KM 1–3"
+                      value={newProjectForm.nama_proyek}
+                      onChange={(e) => setNewProjectForm({ ...newProjectForm, nama_proyek: e.target.value })}
                       className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
                     />
                   </div>
-                  <div>
-                    <label htmlFor="longitude" className="block font-semibold text-[#184C78] mb-1">
-                      Longitude (Bujur)
-                    </label>
-                    <input
-                      id="longitude"
-                      type="number"
-                      step="0.0001"
-                      required
-                      value={newProjectForm.longitude}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value) || 0;
-                        handleMapLocationChange({ lat: newProjectForm.latitude, lng: val });
-                      }}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-                </div>
-              </div>
 
-              {/* Cakupan Skala Proyek & Lokasi Administratif Berjenjang */}
-              <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#DCE0E6] space-y-3.5">
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-[#2980B9]" />
-                      Skala &amp; Cakupan Wilayah Proyek
-                    </span>
-                    <span className="text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Sinkronisasi Otomatis dari Titik Peta
-                    </span>
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newCode = generateProjectSerialNumber(
-                          newProjectForm.nama_wilayah,
-                          newProjectForm.nama_desa,
-                          'skala_desa',
-                          projectList
-                        );
-                        setNewProjectForm({
-                          ...newProjectForm,
-                          skala_proyek: 'skala_desa',
-                          kode_proyek: newCode,
-                        });
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        newProjectForm.skala_proyek === 'skala_desa'
-                          ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                          : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-[#184C78]">Skala Desa / Kelurahan</span>
-                        <div
-                          className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                            newProjectForm.skala_proyek === 'skala_desa'
-                              ? 'border-[#184C78] bg-[#184C78]'
-                              : 'border-slate-300'
-                          }`}
-                        >
-                          {newProjectForm.skala_proyek === 'skala_desa' && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-[#6C757D] leading-tight">
-                        Fokus pada satu desa/kelurahan spesifik (Format: KEC-DES-XXX)
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newCode = generateProjectSerialNumber(
-                          newProjectForm.nama_wilayah,
-                          undefined,
-                          'skala_kecamatan',
-                          projectList
-                        );
-                        setNewProjectForm({
-                          ...newProjectForm,
-                          skala_proyek: 'skala_kecamatan',
-                          kode_proyek: newCode,
-                        });
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        newProjectForm.skala_proyek === 'skala_kecamatan'
-                          ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                          : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-[#184C78]">Skala Kecamatan (Lintas Desa)</span>
-                        <div
-                          className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                            newProjectForm.skala_proyek === 'skala_kecamatan'
-                              ? 'border-[#184C78] bg-[#184C78]'
-                              : 'border-slate-300'
-                          }`}
-                        >
-                          {newProjectForm.skala_proyek === 'skala_kecamatan' && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-[#6C757D] leading-tight">
-                        Infrastruktur koridor/lintas desa se-kecamatan (Format: KEC-XXX)
-                      </p>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Pilihan Kecamatan */}
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">
-                      Kecamatan
-                    </label>
-                    <select
-                      value={newProjectForm.nama_wilayah}
-                      onChange={(e) => {
-                        const selName = e.target.value;
-                        const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === selName);
-                        const newLat = matched ? matched.koordinatPusat[0] : newProjectForm.latitude;
-                        const newLng = matched ? matched.koordinatPusat[1] : newProjectForm.longitude;
-                        const newCode = newProjectForm.skala_proyek === 'skala_kecamatan'
-                          ? generateProjectSerialNumber(selName, undefined, 'skala_kecamatan', projectList)
-                          : generateProjectSerialNumber(selName, newProjectForm.nama_desa, 'skala_desa', projectList);
-                        setNewProjectForm({
-                          ...newProjectForm,
-                          nama_wilayah: selName,
-                          latitude: newLat,
-                          longitude: newLng,
-                          kode_proyek: newCode,
-                        });
-                      }}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                    >
-                      {WILAYAH_DATA.kecamatanList.map((k) => (
-                        <option key={k.nama} value={k.nama}>
-                          {k.nama}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Pilihan Desa / Kelurahan */}
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">
-                      Desa / Kelurahan
-                    </label>
-                    {newProjectForm.skala_proyek === 'skala_desa' ? (
-                      <select
-                        value={newProjectForm.desa_id || (desaOptions[0]?.id ?? '')}
-                        disabled={isLoadingDesa}
-                        onChange={(e) => {
-                          const selId = Number(e.target.value);
-                          const selDesa = desaOptions.find((d) => d.id === selId);
-                          const selName = selDesa ? selDesa.nama_wilayah : 'Kelurahan';
-
-                          // Cari titik koordinat spasial desa tersebut agar peta otomatis bergeser
-                          const desaCoords =
-                            findCoordinatesByDesa(selId, newProjectForm.nama_wilayah) ||
-                            findCoordinatesByDesa(selName, newProjectForm.nama_wilayah);
-
-                          const newLat = desaCoords ? desaCoords[0] : newProjectForm.latitude;
-                          const newLng = desaCoords ? desaCoords[1] : newProjectForm.longitude;
-
-                          const newCode = generateProjectSerialNumber(
-                            newProjectForm.nama_wilayah,
-                            selName,
-                            'skala_desa',
-                            projectList
-                          );
-                          setNewProjectForm({
-                            ...newProjectForm,
-                            desa_id: selId,
-                            nama_desa: selName,
-                            latitude: newLat,
-                            longitude: newLng,
-                            kode_proyek: newCode,
-                          });
-                        }}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] disabled:bg-slate-100"
-                      >
-                        {isLoadingDesa ? (
-                          <option value="">Memuat daftar desa...</option>
-                        ) : desaOptions.length > 0 ? (
-                          desaOptions.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.nama_wilayah}
-                            </option>
-                          ))
-                        ) : (
-                          <option value="">Pusat Kecamatan / Ibu Kota</option>
-                        )}
-                      </select>
-                    ) : (
-                      <div className="p-2.5 bg-slate-100 border border-[#DCE0E6] rounded-lg text-slate-500 italic text-xs flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>Cakupan Lintas Wilayah Kecamatan</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Box Kredensial Akses & Nomor Seri Proyek */}
-              <div className="p-4 bg-gradient-to-br from-[#F5F9FD] to-[#EDF5FC] rounded-2xl border border-[#BDD7EE] space-y-3">
-                <div className="flex items-center justify-between border-b border-[#D4E4F5] pb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-[#184C78] text-white rounded-lg shadow-xs">
-                      <Key className="w-3.5 h-3.5" />
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <h4 className="font-heading font-bold text-xs text-[#184C78]">
-                        Nomor Seri Registrasi &amp; Kunci Akses Khusus
-                      </h4>
-                      <p className="text-[10px] text-[#6C757D]">
-                        Kredensial resmi yang dibagikan pimpinan ke penanggung jawab proyek
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full border border-[#BDD7EE]">
-                    Otomatisasi Sistem
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Nomor Seri / Kode Proyek */}
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
-                      <span>Kode Seri Proyek</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const refreshed = generateProjectSerialNumber(
-                            newProjectForm.nama_wilayah,
-                            newProjectForm.skala_proyek === 'skala_desa' ? newProjectForm.nama_desa : undefined,
-                            newProjectForm.skala_proyek,
-                            projectList
-                          );
-                          setNewProjectForm({ ...newProjectForm, kode_proyek: refreshed });
-                        }}
-                        className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                        title="Perbarui kode nomor seri secara otomatis"
+                      <label htmlFor="kategori" className="block font-semibold text-[#184C78] mb-1">Kategori Sektor</label>
+                      <select
+                        id="kategori"
+                        value={newProjectForm.kategori}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, kategori: e.target.value as any })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
                       >
-                        <RefreshCw className="w-3 h-3" />
-                        <span>Generate Ulang</span>
-                      </button>
-                    </label>
-                    <div className="relative">
+                        <option value="jalan">Jalan Raya &amp; Koridor</option>
+                        <option value="jembatan">Jembatan &amp; Penghubung</option>
+                        <option value="drainase">Drainase &amp; Sanitasi</option>
+                        <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
+                        <option value="taman">Taman &amp; RTH</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="anggaran" className="block font-semibold text-[#184C78] mb-1">Pagu Anggaran (Rp)</label>
                       <input
-                        type="text"
+                        id="anggaran"
+                        type="number"
                         required
-                        value={newProjectForm.kode_proyek}
-                        onChange={(e) =>
-                          setNewProjectForm({ ...newProjectForm, kode_proyek: e.target.value.toUpperCase() })
-                        }
-                        placeholder="Contoh: LMG-JTS-001"
-                        className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-[#184C78] focus:ring-1 focus:ring-[#184C78]"
+                        min={10000000}
+                        step={10000000}
+                        value={newProjectForm.anggaran}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, anggaran: Number(e.target.value) })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
                       />
                     </div>
-                    <p className="text-[10px] text-[#6C757D] mt-1">
-                      Menyesuaikan kode kecamatan &amp; desa: {newProjectForm.kode_proyek || '-'}
-                    </p>
                   </div>
 
-                  {/* Password / Kunci Akses Khusus */}
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
-                      <span>Password / Kunci Akses Khusus</span>
-                      <div className="flex items-center gap-2">
+                  {/* Periode Pelaksanaan Proyek */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="tanggal_mulai" className="block font-semibold text-[#184C78] mb-1">
+                        Tanggal Mulai Pelaksanaan
+                      </label>
+                      <input
+                        id="tanggal_mulai"
+                        type="date"
+                        required
+                        value={newProjectForm.tanggal_mulai}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, tanggal_mulai: e.target.value })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="estimasi_selesai" className="block font-semibold text-[#184C78] mb-1">
+                        Estimasi Selesai (Target Rampung)
+                      </label>
+                      <input
+                        id="estimasi_selesai"
+                        type="date"
+                        required
+                        min={newProjectForm.tanggal_mulai}
+                        value={newProjectForm.estimasi_selesai}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, estimasi_selesai: e.target.value })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Section Pihak & Tim Penanggung Jawab Proyek (LPSE & Pelaksana Lapangan) */}
+                  <div className="p-4 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-blue-50/70 border border-[#184C78]/25 rounded-2xl space-y-3.5 shadow-2xs">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2 font-bold text-[#184C78] text-xs sm:text-sm">
+                        <Building2 className="w-4 h-4 text-[#184C78]" />
+                        <span>Pihak &amp; Tim Penanggung Jawab Proyek (Sesuai LPSE di Peta)</span>
+                      </div>
+                      <span className="text-[10.5px] bg-[#184C78] text-white px-2.5 py-0.5 rounded-full font-semibold shadow-2xs flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3 text-cyan-300" />
+                        Transparansi Publik
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-snug">
+                      Data penanggung jawab ini akan langsung tercantum pada kartu detail proyek di peta publik warga dan transparansi LPSE.
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {/* Instansi Pengampu / Dinas Penanggung Jawab */}
+                      <div className="sm:col-span-2">
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Instansi Pengampu (Dinas Penanggung Jawab)</span>
+                          <span className="text-red-600">*</span>
+                        </label>
+                        <select
+                          value={newProjectForm.dinas_id}
+                          onChange={(e) => {
+                            const selId = Number(e.target.value);
+                            const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
+                            setNewProjectForm({
+                              ...newProjectForm,
+                              dinas_id: selId,
+                              nama_dinas: selDinas ? selDinas.nama : newProjectForm.nama_dinas,
+                            });
+                          }}
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
+                        >
+                          {DAFTAR_DINAS_LAMONGAN.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.nama}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Pejabat Pembuat Komitmen (PPK) */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <User className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Pejabat Pembuat Komitmen (PPK)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.pejabat_pembuat_komitmen}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, pejabat_pembuat_komitmen: e.target.value })
+                          }
+                          placeholder="Contoh: Suyitno, S.T. / Dwi Prasetyo, S.T."
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+
+                      {/* Kontraktor Pelaksana */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Kontraktor Pelaksana (Rekanan Lapangan)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.kontraktor_pelaksana}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, kontraktor_pelaksana: e.target.value })
+                          }
+                          placeholder="Contoh: PT Surya Bhakti Persada / CV Jaya Abadi"
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+
+                      {/* Konsultan Pengawas */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Konsultan Pengawas / Supervisi</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.konsultan_pengawas}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, konsultan_pengawas: e.target.value })
+                          }
+                          placeholder="Contoh: CV Sinar Karya Konsultan"
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+
+                      {/* Kepala Mandor / Site Manager */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <Wrench className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Kepala Mandor / Site Manager</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.kepala_mandor}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, kepala_mandor: e.target.value })
+                          }
+                          placeholder="Contoh: H. Suwandi (Site Manager) & Suprapto (Mandor)"
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+
+                      {/* Nomor Kontrak LPSE */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <FileText className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Nomor Kontrak LPSE</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.nomor_kontrak_lpse}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, nomor_kontrak_lpse: e.target.value })
+                          }
+                          placeholder="Contoh: 602/SPK-JLN/LAM-JLN-2026-003 (SiRUP-4728195)"
+                          className="w-full p-2.5 font-mono text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+
+                      {/* Sumber Pembiayaan */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
+                          <DollarSign className="w-3.5 h-3.5 text-[#184C78]" />
+                          <span>Sumber Pembiayaan</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newProjectForm.sumber_dana}
+                          onChange={(e) =>
+                            setNewProjectForm({ ...newProjectForm, sumber_dana: e.target.value })
+                          }
+                          placeholder="Contoh: APBD Kab. Lamongan (Alokasi Khusus JAMULA)"
+                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Titik Lokasi Peta & Koordinat Spasial (Diposisikan di atas Skala & Cakupan Wilayah) */}
+                  <div className="space-y-3">
+                    <LocationPickerMap
+                      latitude={newProjectForm.latitude}
+                      longitude={newProjectForm.longitude}
+                      onChange={handleMapLocationChange}
+                      kategori={newProjectForm.kategori}
+                      wilayahName={newProjectForm.nama_wilayah}
+                      desaName={newProjectForm.nama_desa}
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="latitude" className="block font-semibold text-[#184C78] mb-1">
+                          Latitude (Lintang)
+                        </label>
+                        <input
+                          id="latitude"
+                          type="number"
+                          step="0.0001"
+                          required
+                          value={newProjectForm.latitude}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value) || 0;
+                            handleMapLocationChange({ lat: val, lng: newProjectForm.longitude });
+                          }}
+                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="longitude" className="block font-semibold text-[#184C78] mb-1">
+                          Longitude (Bujur)
+                        </label>
+                        <input
+                          id="longitude"
+                          type="number"
+                          step="0.0001"
+                          required
+                          value={newProjectForm.longitude}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value) || 0;
+                            handleMapLocationChange({ lat: newProjectForm.latitude, lng: val });
+                          }}
+                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cakupan Skala Proyek & Lokasi Administratif Berjenjang */}
+                  <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#DCE0E6] space-y-3.5">
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1.5 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <Layers className="w-4 h-4 text-[#2980B9]" />
+                          Skala &amp; Cakupan Wilayah Proyek
+                        </span>
+                        <span className="text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Sinkronisasi Otomatis dari Titik Peta
+                        </span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button
                           type="button"
                           onClick={() => {
-                            const newPin = generateRandomAccessKey();
-                            setNewProjectForm({ ...newProjectForm, kode_akses: newPin });
+                            const newCode = generateProjectSerialNumber(
+                              newProjectForm.nama_wilayah,
+                              newProjectForm.nama_desa,
+                              'skala_desa',
+                              projectList
+                            );
+                            setNewProjectForm({
+                              ...newProjectForm,
+                              skala_proyek: 'skala_desa',
+                              kode_proyek: newCode,
+                            });
                           }}
-                          className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                          title="Buat PIN acak baru"
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_desa'
+                              ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
+                              : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                            }`}
                         >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Acak PIN</span>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-bold text-xs text-[#184C78]">Skala Desa / Kelurahan</span>
+                            <div
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_desa'
+                                  ? 'border-[#184C78] bg-[#184C78]'
+                                  : 'border-slate-300'
+                                }`}
+                            >
+                              {newProjectForm.skala_proyek === 'skala_desa' && (
+                                <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-[#6C757D] leading-tight">
+                            Fokus pada satu desa/kelurahan spesifik (Format: KEC-DES-XXX)
+                          </p>
                         </button>
+
                         <button
                           type="button"
-                          onClick={() => handleCopyText(newProjectForm.kode_akses, 'Kunci Akses Form')}
-                          className="text-[10.5px] text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                          title="Salin Kunci Akses"
+                          onClick={() => {
+                            const newCode = generateProjectSerialNumber(
+                              newProjectForm.nama_wilayah,
+                              undefined,
+                              'skala_kecamatan',
+                              projectList
+                            );
+                            setNewProjectForm({
+                              ...newProjectForm,
+                              skala_proyek: 'skala_kecamatan',
+                              kode_proyek: newCode,
+                            });
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_kecamatan'
+                              ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
+                              : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                            }`}
                         >
-                          {copyFeedback === 'Kunci Akses Form' ? (
-                            <>
-                              <CheckCheck className="w-3 h-3 text-emerald-600" />
-                              <span className="text-emerald-700 font-bold">Disalin!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              <span>Salin</span>
-                            </>
-                          )}
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-bold text-xs text-[#184C78]">Skala Kecamatan (Lintas Desa)</span>
+                            <div
+                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_kecamatan'
+                                  ? 'border-[#184C78] bg-[#184C78]'
+                                  : 'border-slate-300'
+                                }`}
+                            >
+                              {newProjectForm.skala_proyek === 'skala_kecamatan' && (
+                                <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-[#6C757D] leading-tight">
+                            Infrastruktur koridor/lintas desa se-kecamatan (Format: KEC-XXX)
+                          </p>
                         </button>
                       </div>
-                    </label>
-                    <div className="relative">
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* Pilihan Kecamatan */}
+                      <div>
+                        <label className="block font-semibold text-[#184C78] mb-1">
+                          Kecamatan
+                        </label>
+                        <select
+                          value={newProjectForm.nama_wilayah}
+                          onChange={(e) => {
+                            const selName = e.target.value;
+                            const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === selName);
+                            const newLat = matched ? matched.koordinatPusat[0] : newProjectForm.latitude;
+                            const newLng = matched ? matched.koordinatPusat[1] : newProjectForm.longitude;
+                            const newCode = newProjectForm.skala_proyek === 'skala_kecamatan'
+                              ? generateProjectSerialNumber(selName, undefined, 'skala_kecamatan', projectList)
+                              : generateProjectSerialNumber(selName, newProjectForm.nama_desa, 'skala_desa', projectList);
+                            setNewProjectForm({
+                              ...newProjectForm,
+                              nama_wilayah: selName,
+                              latitude: newLat,
+                              longitude: newLng,
+                              kode_proyek: newCode,
+                            });
+                          }}
+                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                        >
+                          {WILAYAH_DATA.kecamatanList.map((k) => (
+                            <option key={k.nama} value={k.nama}>
+                              {k.nama}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Pilihan Desa / Kelurahan */}
+                      <div>
+                        <label className="block font-semibold text-[#184C78] mb-1">
+                          Desa / Kelurahan
+                        </label>
+                        {newProjectForm.skala_proyek === 'skala_desa' ? (
+                          <select
+                            value={newProjectForm.desa_id || (desaOptions[0]?.id ?? '')}
+                            disabled={isLoadingDesa}
+                            onChange={(e) => {
+                              const selId = Number(e.target.value);
+                              const selDesa = desaOptions.find((d) => d.id === selId);
+                              const selName = selDesa ? selDesa.nama_wilayah : 'Kelurahan';
+
+                              // Cari titik koordinat spasial desa tersebut agar peta otomatis bergeser
+                              const desaCoords =
+                                findCoordinatesByDesa(selId, newProjectForm.nama_wilayah) ||
+                                findCoordinatesByDesa(selName, newProjectForm.nama_wilayah);
+
+                              const newLat = desaCoords ? desaCoords[0] : newProjectForm.latitude;
+                              const newLng = desaCoords ? desaCoords[1] : newProjectForm.longitude;
+
+                              const newCode = generateProjectSerialNumber(
+                                newProjectForm.nama_wilayah,
+                                selName,
+                                'skala_desa',
+                                projectList
+                              );
+                              setNewProjectForm({
+                                ...newProjectForm,
+                                desa_id: selId,
+                                nama_desa: selName,
+                                latitude: newLat,
+                                longitude: newLng,
+                                kode_proyek: newCode,
+                              });
+                            }}
+                            className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] disabled:bg-slate-100"
+                          >
+                            {isLoadingDesa ? (
+                              <option value="">Memuat daftar desa...</option>
+                            ) : desaOptions.length > 0 ? (
+                              desaOptions.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.nama_wilayah}
+                                </option>
+                              ))
+                            ) : (
+                              <option value="">Pusat Kecamatan / Ibu Kota</option>
+                            )}
+                          </select>
+                        ) : (
+                          <div className="p-2.5 bg-slate-100 border border-[#DCE0E6] rounded-lg text-slate-500 italic text-xs flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>Cakupan Lintas Wilayah Kecamatan</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Box Kredensial Akses & Nomor Seri Proyek */}
+                  <div className="p-4 bg-gradient-to-br from-[#F5F9FD] to-[#EDF5FC] rounded-2xl border border-[#BDD7EE] space-y-3">
+                    <div className="flex items-center justify-between border-b border-[#D4E4F5] pb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 bg-[#184C78] text-white rounded-lg shadow-xs">
+                          <Key className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <h4 className="font-heading font-bold text-xs text-[#184C78]">
+                            Nomor Seri Registrasi &amp; Kunci Akses Khusus
+                          </h4>
+                          <p className="text-[10px] text-[#6C757D]">
+                            Kredensial resmi yang dibagikan pimpinan ke penanggung jawab proyek
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full border border-[#BDD7EE]">
+                        Otomatisasi Sistem
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* Nomor Seri / Kode Proyek */}
+                      <div>
+                        <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
+                          <span>Kode Seri Proyek</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const refreshed = generateProjectSerialNumber(
+                                newProjectForm.nama_wilayah,
+                                newProjectForm.skala_proyek === 'skala_desa' ? newProjectForm.nama_desa : undefined,
+                                newProjectForm.skala_proyek,
+                                projectList
+                              );
+                              setNewProjectForm({ ...newProjectForm, kode_proyek: refreshed });
+                            }}
+                            className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
+                            title="Perbarui kode nomor seri secara otomatis"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Generate Ulang</span>
+                          </button>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            required
+                            value={newProjectForm.kode_proyek}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, kode_proyek: e.target.value.toUpperCase() })
+                            }
+                            placeholder="Contoh: LMG-JTS-001"
+                            className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-[#184C78] focus:ring-1 focus:ring-[#184C78]"
+                          />
+                        </div>
+                        <p className="text-[10px] text-[#6C757D] mt-1">
+                          Menyesuaikan kode kecamatan &amp; desa: {newProjectForm.kode_proyek || '-'}
+                        </p>
+                      </div>
+
+                      {/* Password / Kunci Akses Khusus */}
+                      <div>
+                        <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
+                          <span>Password / Kunci Akses Khusus</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newPin = generateRandomAccessKey();
+                                setNewProjectForm({ ...newProjectForm, kode_akses: newPin });
+                              }}
+                              className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
+                              title="Buat PIN acak baru"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>Acak PIN</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(newProjectForm.kode_akses, 'Kunci Akses Form')}
+                              className="text-[10.5px] text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer font-normal"
+                              title="Salin Kunci Akses"
+                            >
+                              {copyFeedback === 'Kunci Akses Form' ? (
+                                <>
+                                  <CheckCheck className="w-3 h-3 text-emerald-600" />
+                                  <span className="text-emerald-700 font-bold">Disalin!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Salin</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            required
+                            value={newProjectForm.kode_akses}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, kode_akses: e.target.value })
+                            }
+                            placeholder="Contoh: PJ-17409"
+                            className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-emerald-800 bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                          />
+                        </div>
+                        <p className="text-[10px] text-[#6C757D] mt-1">
+                          Berikan password ini kepada mandor/kontraktor penanggung jawab
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="deskripsi" className="block font-semibold text-[#184C78] mb-1">Uraian / Deskripsi Pekerjaan</label>
+                    <textarea
+                      id="deskripsi"
+                      rows={3}
+                      required
+                      placeholder="Jelaskan ruang lingkup pengerjaan konstruksi..."
+                      value={newProjectForm.deskripsi}
+                      onChange={(e) => setNewProjectForm({ ...newProjectForm, deskripsi: e.target.value })}
+                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Status Pekerjaan</label>
+                      <select
+                        value={newProjectForm.status}
+                        onChange={(e) => {
+                          const newStatus = e.target.value as any;
+                          setNewProjectForm({
+                            ...newProjectForm,
+                            status: newStatus,
+                            progres_persen: newStatus === 'rencana' ? 0 : newProjectForm.progres_persen,
+                          });
+                        }}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                      >
+                        <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
+                        <option value="berjalan">Sedang Berjalan</option>
+                        <option value="selesai">Selesai</option>
+                        <option value="ditangguhkan">Ditangguhkan</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Progres Awal (%)</label>
                       <input
-                        type="text"
-                        required
-                        value={newProjectForm.kode_akses}
-                        onChange={(e) =>
-                          setNewProjectForm({ ...newProjectForm, kode_akses: e.target.value })
-                        }
-                        placeholder="Contoh: PJ-17409"
-                        className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-emerald-800 bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={newProjectForm.progres_persen}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, progres_persen: Number(e.target.value) })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
                       />
                     </div>
-                    <p className="text-[10px] text-[#6C757D] mt-1">
-                      Berikan password ini kepada mandor/kontraktor penanggung jawab
-                    </p>
                   </div>
-                </div>
-              </div>
 
-              <div>
-                <label htmlFor="deskripsi" className="block font-semibold text-[#184C78] mb-1">Uraian / Deskripsi Pekerjaan</label>
-                <textarea
-                  id="deskripsi"
-                  rows={3}
-                  required
-                  placeholder="Jelaskan ruang lingkup pengerjaan konstruksi..."
-                  value={newProjectForm.deskripsi}
-                  onChange={(e) => setNewProjectForm({ ...newProjectForm, deskripsi: e.target.value })}
-                  className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Status Pekerjaan</label>
-                  <select
-                    value={newProjectForm.status}
-                    onChange={(e) => {
-                      const newStatus = e.target.value as any;
-                      setNewProjectForm({
-                        ...newProjectForm,
-                        status: newStatus,
-                        progres_persen: newStatus === 'rencana' ? 0 : newProjectForm.progres_persen,
-                      });
-                    }}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                  >
-                    <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
-                    <option value="berjalan">Sedang Berjalan</option>
-                    <option value="selesai">Selesai</option>
-                    <option value="ditangguhkan">Ditangguhkan</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Progres Awal (%)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={newProjectForm.progres_persen}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, progres_persen: Number(e.target.value) })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-              </div>
-
-              {/* Toggle Publikasikan ke Publik */}
-              <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl flex items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#184C78]" />
-                    <span className="font-semibold text-slate-800 text-xs">Publikasikan ke Publik</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      newProjectForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                    }`}>
-                      {newProjectForm.is_published ? 'Publik' : 'Draft Internal'}
-                    </span>
+                  {/* Toggle Publikasikan ke Publik */}
+                  <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl flex items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <Globe className="w-4 h-4 text-[#184C78]" />
+                        <span className="font-semibold text-slate-800 text-xs">Publikasikan ke Publik</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${newProjectForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          }`}>
+                          {newProjectForm.is_published ? 'Publik' : 'Draft Internal'}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-slate-500 leading-snug">
+                        {newProjectForm.is_published
+                          ? 'Proyek akan tampil di peta publik warga dan memicu sistem notifikasi early-warning.'
+                          : 'Proyek tersimpan sebagai draft rahasia internal dinas, tidak memicu notifikasi massal ke warga.'}
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={newProjectForm.is_published}
+                        onChange={(e) => setNewProjectForm({ ...newProjectForm, is_published: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#184C78]"></div>
+                    </label>
                   </div>
-                  <p className="text-[10.5px] text-slate-500 leading-snug">
-                    {newProjectForm.is_published
-                      ? 'Proyek akan tampil di peta publik warga dan memicu sistem notifikasi early-warning.'
-                      : 'Proyek tersimpan sebagai draft rahasia internal dinas, tidak memicu notifikasi massal ke warga.'}
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={newProjectForm.is_published}
-                    onChange={(e) => setNewProjectForm({ ...newProjectForm, is_published: e.target.checked })}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#184C78]"></div>
-                </label>
-              </div>
 
-              {createProjError && (
-                <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
-                  <p className="font-semibold">{createProjError}</p>
-                </div>
-              )}
+                  {createProjError && (
+                    <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
+                      <p className="font-semibold">{createProjError}</p>
+                    </div>
+                  )}
 
                 </div>
 
@@ -2873,7 +2861,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           Transparansi LPSE
                         </span>
                       </div>
-                      
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                         <div className="sm:col-span-2">
                           <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
@@ -2892,9 +2880,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                 nama_dinas: selDinas ? selDinas.nama : editForm.nama_dinas,
                               });
                             }}
-                            className={`w-full p-2 text-xs border rounded-lg outline-none font-medium ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none font-medium ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           >
                             {DAFTAR_DINAS_LAMONGAN.map((d) => (
                               <option key={d.id} value={d.id}>
@@ -2915,9 +2902,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.pejabat_pembuat_komitmen}
                             onChange={(e) => setEditForm({ ...editForm, pejabat_pembuat_komitmen: e.target.value })}
                             placeholder="Contoh: Dwi Prasetyo, S.T. (Dinas PRKPCK)"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
 
@@ -2932,9 +2918,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.kontraktor_pelaksana}
                             onChange={(e) => setEditForm({ ...editForm, kontraktor_pelaksana: e.target.value })}
                             placeholder="Contoh: CV Jaya Abadi Konstruksi"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
 
@@ -2949,9 +2934,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.konsultan_pengawas}
                             onChange={(e) => setEditForm({ ...editForm, konsultan_pengawas: e.target.value })}
                             placeholder="Contoh: CV Multi Rekayasa Graha"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
 
@@ -2966,9 +2950,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.kepala_mandor}
                             onChange={(e) => setEditForm({ ...editForm, kepala_mandor: e.target.value })}
                             placeholder="Contoh: Budi Hermawan & Suharno"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
 
@@ -2983,9 +2966,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.nomor_kontrak_lpse}
                             onChange={(e) => setEditForm({ ...editForm, nomor_kontrak_lpse: e.target.value })}
                             placeholder="Contoh: 640/SPK-DRA/LAM-DRA-2026-004 (SiRUP-6502849)"
-                            className={`w-full p-2 font-mono text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 font-mono text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
 
@@ -3000,9 +2982,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             value={editForm.sumber_dana}
                             onChange={(e) => setEditForm({ ...editForm, sumber_dana: e.target.value })}
                             placeholder="Contoh: APBD Kab. Lamongan (Drainase Perkotaan)"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${
-                              isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
+                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                              }`}
                           />
                         </div>
                       </div>
@@ -3020,11 +3001,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                         disabled={isProjectCompleted}
                         value={editForm.nama_proyek}
                         onChange={(e) => setEditForm({ ...editForm, nama_proyek: e.target.value })}
-                        className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                          isProjectCompleted
+                        className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                             ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
                             : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                        }`}
+                          }`}
                       />
                     </div>
 
@@ -3038,11 +3018,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           disabled={isProjectCompleted}
                           value={editForm.kategori}
                           onChange={(e) => setEditForm({ ...editForm, kategori: e.target.value as ProyekKategori })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                               : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         >
                           <option value="jalan">Jalan Raya &amp; Koridor</option>
                           <option value="jembatan">Jembatan &amp; Penghubung</option>
@@ -3064,11 +3043,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           disabled={isProjectCompleted}
                           value={editForm.anggaran}
                           onChange={(e) => setEditForm({ ...editForm, anggaran: Number(e.target.value) })}
-                          className={`w-full p-2.5 border rounded-lg font-mono outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg font-mono outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
                               : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         />
                       </div>
                     </div>
@@ -3085,11 +3063,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           disabled={isProjectCompleted}
                           value={editForm.tanggal_mulai}
                           onChange={(e) => setEditForm({ ...editForm, tanggal_mulai: e.target.value })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
                               : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         />
                       </div>
 
@@ -3104,11 +3081,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           disabled={isProjectCompleted}
                           value={editForm.estimasi_selesai}
                           onChange={(e) => setEditForm({ ...editForm, estimasi_selesai: e.target.value })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
                               : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         />
                       </div>
                     </div>
@@ -3130,11 +3106,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           disabled={isProjectCompleted}
                           value={editForm.progres_persen}
                           onChange={(e) => setEditForm({ ...editForm, progres_persen: Number(e.target.value) })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
                               : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         />
                       </div>
 
@@ -3152,11 +3127,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               progres_persen: newStatus === 'rencana' ? 0 : editForm.progres_persen,
                             });
                           }}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${
-                            isProjectCompleted
+                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
                               ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                               : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
+                            }`}
                         >
                           <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
                           <option value="berjalan">Sedang Berjalan</option>
@@ -3285,9 +3259,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                         <div className="flex items-center gap-2">
                           <Globe className="w-4 h-4 text-[#184C78]" />
                           <span className="font-semibold text-slate-800 text-xs">Publikasikan ke Publik</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            editForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${editForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
                             {editForm.is_published ? 'Publik' : 'Draft Internal'}
                           </span>
                         </div>
@@ -3335,9 +3308,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                       <button
                         type="submit"
                         disabled={isSubmittingEdit || isProjectCompleted}
-                        className={`w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5 ${
-                          isProjectCompleted ? '!bg-slate-300 !border-slate-300 !text-slate-500 cursor-not-allowed' : ''
-                        }`}
+                        className={`w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5 ${isProjectCompleted ? '!bg-slate-300 !border-slate-300 !text-slate-500 cursor-not-allowed' : ''
+                          }`}
                         title={isProjectCompleted ? 'Data proyek selesai dikunci demi integritas audit' : 'Simpan Perubahan'}
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -3465,75 +3437,75 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               {/* Scrollable Form Body */}
               <form onSubmit={handleAddTimelineStage} className="flex flex-col flex-1 overflow-hidden min-h-0">
                 <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-              <div>
-                <label className="block font-semibold text-[#184C78] mb-1">Nama Tahapan</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Pengecoran Abutmen Jembatan"
-                  value={newStageForm.nama_tahap}
-                  onChange={(e) => setNewStageForm({ ...newStageForm, nama_tahap: e.target.value })}
-                  className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                />
-              </div>
+                  <div>
+                    <label className="block font-semibold text-[#184C78] mb-1">Nama Tahapan</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Pengecoran Abutmen Jembatan"
+                      value={newStageForm.nama_tahap}
+                      onChange={(e) => setNewStageForm({ ...newStageForm, nama_tahap: e.target.value })}
+                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                    />
+                  </div>
 
-              <div>
-                <label className="block font-semibold text-[#184C78] mb-1">Uraian Teknis</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={newStageForm.deskripsi}
-                  onChange={(e) => setNewStageForm({ ...newStageForm, deskripsi: e.target.value })}
-                  className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                />
-              </div>
+                  <div>
+                    <label className="block font-semibold text-[#184C78] mb-1">Uraian Teknis</label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={newStageForm.deskripsi}
+                      onChange={(e) => setNewStageForm({ ...newStageForm, deskripsi: e.target.value })}
+                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Target Mulai</label>
-                  <input
-                    type="date"
-                    value={newStageForm.target_mulai}
-                    onChange={(e) => setNewStageForm({ ...newStageForm, target_mulai: e.target.value })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Target Selesai</label>
-                  <input
-                    type="date"
-                    value={newStageForm.target_selesai}
-                    onChange={(e) => setNewStageForm({ ...newStageForm, target_selesai: e.target.value })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Target Mulai</label>
+                      <input
+                        type="date"
+                        value={newStageForm.target_mulai}
+                        onChange={(e) => setNewStageForm({ ...newStageForm, target_mulai: e.target.value })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Target Selesai</label>
+                      <input
+                        type="date"
+                        value={newStageForm.target_selesai}
+                        onChange={(e) => setNewStageForm({ ...newStageForm, target_selesai: e.target.value })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none"
+                      />
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Status Pengerjaan</label>
-                  <select
-                    value={newStageForm.status}
-                    onChange={(e) => setNewStageForm({ ...newStageForm, status: e.target.value as any })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                  >
-                    <option value="belum_mulai">Belum Mulai (Rencana)</option>
-                    <option value="sedang_berjalan">Sedang Berjalan</option>
-                    <option value="selesai">Selesai</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-[#184C78] mb-1">Target Capaian Progres (%)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={newStageForm.persentase_bobot}
-                    onChange={(e) => setNewStageForm({ ...newStageForm, persentase_bobot: Number(e.target.value) })}
-                    className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Status Pengerjaan</label>
+                      <select
+                        value={newStageForm.status}
+                        onChange={(e) => setNewStageForm({ ...newStageForm, status: e.target.value as any })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                      >
+                        <option value="belum_mulai">Belum Mulai (Rencana)</option>
+                        <option value="sedang_berjalan">Sedang Berjalan</option>
+                        <option value="selesai">Selesai</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#184C78] mb-1">Target Capaian Progres (%)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={newStageForm.persentase_bobot}
+                        onChange={(e) => setNewStageForm({ ...newStageForm, persentase_bobot: Number(e.target.value) })}
+                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      />
+                    </div>
+                  </div>
 
                 </div>
 
@@ -3819,11 +3791,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           setDocUploadMode('file');
                           setDocFileError(null);
                         }}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                          docUploadMode === 'file'
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'file'
                             ? 'bg-[#184C78] text-white shadow-xs'
                             : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
-                        }`}
+                          }`}
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>Penyimpanan Perangkat</span>
@@ -3834,11 +3805,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           setDocUploadMode('url');
                           setDocFileError(null);
                         }}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                          docUploadMode === 'url'
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'url'
                             ? 'bg-[#184C78] text-white shadow-xs'
                             : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
-                        }`}
+                          }`}
                       >
                         <Globe className="w-3.5 h-3.5" />
                         <span>Tautan / URL Web</span>
@@ -3874,11 +3844,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             if (file) handleDocFileSelect(file);
                           }}
                           onClick={() => docFileInputRef.current?.click()}
-                          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
-                            isDocDragging
+                          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${isDocDragging
                               ? 'border-[#2980B9] bg-[#EBF4FB]'
                               : 'border-[#BDD7EE] bg-[#F8FAFC] hover:border-[#2980B9] hover:bg-[#F0F7FD]'
-                          }`}
+                            }`}
                         >
                           <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF4FB] text-[#2980B9] flex items-center justify-center mb-2.5">
                             <Upload className="w-6 h-6" />
@@ -4261,8 +4230,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           {selectedAduanToReply.status === 'selesai'
                             ? 'Selesai & Ditanggapi'
                             : selectedAduanToReply.status === 'diproses'
-                            ? 'Sedang Ditindaklanjuti'
-                            : 'Menunggu Telaah Dinas'}
+                              ? 'Sedang Ditindaklanjuti'
+                              : 'Menunggu Telaah Dinas'}
                         </span>
                       </div>
                       <h3
@@ -4444,945 +4413,1019 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
       {/* ── KONTEN UTAMA DASHBOARD ── */}
       <div className="space-y-6">
-      {/* ── TOP PENANGGUNG JAWAB PROYEK BANNER ── */}
-      <div className="bg-gradient-to-r from-[#0f3252] via-[#184C78] to-[#1a6fa8] rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {currentUser.nama}
-            </h1>
-            <p className="text-white/80 text-xs sm:text-sm mt-1">
-              {currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah'
-                ? `Pimpinan Daerah & Pengambil Kebijakan : ${currentUser.nama_dinas || 'Pemerintah Kabupaten Lamongan'}`
-                : `Pejabat Pembuat Komitmen (PPK) & Tim Pelaksana Teknis : ${currentUser.nama_dinas || 'Dinas Pekerjaan Umum & Tim Pelaksana'}`}
-            </p>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-white/70 mt-3 font-mono">
-              <span>{currentUser.nip ? `NIP: ${currentUser.nip}` : 'Hak Akses: Penuh'}</span>
-              <span>•</span>
-              <span>Hak Akses: Pengawasan, Update Linimasa &amp; Tanggapi Aduan</span>
-            </div>
-          </div>
+        {/* ── TOP PENANGGUNG JAWAB PROYEK BANNER ── */}
+        <div className="bg-[#0D3050] rounded-2xl px-6 sm:px-8 py-6 sm:py-8 text-white relative overflow-hidden">
+          {/* Decorative subtle curved lines */}
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-y-0 right-0 h-full w-2/3 sm:w-1/2"
+            viewBox="0 0 600 220"
+            fill="none"
+            preserveAspectRatio="xMaxYMid slice"
+          >
+            <path
+              d="M40 230 C160 120, 260 175, 360 90 C440 20, 520 55, 620 -10"
+              stroke="rgba(255,255,255,0.14)"
+              strokeWidth="2"
+            />
+            <path
+              d="M120 240 C220 130, 310 150, 410 55 C480 -10, 550 15, 640 -20"
+              stroke="rgba(255,255,255,0.10)"
+              strokeWidth="2"
+            />
+            <path
+              d="M270 -20 C310 90, 270 155, 340 240"
+              stroke="rgba(255,255,255,0.10)"
+              strokeWidth="2"
+            />
+          </svg>
 
-          <div className="flex flex-row md:flex-col gap-2 shrink-0">
-            {(currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah') && (
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="min-w-0">
+              <h1 className="font-heading text-2xl sm:text-[32px] font-extrabold tracking-tight leading-tight">
+                {currentUser.nama}
+              </h1>
+              <p className="text-white/90 text-sm sm:text-[15px] font-semibold mt-1.5 leading-snug">
+                {currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah'
+                  ? `Pimpinan, ${currentUser.nama_dinas || 'Pemerintah Kabupaten Lamongan'}`
+                  : `PPK, ${currentUser.nama_dinas || 'Dinas Pekerjaan Umum'}`}
+              </p>
+              <p className="text-xs sm:text-sm text-white/75 mt-3 leading-snug">
+                Akses penuh: pengawasan, linimasa, dan aduan
+              </p>
+            </div>
+
+            <div className="shrink-0">
               <button
-                onClick={() => onSelectSection?.('kinerja_dinas')}
-                className="px-4 py-2.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-xs rounded-xl backdrop-blur-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+                type="button"
+                onClick={() => setIsNewDocModalOpen(true)}
+                className="px-6 py-3.5 bg-white hover:bg-slate-100 text-[#0F172A] font-bold text-sm rounded-xl transition-colors cursor-pointer"
               >
-                <BarChart3 className="w-4 h-4" />
-                <span>Monitoring Eksekutif</span>
+                Unggah foto &amp; video
               </button>
-            )}
-            {currentUser.role !== 'penanggung_jawab' && (
-              <button
-                onClick={handleOpenNewProjectModal}
-                className="px-4 py-2.5 bg-white text-[#184C78] font-bold text-xs rounded-xl shadow-xs hover:bg-slate-100 flex items-center justify-center gap-2 transition-transform hover:scale-102 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 text-[#184C78]" />
-                <span>Input Proyek Baru</span>
-              </button>
-            )}
-            <button
-              onClick={() => setIsNewDocModalOpen(true)}
-              className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white font-semibold text-xs rounded-xl backdrop-blur-md flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Upload Foto &amp; Video</span>
-            </button>
+            </div>
           </div>
         </div>
 
-        {/* Decorative background shape */}
-        <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none -mr-16 -mb-16" />
-      </div>
+        {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
+        {/* ── SECTION 1: DAFTAR PROYEK DINAS / KELOLA DATA PROYEK ── */}
+        {(activeTab === 'proyek' || activeTab === 'overview' || !['linimasa', 'dokumentasi', 'aduan', 'evaluasi'].includes(activeTab)) && (
+          <div className="space-y-4">
+            {/* ── SPATIAL MINIMAP OVERVIEW WIDGET (GIS PREVIEW) - SCOPED KE PROYEK TANGGUNG JAWAB ADMIN ── */}
+            {(() => {
+              const adminScopedProjects =
+                currentUser.role === 'penanggung_jawab' && unlockedProject
+                  ? [unlockedProject]
+                  : projectList.filter((p) => canAdminManageProject(currentUser, p));
+              return (
+                <>
+                  {onOpenMapExplorer && (
+                    <MiniMapOverview
+                      projects={adminScopedProjects}
+                      onOpenMapExplorer={onOpenMapExplorer}
+                    />
+                  )}
 
-      {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
-      {/* ── SECTION 1: DAFTAR PROYEK DINAS / KELOLA DATA PROYEK ── */}
-      {(activeTab === 'proyek' || activeTab === 'overview' || !['linimasa', 'dokumentasi', 'aduan', 'evaluasi'].includes(activeTab)) && (
-        <div className="space-y-4">
-          {/* ── SPATIAL MINIMAP OVERVIEW WIDGET (GIS PREVIEW) - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
-          {onOpenMapExplorer && (
-            <MiniMapOverview
-              projects={projects}
-              onOpenMapExplorer={onOpenMapExplorer}
-            />
-          )}
+                  <DelayMonitoringPanel
+                    mode="dinas"
+                    projects={adminScopedProjects}
+                    reports={aduanList}
+                    onRefresh={() => {
+                      if (typeof apiService?.getProjects === 'function') {
+                        apiService.getProjects().then((rows) => {
+                          if (Array.isArray(rows)) setProjectList(rows);
+                        }).catch(() => { });
+                      }
+                    }}
+                    onProjectUpdated={(updated) => {
+                      setProjectList((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
+                      if (unlockedProject && unlockedProject.id === updated.id) {
+                        setUnlockedProject({ ...unlockedProject, ...updated });
+                        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify({ ...unlockedProject, ...updated }));
+                      }
+                      onProjectUpdated?.(updated);
+                      broadcastProjectUpdate(updated);
+                    }}
+                  />
+                </>
+              );
+            })()}
 
-          <DelayMonitoringPanel
-            mode="dinas"
-            projects={projectList}
-            reports={aduanList}
-          />
-
-          {/* ── METRICS OVERVIEW - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
-          {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {/* Card 1: Pagu Anggaran Proyek (Disesuaikan khusus 1 proyek yang dipegang) */}
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Pagu Anggaran</span>
-                  <DollarSign className="w-4 h-4 text-[#2980B9]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                  {Number(unlockedProject.anggaran || 0) >= 1000000000
-                    ? `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000000).toFixed(1).replace(/\.0$/, '')}M`
-                    : `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000).toFixed(0)} Jt`}
-                </div>
-                <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
-                  Total Kontrak: Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
-                </div>
-              </div>
-
-              {/* Card 2: Realisasi Fisik Proyek */}
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Realisasi Fisik</span>
-                  <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
-                  {unlockedProject.progres_persen || 0}%
-                </div>
-                <div className="text-[11px] font-semibold mt-1 capitalize text-[#1A9E6E]">
-                  {getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'selesai'
-                    ? '100% Rampung (FHO)'
-                    : getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'ditangguhkan'
-                    ? 'Ditangguhkan'
-                    : 'Sedang Berjalan'}
-                </div>
-              </div>
-
-              {/* Card 3: Aduan Warga Proyek (Real-time live sync) */}
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Aduan Warga</span>
-                  <MessageSquare className="w-4 h-4 text-[#E67E22]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                  {projectAduanList.length}
-                </div>
-                <div className="text-[11px] text-[#E67E22] font-bold mt-1">
-                  {projectAduanMenungguCount > 0
-                    ? `${projectAduanMenungguCount} Perlu Ditanggapi!`
-                    : projectAduanList.length > 0
-                    ? 'Semua Telah Ditanggapi'
-                    : 'Belum Ada Laporan Masuk'}
-                </div>
-              </div>
-
-              {/* Card 4: Evaluasi Cacat AI Proyek (Real-time live sync) */}
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Evaluasi Cacat AI</span>
-                  <Wrench className="w-4 h-4 text-[#E74C3C]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
-                  {projectEvaluasiList.length}
-                </div>
-                <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
-                  {projectEvaluasiList.length > 0 ? 'Masa Pemeliharaan' : 'Nihil Temuan Kerusakan'}
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Regular 5-column grid for aparatur_pemerintah / pimpinan_instansi / admin_dinas */
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Total Proyek</span>
-                  <FolderKanban className="w-4 h-4 text-[#184C78]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#184C78] mt-1.5">
-                  {projectList.length}
-                </div>
-                <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1">
-                  {berjalanCount} Sedang Berjalan
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Pagu Anggaran</span>
-                  <DollarSign className="w-4 h-4 text-[#2980B9]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                  Rp {(totalAnggaran / 1000000000).toFixed(1)}M
-                </div>
-                <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
-                  Serapan Fisik: 68.4%
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Selesai (FHO)</span>
-                  <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
-                  {selesaiCount}
-                </div>
-                <div className="text-[11px] text-[#6C757D] mt-1">
-                  {tertundaCount} Ditangguhkan
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Aduan Warga</span>
-                  <MessageSquare className="w-4 h-4 text-[#E67E22]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                  {aduanList.length}
-                </div>
-                <div className="text-[11px] text-[#E67E22] font-bold mt-1">
-                  {aduanMenungguCount} Perlu Ditanggapi!
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                  <span>Evaluasi Cacat AI</span>
-                  <Wrench className="w-4 h-4 text-[#E74C3C]" />
-                </div>
-                <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
-                  {evaluasiList.length}
-                </div>
-                <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
-                  Masa Pemeliharaan
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
-            <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-6 animate-fade-in">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#DCE0E6]">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold bg-[#EBF4FB] text-[#184C78] px-2.5 py-0.5 rounded border border-[#c5def2]">
-                      {getProjectEffectiveCode(unlockedProject)}
-                    </span>
-                    <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded border ${
-                      getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'selesai'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'ditangguhkan'
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-blue-50 text-blue-800 border-blue-200'
-                    }`}>
-                      Status: {getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen)}
-                    </span>
+            {/* ── METRICS OVERVIEW - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
+            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {/* Card 1: Pagu Anggaran Proyek (Disesuaikan khusus 1 proyek yang dipegang) */}
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Pagu Anggaran</span>
+                    <DollarSign className="w-4 h-4 text-[#2980B9]" />
                   </div>
-                  <h3 className="font-heading text-lg font-bold text-[#184C78] mt-1.5">
-                    {unlockedProject.nama_proyek}
-                  </h3>
-                  <div className="mt-3">
-                    <ProjectStructuredDescription
-                      deskripsi={unlockedProject.deskripsi}
-                      project={unlockedProject}
+                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
+                    {Number(unlockedProject.anggaran || 0) >= 1000000000
+                      ? `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000000).toFixed(1).replace(/\.0$/, '')}M`
+                      : `Rp ${(Number(unlockedProject.anggaran || 0) / 1000000).toFixed(0)} Jt`}
+                  </div>
+                  <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
+                    Total Kontrak: Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
+                  </div>
+                </div>
+
+                {/* Card 2: Realisasi Fisik Proyek */}
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Realisasi Fisik</span>
+                    <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
+                    {unlockedProject.progres_persen || 0}%
+                  </div>
+                  <div className="text-[11px] font-semibold mt-1 capitalize text-[#1A9E6E]">
+                    {getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'selesai'
+                      ? '100% Rampung (FHO)'
+                      : getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen) === 'ditangguhkan'
+                        ? 'Ditangguhkan'
+                        : 'Sedang Berjalan'}
+                  </div>
+                </div>
+
+                {/* Card 3: Aduan Warga Proyek (Real-time live sync) */}
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Aduan Warga</span>
+                    <MessageSquare className="w-4 h-4 text-[#E67E22]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
+                    {projectAduanList.length}
+                  </div>
+                  <div className="text-[11px] text-[#E67E22] font-bold mt-1">
+                    {projectAduanMenungguCount > 0
+                      ? `${projectAduanMenungguCount} Perlu Ditanggapi!`
+                      : projectAduanList.length > 0
+                        ? 'Semua Telah Ditanggapi'
+                        : 'Belum Ada Laporan Masuk'}
+                  </div>
+                </div>
+
+                {/* Card 4: Evaluasi Cacat AI Proyek (Real-time live sync) */}
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Evaluasi Cacat AI</span>
+                    <Wrench className="w-4 h-4 text-[#E74C3C]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
+                    {projectEvaluasiList.length}
+                  </div>
+                  <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
+                    {projectEvaluasiList.length > 0 ? 'Masa Pemeliharaan' : 'Nihil Temuan Kerusakan'}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Regular 5-column grid for aparatur_pemerintah / pimpinan_instansi / admin_dinas */
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Total Proyek</span>
+                    <FolderKanban className="w-4 h-4 text-[#184C78]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#184C78] mt-1.5">
+                    {projectList.length}
+                  </div>
+                  <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1">
+                    {berjalanCount} Sedang Berjalan
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Pagu Anggaran</span>
+                    <DollarSign className="w-4 h-4 text-[#2980B9]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
+                    Rp {(totalAnggaran / 1000000000).toFixed(1)}M
+                  </div>
+                  <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
+                    Serapan Fisik: 68.4%
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Selesai (FHO)</span>
+                    <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
+                    {selesaiCount}
+                  </div>
+                  <div className="text-[11px] text-[#6C757D] mt-1">
+                    {tertundaCount} Ditangguhkan
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Aduan Warga</span>
+                    <MessageSquare className="w-4 h-4 text-[#E67E22]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
+                    {aduanList.length}
+                  </div>
+                  <div className="text-[11px] text-[#E67E22] font-bold mt-1">
+                    {aduanMenungguCount} Perlu Ditanggapi!
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
+                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
+                    <span>Evaluasi Cacat AI</span>
+                    <Wrench className="w-4 h-4 text-[#E74C3C]" />
+                  </div>
+                  <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
+                    {evaluasiList.length}
+                  </div>
+                  <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
+                    Masa Pemeliharaan
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (() => {
+              const tech = getProjectTechnicalDetails(unlockedProject);
+              const rawStatus = getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen);
+              const statusLabel = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).replace(/_/g, ' ');
+              const fmtDate = (d?: string | null) => {
+                if (!d) return '-';
+                const parsed = new Date(d);
+                if (Number.isNaN(parsed.getTime())) return d;
+                return parsed
+                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                  .replace(/\./g, '');
+              };
+              const cleanSummary = (unlockedProject.deskripsi || '')
+                .split(/\n{2,}|\s*---\s*|\s*\[|Sumber Pembiayaan:|Kontraktor:/i)[0]
+                .trim();
+              const contractRows = [
+                { label: 'Dinas', value: unlockedProject.nama_dinas || tech.instansi_penanggung_jawab || '-' },
+                { label: 'Sumber pembiayaan', value: unlockedProject.sumber_dana || tech.sumber_dana || '-' },
+                { label: 'Nomor kontrak LPSE', value: unlockedProject.nomor_kontrak_lpse || tech.nomor_kontrak_lpse || '-' },
+                { label: 'Kontraktor pelaksana', value: unlockedProject.kontraktor_pelaksana || tech.kontraktor_pelaksana || '-' },
+                { label: 'Konsultan pengawas', value: unlockedProject.konsultan_pengawas || tech.konsultan_pengawas || '-' },
+                { label: 'PPK', value: unlockedProject.pejabat_pembuat_komitmen || tech.pejabat_pembuat_komitmen || '-' },
+                { label: 'Mandor / site manager', value: unlockedProject.kepala_mandor || tech.kepala_mandor || '-' },
+              ];
+              const progressVal = Math.max(0, Math.min(100, Number(unlockedProject.progres_persen || 0)));
+
+              return (
+                <div className="bg-white rounded-[8px] border border-slate-200 p-6 sm:p-7 space-y-6 animate-fade-in">
+                  {/* Header row */}
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="text-xs text-slate-500">
+                        <span className="font-mono">{getProjectEffectiveCode(unlockedProject)}</span>
+                        <span className="mx-1.5">·</span>
+                        <span className="font-bold text-[#0D3050]">{statusLabel}</span>
+                      </div>
+                      <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug mt-1 break-words">
+                        {unlockedProject.nama_proyek}
+                      </h3>
+                      {cleanSummary && (
+                        <p className="text-sm text-slate-500 leading-relaxed mt-1.5 max-w-3xl">
+                          {cleanSummary}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(unlockedProject)}
+                        className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                      >
+                        Sunting data
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenProjectDetail(unlockedProject)}
+                        className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                      >
+                        Detail lengkap
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 4-column KPI box with thin bottom progress bar */}
+                  <div className="rounded-[8px] border border-slate-200 overflow-hidden">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+                      <div className="p-4">
+                        <div className="text-xs text-slate-500">Kemajuan fisik</div>
+                        <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-1">
+                          {progressVal}%
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <div className="text-xs text-slate-500">Pagu anggaran</div>
+                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-1">
+                          Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <div className="text-xs text-slate-500">Mulai</div>
+                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                          {fmtDate(unlockedProject.tanggal_mulai)}
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <div className="text-xs text-slate-500">Target selesai</div>
+                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                          {fmtDate(unlockedProject.estimasi_selesai)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="h-1 w-full bg-slate-100">
+                      <div
+                        className="h-full bg-[#0D3050] transition-all duration-300"
+                        style={{ width: `${progressVal}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Kontrak & penanggung jawab clean horizontal table */}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b-2 border-[#0D3050]">
+                      <h4 className="font-heading text-sm font-extrabold text-slate-900">
+                        Kontrak &amp; penanggung jawab
+                      </h4>
+                      <span className="text-xs font-bold text-[#0D7A5F]">
+                        ✓ LPSE terverifikasi
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100 text-xs sm:text-[13px]">
+                      {contractRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="py-2.5 grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-0.5 sm:gap-4"
+                        >
+                          <span className="text-slate-500">{row.label}</span>
+                          <span className="font-semibold text-slate-900 break-words">
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bottom outline action buttons */}
+                  <div className="pt-2 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProjectForTimeline(unlockedProject.id);
+                        onSelectSection?.('linimasa');
+                      }}
+                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                    >
+                      Perbarui linimasa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewDocForm((prev) => ({ ...prev, proyek_id: unlockedProject.id }));
+                        onSelectSection?.('dokumentasi');
+                        setIsNewDocModalOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                    >
+                      Unggah dokumentasi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectSection?.('aduan')}
+                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                    >
+                      Tanggapi aduan warga
+                    </button>
+                  </div>
+                </div>
+              );
+            })() : (
+              <>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
+                  <div className="flex items-center gap-2 flex-1 max-w-md">
+                    <input
+                      type="text"
+                      placeholder="Cari nama proyek, wilayah, kode seri, atau kategori..."
+                      value={searchProj}
+                      onChange={(e) => setSearchProj(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
                     />
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => handleOpenEditModal(unlockedProject)}
-                    className="px-3.5 py-2 bg-[#EBF4FB] hover:bg-[#d8eaf7] text-[#184C78] font-bold text-xs rounded-xl border border-[#c5def2] transition-colors cursor-pointer"
-                  >
-                    Sunting Data Proyek
-                  </button>
-                  <button
-                    onClick={() => onOpenProjectDetail(unlockedProject)}
-                    className="px-3.5 py-2 bg-[#184C78] hover:bg-[#0f3252] text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
-                  >
-                    Buka Detail Lengkap
-                  </button>
-                </div>
-              </div>
-
-              {/* Toolbar Aksi Mandor / Rekanan */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <button
-                  onClick={() => {
-                    setSelectedProjectForTimeline(unlockedProject.id);
-                    onSelectSection?.('linimasa');
-                  }}
-                  className="p-4 rounded-xl border border-[#DCE0E6] hover:border-[#184C78] hover:bg-[#F5F7FA] transition-all text-left group cursor-pointer"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div className="font-bold text-xs text-[#212529]">Perbarui Linimasa Proyek</div>
-                  <div className="text-[11px] text-[#6C757D] mt-0.5">Catat progres mingguan dan bobot tahapan fisik</div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setNewDocForm((prev) => ({ ...prev, proyek_id: unlockedProject.id }));
-                    onSelectSection?.('dokumentasi');
-                    setIsNewDocModalOpen(true);
-                  }}
-                  className="p-4 rounded-xl border border-[#DCE0E6] hover:border-[#184C78] hover:bg-[#F5F7FA] transition-all text-left group cursor-pointer"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                    <Upload className="w-4 h-4" />
-                  </div>
-                  <div className="font-bold text-xs text-[#212529]">Unggah Bukti Dokumentasi</div>
-                  <div className="text-[11px] text-[#6C757D] mt-0.5">Upload arsip foto dan drone video pengerjaan</div>
-                </button>
-
-                <button
-                  onClick={() => onSelectSection?.('aduan')}
-                  className="p-4 rounded-xl border border-[#DCE0E6] hover:border-[#184C78] hover:bg-[#F5F7FA] transition-all text-left group cursor-pointer"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                    <MessageSquare className="w-4 h-4" />
-                  </div>
-                  <div className="font-bold text-xs text-[#212529]">Tanggapi Aduan Warga</div>
-                  <div className="text-[11px] text-[#6C757D] mt-0.5">Respon keluhan masyarakat terkait proyek ini</div>
-                </button>
-              </div>
-
-              {/* Detail Kemajuan Fisik & Spesifikasi */}
-              <div className="p-4 bg-[#F5F7FA] rounded-xl border border-[#DCE0E6]/80 space-y-3">
-                <div className="flex justify-between items-center text-xs font-bold text-[#184C78]">
-                  <span>Kemajuan Fisik Proyek</span>
-                  <span>{unlockedProject.progres_persen}% Rampung</span>
-                </div>
-                <div className="w-full bg-[#DCE0E6] h-3 rounded-full overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-[#184C78] to-[#2980B9] h-full rounded-full transition-all"
-                    style={{ width: `${unlockedProject.progres_persen}%` }}
-                  />
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-[11px] text-[#6C757D]">
-                  <div>Pagu: <strong className="text-[#212529]">Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}</strong></div>
-                  <div>Mulai: <strong className="text-[#212529]">{unlockedProject.tanggal_mulai || '-'}</strong></div>
-                  <div>Target Selesai: <strong className="text-[#212529]">{unlockedProject.estimasi_selesai || '-'}</strong></div>
-                  <div>Dinas: <strong className="text-[#212529]">{unlockedProject.nama_dinas || '-'}</strong></div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-                <div className="flex items-center gap-2 flex-1 max-w-md">
-                  <input
-                    type="text"
-                    placeholder="Cari nama proyek, wilayah, kode seri, atau kategori..."
-                    value={searchProj}
-                    onChange={(e) => setSearchProj(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                  >
-                    <option value="semua">Semua Status</option>
-                    <option value="rencana">Rencana (Mendatang)</option>
-                    <option value="berjalan">Sedang Berjalan</option>
-                    <option value="selesai">Selesai</option>
-                    <option value="ditangguhkan">Ditangguhkan</option>
-                  </select>
-
-                  {currentUser.role !== 'penanggung_jawab' && (
-                    <button
-                      onClick={handleOpenNewProjectModal}
-                      className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>Input Proyek Baru</span>
-                    </button>
-                  )}
+                      <option value="semua">Semua Status</option>
+                      <option value="rencana">Rencana (Mendatang)</option>
+                      <option value="berjalan">Sedang Berjalan</option>
+                      <option value="selesai">Selesai</option>
+                      <option value="ditangguhkan">Ditangguhkan</option>
+                    </select>
+
+                    {currentUser.role !== 'penanggung_jawab' && (
+                      <button
+                        onClick={handleOpenNewProjectModal}
+                        className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Input Proyek Baru</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F5F7FA] text-[#184C78] font-heading font-bold border-b border-[#DCE0E6]">
-                      <tr>
-                        <th className="p-3.5">Kode Proyek</th>
-                        <th className="p-3.5">Nama Proyek</th>
-                        <th className="p-3.5">Anggaran (Pagu)</th>
-                        <th className="p-3.5">Progres Fisik</th>
-                        <th className="p-3.5">Status</th>
-                        {currentUser.role !== 'penanggung_jawab' && (
-                          <th className="p-3.5">Kunci Akses (PJ)</th>
-                        )}
-                        <th className="p-3.5 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#DCE0E6]">
-                      {filteredProjects.map((p) => {
-                        const getBadge = (st: string) => {
-                          if (st === 'selesai') return 'bg-[#E6F7F1] text-[#1A9E6E] border-[#B7EBD8]';
-                          if (st === 'berjalan') return 'bg-[#FEF3E7] text-[#E67E22] border-[#FBD8B3]';
-                          if (st === 'rencana' || st === 'direncanakan' || st === 'planned') return 'bg-blue-50 text-blue-700 border-blue-200';
-                          return 'bg-[#FDEDEC] text-[#E74C3C] border-[#FADBD8]';
-                        };
+                <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F5F7FA] text-[#184C78] font-heading font-bold border-b border-[#DCE0E6]">
+                        <tr>
+                          <th className="p-3.5">Kode Proyek</th>
+                          <th className="p-3.5">Nama Proyek</th>
+                          <th className="p-3.5">Anggaran (Pagu)</th>
+                          <th className="p-3.5">Progres Fisik</th>
+                          <th className="p-3.5">Status</th>
+                          {currentUser.role !== 'penanggung_jawab' && (
+                            <th className="p-3.5">Kunci Akses (PJ)</th>
+                          )}
+                          <th className="p-3.5 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#DCE0E6]">
+                        {filteredProjects.map((p) => {
+                          const getBadge = (st: string) => {
+                            if (st === 'selesai') return 'bg-[#E6F7F1] text-[#1A9E6E] border-[#B7EBD8]';
+                            if (st === 'berjalan') return 'bg-[#FEF3E7] text-[#E67E22] border-[#FBD8B3]';
+                            if (st === 'rencana' || st === 'direncanakan' || st === 'planned') return 'bg-blue-50 text-blue-700 border-blue-200';
+                            return 'bg-[#FDEDEC] text-[#E74C3C] border-[#FADBD8]';
+                          };
 
-                        const normalizedStatus = getDisplayStatus(p.status, p.progres_persen);
-                        const effectiveCode = getProjectEffectiveCode(p);
-                        const effectivePin = getProjectEffectivePin(p);
+                          const normalizedStatus = getDisplayStatus(p.status, p.progres_persen);
+                          const effectiveCode = getProjectEffectiveCode(p);
+                          const effectivePin = getProjectEffectivePin(p);
 
-                        return (
-                          <tr key={p.id} className="hover:bg-[#F5F7FA]/70 transition-colors">
-                            <td className="p-3.5">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded border border-[#c5def2]">
-                                  {effectiveCode}
-                                </span>
-                                <button
-                                  onClick={() => handleCopyText(effectiveCode, `Kode ${effectiveCode}`)}
-                                  className="text-[#6C757D] hover:text-[#184C78] cursor-pointer p-0.5"
-                                  title="Salin Kode Proyek"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                            <td className="p-3.5">
-                              <div className="font-bold text-[#212529]">{p.nama_proyek}</div>
-                              <div className="text-[11px] text-[#6C757D] flex items-center gap-1 mt-0.5">
-                                <MapPin className="w-3 h-3 text-[#2980B9]" />
-                                <span>{p.nama_wilayah} {p.nama_desa ? `• ${p.nama_desa}` : ''}</span>
-                              </div>
-                            </td>
-                            <td className="p-3.5 font-mono font-semibold text-[#212529]">
-                              Rp {(p.anggaran).toLocaleString('id-ID')}
-                            </td>
-                            <td className="p-3.5 w-36">
-                              <div className="flex justify-between text-[11px] font-bold text-[#184C78] mb-1">
-                                <span>{p.progres_persen}%</span>
-                              </div>
-                              <div className="w-full bg-[#DCE0E6] h-2 rounded-full overflow-hidden">
-                                <div
-                                  className="bg-[#184C78] h-full rounded-full"
-                                  style={{ width: `${p.progres_persen}%` }}
-                                />
-                              </div>
-                            </td>
-                            <td className="p-3.5">
-                              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${getBadge(normalizedStatus)}`}>
-                                {normalizedStatus === 'rencana' ? 'Rencana' : normalizedStatus}
-                              </span>
-                            </td>
-                            {currentUser.role !== 'penanggung_jawab' && (
+                          return (
+                            <tr key={p.id} className="hover:bg-[#F5F7FA]/70 transition-colors">
                               <td className="p-3.5">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                    {effectivePin}
+                                  <span className="font-mono text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded border border-[#c5def2]">
+                                    {effectiveCode}
                                   </span>
                                   <button
-                                    onClick={() => handleCopyText(effectivePin, `Password ${effectivePin}`)}
-                                    className="text-amber-700 hover:text-amber-900 cursor-pointer p-0.5"
-                                    title="Salin Kunci Akses Khusus Penanggung Jawab"
+                                    onClick={() => handleCopyText(effectiveCode, `Kode ${effectiveCode}`)}
+                                    className="text-[#6C757D] hover:text-[#184C78] cursor-pointer p-0.5"
+                                    title="Salin Kode Proyek"
                                   >
                                     <Copy className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
                               </td>
-                            )}
-                            <td className="p-3.5 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  onClick={() => handleOpenEditModal(p)}
-                                  className="px-2.5 py-1.5 bg-[#EBF4FB] hover:bg-[#d8eaf7] text-[#184C78] font-semibold rounded-lg border border-[#c5def2] transition-colors cursor-pointer"
-                                  title="Sunting Data Proyek"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  onClick={() => onOpenProjectDetail(p)}
-                                  className="px-2.5 py-1.5 bg-[#F5F7FA] hover:bg-[#EBF4FB] text-[#184C78] font-semibold rounded-lg border border-[#DCE0E6] transition-colors cursor-pointer"
-                                  title="Lihat Detail Proyek"
-                                >
-                                  Detail
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setSelectedProjectForTimeline(p.id);
-                                    if (onSelectSection) onSelectSection('linimasa');
-                                  }}
-                                  className="px-2.5 py-1.5 bg-[#184C78] hover:bg-[#0f3252] text-white font-semibold rounded-lg transition-colors cursor-pointer"
-                                  title="Kelola Linimasa"
-                                >
-                                  Linimasa
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              <td className="p-3.5">
+                                <div className="font-bold text-[#212529]">{p.nama_proyek}</div>
+                                <div className="text-[11px] text-[#6C757D] flex items-center gap-1 mt-0.5">
+                                  <MapPin className="w-3 h-3 text-[#2980B9]" />
+                                  <span>{p.nama_wilayah} {p.nama_desa ? `• ${p.nama_desa}` : ''}</span>
+                                </div>
+                              </td>
+                              <td className="p-3.5 font-mono font-semibold text-[#212529]">
+                                Rp {(p.anggaran).toLocaleString('id-ID')}
+                              </td>
+                              <td className="p-3.5 w-36">
+                                <div className="flex justify-between text-[11px] font-bold text-[#184C78] mb-1">
+                                  <span>{p.progres_persen}%</span>
+                                </div>
+                                <div className="w-full bg-[#DCE0E6] h-2 rounded-full overflow-hidden">
+                                  <div
+                                    className="bg-[#184C78] h-full rounded-full"
+                                    style={{ width: `${p.progres_persen}%` }}
+                                  />
+                                </div>
+                              </td>
+                              <td className="p-3.5">
+                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${getBadge(normalizedStatus)}`}>
+                                  {normalizedStatus === 'rencana' ? 'Rencana' : normalizedStatus}
+                                </span>
+                              </td>
+                              {currentUser.role !== 'penanggung_jawab' && (
+                                <td className="p-3.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                      {effectivePin}
+                                    </span>
+                                    <button
+                                      onClick={() => handleCopyText(effectivePin, `Password ${effectivePin}`)}
+                                      className="text-amber-700 hover:text-amber-900 cursor-pointer p-0.5"
+                                      title="Salin Kunci Akses Khusus Penanggung Jawab"
+                                    >
+                                      <Copy className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                              <td className="p-3.5 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => handleOpenEditModal(p)}
+                                    className="px-2.5 py-1.5 bg-[#EBF4FB] hover:bg-[#d8eaf7] text-[#184C78] font-semibold rounded-lg border border-[#c5def2] transition-colors cursor-pointer"
+                                    title="Sunting Data Proyek"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={() => onOpenProjectDetail(p)}
+                                    className="px-2.5 py-1.5 bg-[#F5F7FA] hover:bg-[#EBF4FB] text-[#184C78] font-semibold rounded-lg border border-[#DCE0E6] transition-colors cursor-pointer"
+                                    title="Lihat Detail Proyek"
+                                  >
+                                    Detail
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setSelectedProjectForTimeline(p.id);
+                                      if (onSelectSection) onSelectSection('linimasa');
+                                    }}
+                                    className="px-2.5 py-1.5 bg-[#184C78] hover:bg-[#0f3252] text-white font-semibold rounded-lg transition-colors cursor-pointer"
+                                    title="Kelola Linimasa"
+                                  >
+                                    Linimasa
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+              </>
+            )}
+          </div>
+        )}
 
-      {/* ── TAB CONTENT 2: LINIMASA & TAHAPAN ── */}
-      {activeTab === 'linimasa' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-            <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-[#184C78]">
-                {currentUser.role === 'penanggung_jawab' && unlockedProject ? 'Proyek Dikelola:' : 'Pilih Proyek:'}
-              </label>
-              {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-[#EBF4FB] rounded-lg border border-[#BDD7EE]">
-                  <span className="font-mono font-bold text-xs text-[#184C78] bg-white px-2 py-0.5 rounded shadow-2xs">
-                    {getProjectEffectiveCode(unlockedProject)}
-                  </span>
-                  <span className="text-xs font-semibold text-[#184C78]">
-                    {unlockedProject.nama_proyek}
-                  </span>
-                  <span className="text-[10.5px] text-[#2980B9] font-medium">
-                    (Progres: {unlockedProject.progres_persen}%)
-                  </span>
-                </div>
-              ) : (
-                <select
-                  value={selectedProjectForTimeline}
-                  onChange={(e) => setSelectedProjectForTimeline(Number(e.target.value))}
-                  className="text-xs p-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
+        {/* ── TAB CONTENT 2: LINIMASA & TAHAPAN ── */}
+        {activeTab === 'linimasa' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
+              <div className="flex items-center gap-3">
+                <label className="text-xs font-bold text-[#184C78]">
+                  {currentUser.role === 'penanggung_jawab' && unlockedProject ? 'Proyek Dikelola:' : 'Pilih Proyek:'}
+                </label>
+                {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-[#EBF4FB] rounded-lg border border-[#BDD7EE]">
+                    <span className="font-mono font-bold text-xs text-[#184C78] bg-white px-2 py-0.5 rounded shadow-2xs">
+                      {getProjectEffectiveCode(unlockedProject)}
+                    </span>
+                    <span className="text-xs font-semibold text-[#184C78]">
+                      {unlockedProject.nama_proyek}
+                    </span>
+                    <span className="text-[10.5px] text-[#2980B9] font-medium">
+                      (Progres: {unlockedProject.progres_persen}%)
+                    </span>
+                  </div>
+                ) : (
+                  <select
+                    value={selectedProjectForTimeline}
+                    onChange={(e) => setSelectedProjectForTimeline(Number(e.target.value))}
+                    className="text-xs p-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
+                  >
+                    {projectList.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        [{getProjectEffectiveCode(p)}] {p.nama_proyek} (Progres: {p.progres_persen}%)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {currentUser.role !== 'penanggung_jawab' && (
+                <button
+                  onClick={() => setIsNewStageModalOpen(true)}
+                  className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
                 >
-                  {projectList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{getProjectEffectiveCode(p)}] {p.nama_proyek} (Progres: {p.progres_persen}%)
-                    </option>
-                  ))}
-                </select>
+                  <Plus className="w-4 h-4" />
+                  <span>Tambah Tahapan Linimasa</span>
+                </button>
               )}
             </div>
 
-            {currentUser.role !== 'penanggung_jawab' && (
-              <button
-                onClick={() => setIsNewStageModalOpen(true)}
-                className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah Tahapan Linimasa</span>
-              </button>
-            )}
-          </div>
+            <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-6">
+              <h3 className="font-heading font-bold text-base text-[#184C78]">
+                Runtutan Tahapan Pengerjaan Konstruksi Fisik
+              </h3>
 
-          <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-6">
-            <h3 className="font-heading font-bold text-base text-[#184C78]">
-              Runtutan Tahapan Pengerjaan Konstruksi Fisik
-            </h3>
-
-            {timelineStages.length === 0 ? (
-              <div className="p-8 sm:p-12 text-center bg-[#F8FAFC] border-2 border-dashed border-[#BDD7EE] rounded-2xl space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mx-auto shadow-2xs">
-                  <Clock className="w-7 h-7" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="font-bold text-sm sm:text-base text-[#184C78]">Belum Ada Tahapan Linimasa</h4>
-                  <p className="text-xs text-[#6C757D] max-w-md mx-auto leading-relaxed">
-                    {currentUser.role === 'penanggung_jawab'
-                      ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu. Tahapan baru akan ditambahkan oleh dinas penanggung jawab.'
-                      : 'Proyek ini belum memiliki rincian tahapan pengerjaan konstruksi fisik. Sebagai aparatur pemerintah / dinas, Anda dapat menambahkan tahapan linimasa dan bobot secara manual.'}
-                  </p>
-                </div>
-                {currentUser.role !== 'penanggung_jawab' && (
-                  <button
-                    type="button"
-                    onClick={() => setIsNewStageModalOpen(true)}
-                    className="btn-primary !h-9 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Tambah Tahapan Linimasa Sekarang</span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="relative border-l-2 border-[#DCE0E6] ml-4 pl-6 space-y-6">
-                {timelineStages.map((stage, idx) => (
-                  <div key={stage.id} className="relative group">
-                    {/* Step indicator node */}
-                    <div
-                      className={`absolute -left-[35px] top-1 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-xs ${
-                        stage.status === 'selesai'
-                          ? 'bg-[#1A9E6E]'
-                          : stage.status === 'sedang_berjalan'
-                          ? 'bg-[#184C78] ring-4 ring-[#EBF4FB]'
-                          : 'bg-[#6C757D]'
-                      }`}
+              {timelineStages.length === 0 ? (
+                <div className="p-8 sm:p-12 text-center bg-[#F8FAFC] border-2 border-dashed border-[#BDD7EE] rounded-2xl space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mx-auto shadow-2xs">
+                    <Clock className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-sm sm:text-base text-[#184C78]">Belum Ada Tahapan Linimasa</h4>
+                    <p className="text-xs text-[#6C757D] max-w-md mx-auto leading-relaxed">
+                      {currentUser.role === 'penanggung_jawab'
+                        ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu. Tahapan baru akan ditambahkan oleh dinas penanggung jawab.'
+                        : 'Proyek ini belum memiliki rincian tahapan pengerjaan konstruksi fisik. Sebagai aparatur pemerintah / dinas, Anda dapat menambahkan tahapan linimasa dan bobot secara manual.'}
+                    </p>
+                  </div>
+                  {currentUser.role !== 'penanggung_jawab' && (
+                    <button
+                      type="button"
+                      onClick={() => setIsNewStageModalOpen(true)}
+                      className="btn-primary !h-9 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
-                      {stage.status === 'selesai' ? <Check className="w-3.5 h-3.5" /> : idx + 1}
-                    </div>
+                      <Plus className="w-4 h-4" />
+                      <span>Tambah Tahapan Linimasa Sekarang</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="relative border-l-2 border-[#DCE0E6] ml-4 pl-6 space-y-6">
+                  {timelineStages.map((stage, idx) => (
+                    <div key={stage.id} className="relative group">
+                      {/* Step indicator node */}
+                      <div
+                        className={`absolute -left-[35px] top-1 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-xs ${stage.status === 'selesai'
+                            ? 'bg-[#1A9E6E]'
+                            : stage.status === 'sedang_berjalan'
+                              ? 'bg-[#184C78] ring-4 ring-[#EBF4FB]'
+                              : 'bg-[#6C757D]'
+                          }`}
+                      >
+                        {stage.status === 'selesai' ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                      </div>
 
-                    <div className="bg-[#F5F7FA] p-4 rounded-xl border border-[#DCE0E6]/70 space-y-2 hover:border-[#2980B9] transition-all">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-[#212529]">
-                            Tahap {stage.nomor_tahap}: {stage.nama_tahap}
-                          </span>
-                          <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded">
-                            Bobot: {stage.persentase_bobot}%
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize ${
-                            stage.status === 'selesai'
-                              ? 'bg-[#E6F7F1] text-[#1A9E6E]'
-                              : stage.status === 'sedang_berjalan'
-                              ? 'bg-[#FEF3E7] text-[#E67E22]'
-                              : 'bg-white text-[#6C757D] border border-[#DCE0E6]'
-                          }`}>
-                            {stage.status ? stage.status.replace('_', ' ') : 'belum mulai'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditStageModal(stage)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg hover:bg-[#EBF4FB] transition-colors cursor-pointer shadow-2xs"
-                            title="Edit Rincian & Status Tahapan"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-[#2980B9]" />
-                            <span>Edit</span>
-                          </button>
-                          {currentUser.role !== 'penanggung_jawab' && (
+                      <div className="bg-[#F5F7FA] p-4 rounded-xl border border-[#DCE0E6]/70 space-y-2 hover:border-[#2980B9] transition-all">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-[#212529]">
+                              Tahap {stage.nomor_tahap}: {stage.nama_tahap}
+                            </span>
+                            <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded">
+                              Bobot: {stage.persentase_bobot}%
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize ${stage.status === 'selesai'
+                                ? 'bg-[#E6F7F1] text-[#1A9E6E]'
+                                : stage.status === 'sedang_berjalan'
+                                  ? 'bg-[#FEF3E7] text-[#E67E22]'
+                                  : 'bg-white text-[#6C757D] border border-[#DCE0E6]'
+                              }`}>
+                              {stage.status ? stage.status.replace('_', ' ') : 'belum mulai'}
+                            </span>
                             <button
                               type="button"
-                              onClick={() => handleDeleteTimelineStage(stage.id)}
-                              className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50 cursor-pointer"
-                              title="Hapus Tahapan Ini"
+                              onClick={() => handleOpenEditStageModal(stage)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg hover:bg-[#EBF4FB] transition-colors cursor-pointer shadow-2xs"
+                              title="Edit Rincian & Status Tahapan"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-3.5 h-3.5 text-[#2980B9]" />
+                              <span>Edit</span>
                             </button>
+                            {currentUser.role !== 'penanggung_jawab' && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTimelineStage(stage.id)}
+                                className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50 cursor-pointer"
+                                title="Hapus Tahapan Ini"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-[#495057]">{stage.deskripsi}</p>
+
+                        <div className="flex flex-wrap gap-4 text-[11px] text-[#6C757D] pt-1 border-t border-[#DCE0E6]/50">
+                          <span>Rencana: <strong className="text-[#212529]">{stage.target_mulai} s/d {stage.target_selesai}</strong></span>
+                          {stage.realisasi_selesai && (
+                            <span>Realisasi Selesai: <strong className="text-[#1A9E6E]">{stage.realisasi_selesai}</strong></span>
                           )}
                         </div>
-                      </div>
 
-                      <p className="text-xs text-[#495057]">{stage.deskripsi}</p>
-
-                      <div className="flex flex-wrap gap-4 text-[11px] text-[#6C757D] pt-1 border-t border-[#DCE0E6]/50">
-                        <span>Rencana: <strong className="text-[#212529]">{stage.target_mulai} s/d {stage.target_selesai}</strong></span>
-                        {stage.realisasi_selesai && (
-                          <span>Realisasi Selesai: <strong className="text-[#1A9E6E]">{stage.realisasi_selesai}</strong></span>
+                        {stage.catatan_lapangan && (
+                          <div className="text-[11px] text-[#184C78] bg-white p-2 rounded-lg border border-[#DCE0E6]/60 italic">
+                            Catatan Pengawas: "{stage.catatan_lapangan}"
+                          </div>
                         )}
                       </div>
-
-                      {stage.catatan_lapangan && (
-                        <div className="text-[11px] text-[#184C78] bg-white p-2 rounded-lg border border-[#DCE0E6]/60 italic">
-                          Catatan Pengawas: "{stage.catatan_lapangan}"
-                        </div>
-                      )}
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
-      {activeTab === 'dokumentasi' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-            <div>
-              <h2 className="text-base font-bold font-heading text-[#184C78]">
-                Galeri Foto &amp; Video Dokumentasi Proyek
-              </h2>
-              <p className="text-xs text-[#6C757D]">
-                Arsip visual kemajuan fisik per tahapan linimasa sebagai bukti pertanggungjawaban publik.
-              </p>
+        {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
+        {activeTab === 'dokumentasi' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
+              <div>
+                <h2 className="text-base font-bold font-heading text-[#184C78]">
+                  Galeri Foto &amp; Video Dokumentasi Proyek
+                </h2>
+                <p className="text-xs text-[#6C757D]">
+                  Arsip visual kemajuan fisik per tahapan linimasa sebagai bukti pertanggungjawaban publik.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setIsNewDocModalOpen(true)}
+                className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Unggah Dokumentasi Baru</span>
+              </button>
             </div>
 
-            <button
-              onClick={() => setIsNewDocModalOpen(true)}
-              className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Unggah Dokumentasi Baru</span>
-            </button>
-          </div>
-
-          {(() => {
-            const filteredDocs =
-              currentUser.role === 'penanggung_jawab' && unlockedProject
-                ? dokumentasiList.filter(
+            {(() => {
+              const filteredDocs =
+                currentUser.role === 'penanggung_jawab' && unlockedProject
+                  ? dokumentasiList.filter(
                     (doc) =>
                       doc.proyek_id === unlockedProject.id ||
                       (doc.nama_proyek &&
                         unlockedProject.nama_proyek &&
                         doc.nama_proyek.toLowerCase() === unlockedProject.nama_proyek.toLowerCase())
                   )
-                : dokumentasiList;
+                  : dokumentasiList;
 
-            if (filteredDocs.length === 0) {
-              return (
-                <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                  <Upload className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                  <h4 className="font-bold text-sm text-[#184C78]">Belum Ada Dokumentasi Lapangan</h4>
-                  <p className="text-xs text-[#6C757D] max-w-md mx-auto">
-                    {currentUser.role === 'penanggung_jawab' && unlockedProject
-                      ? `Belum ada bukti dokumentasi fisik untuk proyek ${unlockedProject.nama_proyek}. Silakan klik tombol "Unggah Dokumentasi Baru" di atas.`
-                      : 'Belum ada arsip dokumentasi fisik yang diunggah untuk proyek ini.'}
-                  </p>
-                </div>
-              );
-            }
-
-            return (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {filteredDocs.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="bg-white rounded-2xl border border-[#DCE0E6] overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="relative h-44 bg-slate-900 overflow-hidden flex items-center justify-center">
-                        {doc.tipe_file === 'video' ||
-                        doc.foto_url.startsWith('data:video/') ||
-                        /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
-                          <video
-                            src={doc.foto_url}
-                            controls
-                            preload="metadata"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <img
-                            src={doc.foto_url}
-                            alt={doc.judul}
-                            className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                          />
-                        )}
-                        <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded backdrop-blur-xs flex items-center gap-1 pointer-events-none">
-                          {doc.tipe_file === 'video' ||
-                          doc.foto_url.startsWith('data:video/') ||
-                          /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
-                            <>
-                              <Film className="w-3 h-3 text-cyan-300" />
-                              <span>{doc.nama_tahap || 'Video Rekaman / Drone'}</span>
-                            </>
-                          ) : (
-                            <>
-                              <ImageIcon className="w-3 h-3 text-emerald-300" />
-                              <span>{doc.nama_tahap || 'Inspeksi Fisik'}</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="p-4 space-y-2">
-                        <div className="text-[10px] text-[#6C757D] font-mono flex items-center justify-between">
-                          <span>{doc.tanggal_unggah}</span>
-                          <span className="text-[#184C78] font-bold">{doc.nama_proyek}</span>
-                        </div>
-                        <h4 className="font-heading font-bold text-sm text-[#212529] leading-snug">
-                          {doc.judul}
-                        </h4>
-                        <p className="text-xs text-[#495057] leading-relaxed">
-                          {doc.deskripsi}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-3 bg-[#F5F7FA] border-t border-[#DCE0E6] text-[10px] text-[#6C757D]">
-                      Diunggah oleh: <strong className="text-[#184C78]">{doc.diunggah_oleh}</strong>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* ── TAB CONTENT 4: RESPON ADUAN WARGA ── */}
-      {activeTab === 'aduan' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
-            <div>
-              <h2 className="text-base font-bold font-heading text-[#184C78]">
-                Layanan &amp; Kanal Tanggapan Pengaduan Masyarakat
-              </h2>
-              <p className="text-xs text-[#6C757D]">
-                Tanggapi masukan warga secara resmi untuk meningkatkan transparansi dan indeks kepuasan publik dinas.
-              </p>
-            </div>
-          </div>
-
-          {(() => {
-            const filteredAduan = projectAduanList;
-
-            if (filteredAduan.length === 0) {
-              return (
-                <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                  <MessageSquare className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                  <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Aduan Warga</h4>
-                  <p className="text-xs text-[#6C757D] max-w-md mx-auto">
-                    {currentUser.role === 'penanggung_jawab' && unlockedProject
-                      ? `Belum ada laporan atau pengaduan masyarakat untuk proyek ${unlockedProject.nama_proyek}.`
-                      : 'Belum ada aduan warga yang masuk untuk kategori ini.'}
-                  </p>
-                </div>
-              );
-            }
-
-            return (
-              <div className="space-y-3">
-                {filteredAduan.map((item) => {
-                  const hasDistinctJudul =
-                    item.judul &&
-                    item.judul !== 'Aduan Warga' &&
-                    item.judul !== item.isi_laporan &&
-                    !item.isi_laporan.startsWith(item.judul.replace(/\.{3}$/, '').trim());
-
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => handleOpenReplyModal(item)}
-                      className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3.5 hover:border-[#184C78]/50 hover:shadow-md transition-all cursor-pointer group"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <h3 className="font-heading font-bold text-base sm:text-lg text-[#184C78] group-hover:text-[#0f3252] transition-colors leading-snug">
-                          {item.nama_proyek}
-                        </h3>
-                        <span className={`text-[11px] font-bold px-3 py-1 rounded-full capitalize shrink-0 self-start ${
-                          item.status === 'selesai'
-                            ? 'bg-[#E6F7F1] text-[#1A9E6E] border border-[#B7EBD8]'
-                            : item.status === 'diproses'
-                            ? 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                            : 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                        }`}>
-                          Status: {item.status}
-                        </span>
-                      </div>
-
-                      <div>
-                        {hasDistinctJudul && (
-                          <h4 className="font-heading font-bold text-sm text-[#212529] mb-1.5">{item.judul}</h4>
-                        )}
-                        <p className="text-xs sm:text-sm text-[#495057] leading-relaxed bg-[#F5F7FA] p-3.5 rounded-xl border border-[#DCE0E6]/50 italic">
-                          "{item.isi_laporan}"
-                        </p>
-                      </div>
-
-                      <div className="pt-2 flex items-center justify-end border-t border-[#DCE0E6]/50">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenReplyModal(item);
-                          }}
-                          className="text-xs font-bold text-[#184C78] hover:text-[#2980B9] hover:underline flex items-center gap-1.5 cursor-pointer py-1 transition-colors"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>{item.tanggapan_dinas ? 'Buka Halaman Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* ── TAB CONTENT 5: VERIFIKASI CACAT PASCA PROYEK ── */}
-      {activeTab === 'evaluasi' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
-            <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#2980B9]" />
-                <h2 className="text-base font-bold font-heading text-[#184C78]">
-                  Tinjauan Cacat Fisik &amp; Masa Pemeliharaan (FHO)
-                </h2>
-              </div>
-              <p className="text-xs text-[#6C757D]">
-                Laporan kerusakan fisik dari warga dengan penilaian prioritas AI. Verifikasi dan instruksikan rekanan pelaksana untuk perbaikan.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {projectEvaluasiList.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                <Sparkles className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Evaluasi Cacat Fisik AI</h4>
-                <p className="text-xs text-[#6C757D] max-w-md mx-auto">
-                  {currentUser.role === 'penanggung_jawab' && unlockedProject
-                    ? `Tidak ada temuan anomali atau aduan cacat fisik AI untuk proyek ${unlockedProject.nama_proyek}. Kondisi konstruksi prima.`
-                    : 'Belum ada evaluasi cacat fisik pasca konstruksi yang dilaporkan masyarakat.'}
-                </p>
-              </div>
-            ) : (
-              projectEvaluasiList.map((item) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2.5 py-0.5 rounded-lg">
-                        {item.nama_proyek}
-                      </span>
-                      <span className="text-xs text-[#6C757D] font-mono">{item.tanggal_lapor}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                        item.skor_urgensi_ai >= 4
-                          ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                          : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                      }`}>
-                        ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
-                      </span>
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EBF4FB] text-[#184C78]">
-                        {item.status_verifikasi.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-[#212529]">
-                    <strong>Lokasi Titik:</strong> {item.lokasi_titik} | <strong>Kategori:</strong> {item.kategori_cacat}
-                    <p className="text-xs text-[#495057] mt-1 bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/50">
-                      "{item.deskripsi}"
+              if (filteredDocs.length === 0) {
+                return (
+                  <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
+                    <Upload className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
+                    <h4 className="font-bold text-sm text-[#184C78]">Belum Ada Dokumentasi Lapangan</h4>
+                    <p className="text-xs text-[#6C757D] max-w-md mx-auto">
+                      {currentUser.role === 'penanggung_jawab' && unlockedProject
+                        ? `Belum ada bukti dokumentasi fisik untuk proyek ${unlockedProject.nama_proyek}. Silakan klik tombol "Unggah Dokumentasi Baru" di atas.`
+                        : 'Belum ada arsip dokumentasi fisik yang diunggah untuk proyek ini.'}
                     </p>
                   </div>
+                );
+              }
 
-                  <div className="p-3 bg-[#EEF2F8] rounded-xl border-l-3 border-[#184C78] text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#0B1220]">Rekomendasi Analisis AI:</span>
-                      <span className="text-[10px] font-medium text-[#525C6D]">Disusun AI</span>
-                    </div>
-                    <p className="text-[#525C6D] text-[11px] mt-0.5">{item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}</p>
-                  </div>
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {filteredDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="bg-white rounded-2xl border border-[#DCE0E6] overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative h-44 bg-slate-900 overflow-hidden flex items-center justify-center">
+                          {doc.tipe_file === 'video' ||
+                            doc.foto_url.startsWith('data:video/') ||
+                            /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
+                            <video
+                              src={doc.foto_url}
+                              controls
+                              preload="metadata"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={doc.foto_url}
+                              alt={doc.judul}
+                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                            />
+                          )}
+                          <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded backdrop-blur-xs flex items-center gap-1 pointer-events-none">
+                            {doc.tipe_file === 'video' ||
+                              doc.foto_url.startsWith('data:video/') ||
+                              /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
+                              <>
+                                <Film className="w-3 h-3 text-cyan-300" />
+                                <span>{doc.nama_tahap || 'Video Rekaman / Drone'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <ImageIcon className="w-3 h-3 text-emerald-300" />
+                                <span>{doc.nama_tahap || 'Inspeksi Fisik'}</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
 
-                  {item.status_verifikasi !== 'menunggu_verifikasi' && item.catatan_dinas ? (
-                    <div className="p-3 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-xs">
-                      <div className="font-bold text-[#1A9E6E]">Tindakan Verifikasi Dinas:</div>
-                      <p className="text-[#0E6243] text-[11px] mt-0.5">{item.catatan_dinas}</p>
+                        <div className="p-4 space-y-2">
+                          <div className="text-[10px] text-[#6C757D] font-mono flex items-center justify-between">
+                            <span>{doc.tanggal_unggah}</span>
+                            <span className="text-[#184C78] font-bold">{doc.nama_proyek}</span>
+                          </div>
+                          <h4 className="font-heading font-bold text-sm text-[#212529] leading-snug">
+                            {doc.judul}
+                          </h4>
+                          <p className="text-xs text-[#495057] leading-relaxed">
+                            {doc.deskripsi}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-[#F5F7FA] border-t border-[#DCE0E6] text-[10px] text-[#6C757D]">
+                        Diunggah oleh: <strong className="text-[#184C78]">{doc.diunggah_oleh}</strong>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="pt-2 flex justify-end">
-                      <button
-                        onClick={() => {
-                          setSelectedEvalToVerify(item);
-                          setTindakanDinasText('Tim Reaksi Cepat PUPR telah menginstruksikan pihak rekanan kontraktor untuk perbaikan masa garansi FHO.');
-                        }}
-                        className="btn-primary !h-8 text-xs flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Wrench className="w-3.5 h-3.5" />
-                        <span>Verifikasi &amp; Jadwalkan Tim Lapangan</span>
-                      </button>
-                    </div>
-                  )}
+                  ))}
                 </div>
-              ))
-            )}
+              );
+            })()}
           </div>
-        </div>
-      )}
+        )}
+
+        {/* ── TAB CONTENT 4: RESPON ADUAN WARGA ── */}
+        {activeTab === 'aduan' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
+              <div>
+                <h2 className="text-base font-bold font-heading text-[#184C78]">
+                  Layanan &amp; Kanal Tanggapan Pengaduan Masyarakat
+                </h2>
+                <p className="text-xs text-[#6C757D]">
+                  Tanggapi masukan warga secara resmi untuk meningkatkan transparansi dan indeks kepuasan publik dinas.
+                </p>
+              </div>
+            </div>
+
+            {(() => {
+              const filteredAduan = projectAduanList;
+
+              if (filteredAduan.length === 0) {
+                return (
+                  <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
+                    <MessageSquare className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
+                    <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Aduan Warga</h4>
+                    <p className="text-xs text-[#6C757D] max-w-md mx-auto">
+                      {currentUser.role === 'penanggung_jawab' && unlockedProject
+                        ? `Belum ada laporan atau pengaduan masyarakat untuk proyek ${unlockedProject.nama_proyek}.`
+                        : 'Belum ada aduan warga yang masuk untuk kategori ini.'}
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-3">
+                  {filteredAduan.map((item) => {
+                    const hasDistinctJudul =
+                      item.judul &&
+                      item.judul !== 'Aduan Warga' &&
+                      item.judul !== item.isi_laporan &&
+                      !item.isi_laporan.startsWith(item.judul.replace(/\.{3}$/, '').trim());
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleOpenReplyModal(item)}
+                        className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3.5 hover:border-[#184C78]/50 hover:shadow-md transition-all cursor-pointer group"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <h3 className="font-heading font-bold text-base sm:text-lg text-[#184C78] group-hover:text-[#0f3252] transition-colors leading-snug">
+                            {item.nama_proyek}
+                          </h3>
+                          <span className={`text-[11px] font-bold px-3 py-1 rounded-full capitalize shrink-0 self-start ${item.status === 'selesai'
+                              ? 'bg-[#E6F7F1] text-[#1A9E6E] border border-[#B7EBD8]'
+                              : item.status === 'diproses'
+                                ? 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
+                                : 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
+                            }`}>
+                            Status: {item.status}
+                          </span>
+                        </div>
+
+                        <div>
+                          {hasDistinctJudul && (
+                            <h4 className="font-heading font-bold text-sm text-[#212529] mb-1.5">{item.judul}</h4>
+                          )}
+                          <p className="text-xs sm:text-sm text-[#495057] leading-relaxed bg-[#F5F7FA] p-3.5 rounded-xl border border-[#DCE0E6]/50 italic">
+                            "{item.isi_laporan}"
+                          </p>
+                        </div>
+
+                        <div className="pt-2 flex items-center justify-end border-t border-[#DCE0E6]/50">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenReplyModal(item);
+                            }}
+                            className="text-xs font-bold text-[#184C78] hover:text-[#2980B9] hover:underline flex items-center gap-1.5 cursor-pointer py-1 transition-colors"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>{item.tanggapan_dinas ? 'Buka Halaman Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ── TAB CONTENT 5: VERIFIKASI CACAT PASCA PROYEK ── */}
+        {activeTab === 'evaluasi' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#DCE0E6]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-[#2980B9]" />
+                  <h2 className="text-base font-bold font-heading text-[#184C78]">
+                    Tinjauan Cacat Fisik &amp; Masa Pemeliharaan (FHO)
+                  </h2>
+                </div>
+                <p className="text-xs text-[#6C757D]">
+                  Laporan kerusakan fisik dari warga dengan penilaian prioritas AI. Verifikasi dan instruksikan rekanan pelaksana untuk perbaikan.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {projectEvaluasiList.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
+                  <Sparkles className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
+                  <h4 className="font-bold text-sm text-[#184C78]">Tidak Ada Evaluasi Cacat Fisik AI</h4>
+                  <p className="text-xs text-[#6C757D] max-w-md mx-auto">
+                    {currentUser.role === 'penanggung_jawab' && unlockedProject
+                      ? `Tidak ada temuan anomali atau aduan cacat fisik AI untuk proyek ${unlockedProject.nama_proyek}. Kondisi konstruksi prima.`
+                      : 'Belum ada evaluasi cacat fisik pasca konstruksi yang dilaporkan masyarakat.'}
+                  </p>
+                </div>
+              ) : (
+                projectEvaluasiList.map((item) => (
+                  <div key={item.id} className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2.5 py-0.5 rounded-lg">
+                          {item.nama_proyek}
+                        </span>
+                        <span className="text-xs text-[#6C757D] font-mono">{item.tanggal_lapor}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.skor_urgensi_ai >= 4
+                            ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
+                            : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
+                          }`}>
+                          ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
+                        </span>
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EBF4FB] text-[#184C78]">
+                          {item.status_verifikasi.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-[#212529]">
+                      <strong>Lokasi Titik:</strong> {item.lokasi_titik} | <strong>Kategori:</strong> {item.kategori_cacat}
+                      <p className="text-xs text-[#495057] mt-1 bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/50">
+                        "{item.deskripsi}"
+                      </p>
+                    </div>
+
+                    <div className="p-3 bg-[#EEF2F8] rounded-xl border-l-3 border-[#184C78] text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0B1220]">Rekomendasi Analisis AI:</span>
+                        <span className="text-[10px] font-medium text-[#525C6D]">Disusun AI</span>
+                      </div>
+                      <p className="text-[#525C6D] text-[11px] mt-0.5">{item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}</p>
+                    </div>
+
+                    {item.status_verifikasi !== 'menunggu_verifikasi' && item.catatan_dinas ? (
+                      <div className="p-3 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-xs">
+                        <div className="font-bold text-[#1A9E6E]">Tindakan Verifikasi Dinas:</div>
+                        <p className="text-[#0E6243] text-[11px] mt-0.5">{item.catatan_dinas}</p>
+                      </div>
+                    ) : (
+                      <div className="pt-2 flex justify-end">
+                        <button
+                          onClick={() => {
+                            setSelectedEvalToVerify(item);
+                            setTindakanDinasText('Tim Reaksi Cepat PUPR telah menginstruksikan pihak rekanan kontraktor untuk perbaikan masa garansi FHO.');
+                          }}
+                          className="btn-primary !h-8 text-xs flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Verifikasi &amp; Jadwalkan Tim Lapangan</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

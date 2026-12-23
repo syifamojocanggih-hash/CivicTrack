@@ -731,8 +731,39 @@ def update_project(
         if not is_valid_coords:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=coord_err)
 
+    # Catat jejak audit perubahan bidang APBD (siapa, kapan, nilai lama, nilai baru)
+    apbd_audit_fields = [
+        ("anggaran", "Pagu Anggaran"),
+        ("sumber_dana", "Sumber Dana"),
+        ("nomor_kontrak_lpse", "Nomor Kontrak LPSE"),
+        ("kontraktor_pelaksana", "Kontraktor Pelaksana"),
+        ("pejabat_pembuat_komitmen", "PPK"),
+    ]
+    apbd_changes = []
+    for field_key, field_label in apbd_audit_fields:
+        if field_key in update_data:
+            old_val = getattr(proyek, field_key)
+            new_val = update_data[field_key]
+            if str(old_val if old_val is not None else "") != str(new_val if new_val is not None else ""):
+                apbd_changes.append(f"{field_label}: {old_val if old_val is not None else '-'} -> {new_val if new_val is not None else '-'}")
+
     for field, value in update_data.items():
         setattr(proyek, field, value)
+
+    if apbd_changes:
+        audit_note = (
+            f"Diubah oleh {current_user.nama} ({current_user.email}) | "
+            + "; ".join(apbd_changes)
+        )
+        if catatan_perubahan and catatan_perubahan.strip():
+            audit_note += f" | Catatan: {catatan_perubahan.strip()}"
+        db.add(TahapanProgres(
+            proyek_id=proyek.id,
+            nama_tahap="Perubahan Data APBD",
+            progres_persen=proyek.progres_persen,
+            catatan=audit_note[:500],
+            dicatat_oleh=current_user.id,
+        ))
 
     # Jaminan konsistensi progres dan status proyek
     if proyek.progres_persen >= 100 and proyek.status not in (ProyekStatus.selesai, ProyekStatus.completed):

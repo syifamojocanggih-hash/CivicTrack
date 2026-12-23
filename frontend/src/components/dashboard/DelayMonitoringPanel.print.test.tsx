@@ -192,7 +192,7 @@ describe('DelayMonitoringPanel - cetak dokumen', () => {
     const user = userEvent.setup();
     render(<DelayMonitoringPanel mode="dinas" projects={[sampleProject]} />);
 
-    await user.click(screen.getByRole('button', { name: /Buka Panel Eskalasi & Revisi/i }));
+    await user.click(screen.getByRole('button', { name: /Buka eskalasi & revisi/i }));
     const printButtons = await screen.findAllByRole('button', { name: /Cetak Surat Teguran/i });
     expect(printButtons).toHaveLength(1);
     await user.click(printButtons[0]);

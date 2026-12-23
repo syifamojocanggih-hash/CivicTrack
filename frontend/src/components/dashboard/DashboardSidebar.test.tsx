@@ -16,7 +16,7 @@ const baseProps = {
 };
 
 describe('DashboardSidebar', () => {
-  it.each<UserProfile['role']>(['warga', 'admin_dinas', 'pimpinan_instansi'])(
+  it.each<UserProfile['role']>(['warga', 'pimpinan_instansi'])(
     'renders "Overview & Ringkasan" side button for role %s and calls onSelectNavSection("overview")',
     async (role) => {
       const user = userEvent.setup();
@@ -43,6 +43,24 @@ describe('DashboardSidebar', () => {
       expect(onSelectNavSection).toHaveBeenCalledWith('overview');
     }
   );
+
+  it('shows 5 pages for admin_dinas without Overview & Ringkasan', () => {
+    const adminUser: UserProfile = {
+      id: 12,
+      nama: 'Admin Dinas',
+      email: 'admin@civictrack.id',
+      role: 'admin_dinas',
+    };
+
+    render(<DashboardSidebar {...baseProps} currentUser={adminUser} />);
+
+    expect(screen.queryByRole('button', { name: /Overview & Ringkasan/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kelola Data Proyek/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tahapan & Linimasa/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dokumentasi Foto & Video/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tanggapan Aduan Warga/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Verifikasi Evaluasi Cacat/i })).toBeInTheDocument();
+  });
 
   it('shows 5 merged pages for warga including Aduan & Evaluasi Proyek', () => {
     const wargaUser: UserProfile = {

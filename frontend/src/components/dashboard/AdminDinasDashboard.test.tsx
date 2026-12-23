@@ -653,8 +653,8 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     expect(screen.getAllByText(/100% Rampung/i).length).toBeGreaterThan(0);
 
     // 3. Status must not display dalam_peninjauan_ulang
-    expect(screen.queryByText(/status:\s*dalam_peninjauan_ulang/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/status:\s*selesai/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/dalam_peninjauan_ulang/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/^Selesai$/i).length).toBeGreaterThan(0);
 
     // 4. Real-time live sync: dispatching new aduan should update count live
     window.dispatchEvent(

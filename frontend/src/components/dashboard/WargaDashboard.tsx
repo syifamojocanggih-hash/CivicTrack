@@ -17,7 +17,6 @@ import {
   ChevronRight,
   ChevronDown,
   Check,
-  History,
   FileText,
   Edit3,
   AlertCircle,
@@ -3182,82 +3181,114 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               </button>
             </div>
 
-            <div className="space-y-3">
-              {evaluasiList.map((item) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-[#DCE0E6] p-5 shadow-xs space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2.5 py-0.5 rounded-lg">
-                        {item.nama_proyek}
-                      </span>
-                      <span className="text-xs text-[#6C757D] font-mono">{item.tanggal_lapor}</span>
-                    </div>
+            <div className="space-y-4">
+              {evaluasiList.map((item) => {
+                const rawScore = Number(item.skor_urgensi_ai) || 0;
+                const urgencyScore = Math.max(0, Math.min(5, Math.round(rawScore)));
+                const barFillClass =
+                  urgencyScore >= 4
+                    ? 'bg-[#DC2626]'
+                    : urgencyScore === 3
+                      ? 'bg-[#D97706]'
+                      : 'bg-[#B45309]';
 
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${item.skor_urgensi_ai >= 4
-                        ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                        : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                        }`}>
-                        ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
-                      </span>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#EBF4FB] text-[#184C78]">
-                        {item.status_verifikasi.replace('_', ' ')}
-                      </span>
-                    </div>
+                const statusKey = (item.status_verifikasi || 'menunggu_verifikasi').toLowerCase();
+                const statusDotClass =
+                  statusKey === 'selesai' || statusKey === 'terverifikasi'
+                    ? 'bg-[#0D7A5F]'
+                    : statusKey === 'ditolak'
+                      ? 'bg-[#DC2626]'
+                      : statusKey === 'menunggu_verifikasi'
+                        ? 'bg-[#C25E00]'
+                        : 'bg-[#2563EB]';
+                const statusTextRaw = (item.status_verifikasi || 'menunggu_verifikasi').replace(/_/g, ' ');
+                const statusLabel = statusTextRaw.charAt(0).toUpperCase() + statusTextRaw.slice(1);
+
+                const formattedDate = (() => {
+                  if (!item.tanggal_lapor) return '';
+                  const parsed = new Date(item.tanggal_lapor);
+                  if (Number.isNaN(parsed.getTime())) return item.tanggal_lapor;
+                  return parsed
+                    .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                    .replace(/\./g, '');
+                })();
+
+                const cleanedAiText = (item.analisis_ai || '')
+                  .split('\n\n[RAW_AI_DEBUG]:')[0]
+                  .replace(/^Analisis AI:\s*/i, '')
+                  .trim();
+
+                return (
+                <div key={item.id} className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs">
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="text-sm text-[#475569] leading-snug">
+                      {item.nama_proyek}
+                    </span>
+                    <span className="text-sm text-[#475569] tabular-nums shrink-0">
+                      {formattedDate}
+                    </span>
                   </div>
 
-                  <div>
-                    <div className="text-xs font-semibold text-[#212529]">
-                      Lokasi Titik: <span className="font-normal text-[#6C757D]">{item.lokasi_titik}</span>
+                  <h4 className="text-xl sm:text-[22px] font-bold text-[#0F172A] leading-snug tracking-tight mt-2.5">
+                    {item.deskripsi}
+                  </h4>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <div className="flex items-center gap-1" aria-label={`Skor urgensi ${urgencyScore} dari 5`}>
+                      {[1, 2, 3, 4, 5].map((level) => (
+                        <span
+                          key={level}
+                          className={`w-4 h-1.5 rounded-full ${level <= urgencyScore ? barFillClass : 'bg-[#E5E7EB]'}`}
+                        />
+                      ))}
                     </div>
-                    <p className="text-xs text-[#212529] mt-1.5 leading-relaxed bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE0E6]/50">
-                      "{item.deskripsi}"
-                    </p>
+                    <span className="text-sm font-bold text-[#0F172A]">
+                      Urgensi {urgencyScore} dari 5
+                    </span>
+                    <span className="text-sm text-[#475569]">
+                      {item.lokasi_titik}
+                    </span>
                   </div>
 
-                  {/* AI Analysis Card */}
-                  <div className="p-3 bg-[#f4f9fd] rounded-xl border-l-3 border-[#2980B9] text-xs space-y-1">
-                    <div className="font-bold text-[#184C78] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#2980B9]" />
-                      <span>Analisis Cerdas AI (Civic Groq AI Engine):</span>
+                  {cleanedAiText && (
+                    <div className="mt-5 rounded-xl bg-[#F3F6F4] px-4 py-3.5 text-sm leading-relaxed text-[#334155]">
+                      <span className="font-bold text-[#0F172A]">Saran AI.</span>{' '}
+                      {cleanedAiText}
                     </div>
-                    <p className="text-[#495057] text-[11px] leading-relaxed">
-                      {item.analisis_ai.split('\n\n[RAW_AI_DEBUG]:')[0]}
-                    </p>
-                  </div>
+                  )}
 
                   {/* Tindak Lanjut Dinas */}
                   {item.catatan_dinas && item.status_verifikasi !== 'menunggu_verifikasi' && (
-                    <div className="p-3 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-xs space-y-1">
-                      <div className="font-bold text-[#1A9E6E] flex items-center gap-1.5">
+                    <div className="mt-3 px-4 py-3 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-sm space-y-1">
+                      <div className="font-bold text-[#0D7A5F] flex items-center gap-1.5 text-xs">
                         <ShieldCheck className="w-4 h-4" />
                         <span>Respon Tim Pemeliharaan Dinas{item.tanggal_tindakan ? ` (${item.tanggal_tindakan})` : ''}:</span>
                       </div>
-                      <p className="text-[#0E6243] text-[11px] leading-relaxed">
+                      <p className="text-[#0E6243] text-xs leading-relaxed">
                         {item.catatan_dinas}
                       </p>
                     </div>
                   )}
 
                   {/* Audit Trail Timeline Button & View (evaluasi_status_log) */}
-                  <div className="pt-2 border-t border-[#DCE0E6]/60 flex items-center justify-between">
+                  <div className="mt-6 pt-4 border-t border-[#E5E7EB] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} />
+                      <span className="text-sm font-semibold text-[#0F172A] truncate">
+                        {statusLabel}
+                      </span>
+                    </div>
                     <button
                       onClick={() => setActiveAuditTrailId(activeAuditTrailId === item.id ? null : item.id)}
-                      className="text-xs font-bold text-[#184C78] hover:text-[#0f3252] flex items-center gap-1.5 cursor-pointer"
+                      className="text-sm font-semibold text-[#0D7A5F] hover:underline cursor-pointer shrink-0"
                     >
-                      <History className="w-3.5 h-3.5 text-[#2980B9]" />
-                      <span>
-                        {activeAuditTrailId === item.id ? 'Tutup Linimasa Audit Trail' : 'Lihat Riwayat Perubahan Status (Audit Trail Log)'}
-                      </span>
+                      {activeAuditTrailId === item.id ? 'Tutup riwayat status' : 'Lihat riwayat status'}
                     </button>
-                    <span className="text-[10px] text-[#6C757D] font-mono">
-                      ID Evaluasi: #{item.id}
-                    </span>
                   </div>
 
                   {/* Collapsible Audit Trail Log Table/Timeline */}
                   {activeAuditTrailId === item.id && (
-                    <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#DCE0E6] space-y-3 animate-fade-in text-xs">
+                    <div className="mt-4 p-4 bg-[#F8FAFC] rounded-xl border border-[#DCE0E6] space-y-3 animate-fade-in text-xs">
                       <div className="font-bold text-[#184C78] flex items-center gap-2 border-b border-[#DCE0E6] pb-2">
                         <FileText className="w-4 h-4 text-[#184C78]" />
                         <span>Jejak Audit Status Evaluasi Pembangunan (Transparansi Publik)</span>
@@ -3302,7 +3333,8 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

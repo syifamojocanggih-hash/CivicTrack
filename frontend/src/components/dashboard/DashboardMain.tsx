@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, Map, FolderKanban, Menu } from 'lucide-react';
-import { DashboardSidebar } from './DashboardSidebar';
+import { LayoutDashboard, Map, FolderKanban, MessageSquarePlus, BarChart3, Bookmark, Menu, X } from 'lucide-react';
+import { DashboardSidebar, getDashboardNavItems } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 import { WargaDashboard } from './WargaDashboard';
 import { AdminDinasDashboard } from './AdminDinasDashboard';
@@ -38,15 +38,23 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Default active section per role
-  const getDefaultSection = (_role: UserRole) => {
-    return 'overview';
+  const isAdminDinasRole = (role: UserRole) =>
+    role === 'penanggung_jawab' || role === 'admin_dinas' || role === 'pemerintah';
+
+  const getDefaultSection = (role: UserRole) => {
+    return isAdminDinasRole(role) ? 'proyek' : 'overview';
   };
 
   // Persist active section across page refreshes within the session
   const [activeNavSection, setActiveNavSection] = useState<string>(() => {
     try {
       const saved = sessionStorage.getItem('civictrack_active_nav_section');
-      if (saved) return saved;
+      if (saved) {
+        if (isAdminDinasRole(currentUser.role) && saved === 'overview') {
+          return 'proyek';
+        }
+        return saved;
+      }
     } catch {}
     return getDefaultSection(currentUser.role);
   });
@@ -213,7 +221,58 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
         </footer>
       </div>
 
-      {/* ── 3. MOBILE PWA BOTTOM NAVIGATION BAR ── */}
+      {/* ── 3. MOBILE BOTTOM SHEET MENU (NO SIDE DRAWER) ── */}
+      {isMobileSidebarOpen && (
+        <>
+          <div
+            onClick={() => setIsMobileSidebarOpen(false)}
+            className="md:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-xs animate-fade-in"
+          />
+          <div
+            role="dialog"
+            aria-label="Menu Navigasi Mobile"
+            className="md:hidden fixed bottom-16 inset-x-0 z-50 bg-white rounded-t-2xl border-t border-slate-200 shadow-2xl p-4 max-h-[70vh] overflow-y-auto animate-fade-in"
+          >
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+              <span className="text-sm font-extrabold text-slate-900">Menu Navigasi</span>
+              <button
+                type="button"
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              {getDashboardNavItems(currentUser.role).map((item) => {
+                const Icon = item.icon;
+                const isActive = activeNavSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveNavSection(item.id);
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#EBF4FB] text-[#184C78]'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── 4. MOBILE PWA BOTTOM NAVIGATION BAR ── */}
       <nav
         aria-label="Navigasi Cepat Mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[rgba(11,18,32,0.08)] pb-[env(safe-area-inset-bottom)]"
@@ -221,15 +280,23 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
         <div className="grid grid-cols-4 h-16 max-w-md mx-auto px-1">
           <button
             type="button"
-            onClick={() => setActiveNavSection('overview')}
+            onClick={() =>
+              setActiveNavSection(isAdminDinasRole(currentUser.role) ? 'proyek' : 'overview')
+            }
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              activeNavSection === 'overview'
+              (isAdminDinasRole(currentUser.role)
+                ? activeNavSection === 'proyek'
+                : activeNavSection === 'overview')
                 ? 'text-[#184C78]'
                 : 'text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            <LayoutDashboard className="w-5 h-5" />
-            <span>Overview</span>
+            {isAdminDinasRole(currentUser.role) ? (
+              <FolderKanban className="w-5 h-5" />
+            ) : (
+              <LayoutDashboard className="w-5 h-5" />
+            )}
+            <span>{isAdminDinasRole(currentUser.role) ? 'Proyek' : 'Overview'}</span>
           </button>
 
           {onOpenMapExplorer ? (
@@ -246,13 +313,17 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
               type="button"
               onClick={() =>
                 setActiveNavSection(
-                  currentUser.role === 'warga' ? 'langganan' : 'aduan'
+                  currentUser.role === 'warga' ? 'langganan' : 'linimasa'
                 )
               }
               className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-[#525C6D] hover:text-[#184C78] transition-colors cursor-pointer"
             >
-              <Map className="w-5 h-5" />
-              <span>{currentUser.role === 'warga' ? 'Diikuti' : 'Aduan'}</span>
+              {currentUser.role === 'warga' ? (
+                <Bookmark className="w-5 h-5" />
+              ) : (
+                <Map className="w-5 h-5" />
+              )}
+              <span>{currentUser.role === 'warga' ? 'Diikuti' : 'Linimasa'}</span>
             </button>
           )}
 
@@ -264,22 +335,30 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
                   ? 'laporan'
                   : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
                   ? 'kinerja_dinas'
-                  : 'proyek'
+                  : 'aduan'
               )
             }
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              ['laporan', 'kinerja_dinas', 'proyek'].includes(activeNavSection)
+              (currentUser.role === 'warga'
+                ? activeNavSection === 'laporan'
+                : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
+                ? activeNavSection === 'kinerja_dinas'
+                : activeNavSection === 'aduan')
                 ? 'text-[#184C78]'
                 : 'text-[#525C6D] hover:text-[#0B1220]'
             }`}
           >
-            <FolderKanban className="w-5 h-5" />
+            {currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi' ? (
+              <BarChart3 className="w-5 h-5" />
+            ) : (
+              <MessageSquarePlus className="w-5 h-5" />
+            )}
             <span>
               {currentUser.role === 'warga'
                 ? 'Laporan'
                 : currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi'
                 ? 'OPD'
-                : 'Proyek'}
+                : 'Aduan'}
             </span>
           </button>
 

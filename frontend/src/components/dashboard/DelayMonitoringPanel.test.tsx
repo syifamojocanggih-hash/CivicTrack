@@ -94,8 +94,8 @@ describe('DelayMonitoringPanel', () => {
     });
   });
 
-  it('shows empty state when there are no delayed projects or escalations', async () => {
-    const okProject: ProyekItem = { ...sampleProject, status_keterlambatan: 'tepat_waktu', selisih_progres: 0 };
+  it('shows on-schedule status in formal panel when project is tepat_waktu', async () => {
+    const okProject: ProyekItem = { ...sampleProject, status_keterlambatan: 'tepat_waktu', selisih_progres: 0, progres_persen: 60, progres_rencana: 60 };
     vi.mocked(apiService.getKeterlambatanStats).mockResolvedValue({
       per_status: { tepat_waktu: 1, berisiko: 0, terlambat: 0, selesai: 0, data_jadwal_belum_lengkap: 0 },
       per_dinas: [],
@@ -105,7 +105,8 @@ describe('DelayMonitoringPanel', () => {
 
     render(<DelayMonitoringPanel mode="dinas" projects={[okProject]} />);
     await waitFor(() => {
-      expect(screen.getByText(/Tidak ada proyek berstatus berisiko atau terlambat/i)).toBeInTheDocument();
+      expect(screen.getByText(/Sesuai jadwal/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ubah data APBD/i)).toBeInTheDocument();
     });
   });
 
@@ -125,7 +126,7 @@ describe('DelayMonitoringPanel', () => {
       expect(screen.getByText('Peningkatan Jalan Poros')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /Buka Panel Eskalasi & Revisi/i }));
+    await user.click(screen.getByRole('button', { name: /Buka eskalasi & revisi/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Kelola Jadwal, Bobot & Realisasi Tahapan/i)).toBeInTheDocument();
@@ -164,7 +165,7 @@ describe('DelayMonitoringPanel', () => {
     });
 
     rerender(<DelayMonitoringPanel mode="dinas" projects={[sampleProject]} />);
-    await user.click(screen.getByRole('button', { name: /Buka Panel Eskalasi & Revisi/i }));
+    await user.click(screen.getByRole('button', { name: /Buka eskalasi & revisi/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('option', { name: /Perkerasan Beton/i })).toBeInTheDocument();

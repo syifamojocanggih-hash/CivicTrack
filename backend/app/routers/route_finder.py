@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.dependencies import get_optional_current_user
 from app.models.project import Proyek
+from app.models.user import User, UserRole
 
 router = APIRouter(prefix="/api", tags=["Pencari Rute Lamongan"])
 
@@ -526,12 +528,21 @@ async def geocode_lamongan(q: str = Query(..., min_length=2, max_length=150)):
 
 
 @router.post("/routes", response_model=RouteSearchResponse)
-async def search_routes(payload: RouteSearchRequest, db: Session = Depends(get_db)):
+async def search_routes(
+    payload: RouteSearchRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     """
     Hitung rute nyata dari titik asal ke tujuan menggunakan OSRM dan periksa
     apakah rute memotong area proyek di database.
     Titik asal & tujuan TIDAK PERNAH digantikan oleh proyek yang dipilih untuk dihindari.
     """
+    if current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Fitur pencarian rute tidak tersedia untuk akun pemerintah/admin dinas.",
+        )
     origin = payload.origin
     destination = payload.destination
     if _haversine_meters(origin.lat, origin.lng, destination.lat, destination.lng) < 50.0:
@@ -740,12 +751,21 @@ def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
 
 
 @router.post("/routes/parse-intent", response_model=RouteIntentResponse)
-async def parse_route_intent(payload: RouteIntentRequest, db: Session = Depends(get_db)):
+async def parse_route_intent(
+    payload: RouteIntentRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     """
     Memahami pesan bahasa alami pengguna (mis. 'mau ke Turi dari Deket naik motor')
     menjadi struktur asal, tujuan, moda kendaraan, dan ID proyek yang ingin dihindari
     menggunakan Groq LLM + konteks daftar proyek aktif (RAG ringan, tanpa training ulang).
     """
+    if current_user and current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Fitur pencarian rute tidak tersedia untuk akun pemerintah/admin dinas.",
+        )
     message = payload.message.strip()
     api_key = (settings.GROQ_API_KEY or "").strip()
     if not api_key:

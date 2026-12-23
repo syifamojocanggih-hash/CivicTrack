@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.ai_route import SavedRoute, ModaTransportasi
 from app.schemas.route import SavedRouteCreate, SavedRouteResponse
 
@@ -12,12 +12,21 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Rute Tersimpan"])
 
+def _ensure_not_gov_user(current_user: User):
+    if current_user.role in (UserRole.admin_dinas, UserRole.pimpinan_instansi):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Fitur rute rutin tidak tersedia untuk akun pemerintah/admin dinas.",
+        )
+
 def _get_user_saved_routes(db: Session, current_user: User):
+    _ensure_not_gov_user(current_user)
     return db.query(SavedRoute).filter(
         SavedRoute.user_id == current_user.id
     ).order_by(SavedRoute.created_at.desc()).all()
 
 def _save_user_route(req: SavedRouteCreate, db: Session, current_user: User):
+    _ensure_not_gov_user(current_user)
     current_count = db.query(SavedRoute).filter(SavedRoute.user_id == current_user.id).count()
     if current_count >= 3:
         raise HTTPException(
@@ -56,6 +65,7 @@ def _save_user_route(req: SavedRouteCreate, db: Session, current_user: User):
     return new_route
 
 def _delete_user_saved_route(id: int, db: Session, current_user: User):
+    _ensure_not_gov_user(current_user)
     route = db.query(SavedRoute).filter(
         SavedRoute.id == id,
         SavedRoute.user_id == current_user.id

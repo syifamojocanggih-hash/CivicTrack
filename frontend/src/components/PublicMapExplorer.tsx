@@ -35,8 +35,11 @@ import {
   Bell,
   Camera,
   Film,
+  Edit3,
 } from 'lucide-react';
 import { formatFullDateJakarta, getJakartaYear } from '../utils/dateFormat';
+import { canAdminManageProject, canViewApbdTransparency, isAdminDinasRole, isGovUser } from '../utils/adminOwnership';
+import { broadcastProjectUpdate } from '../utils/projectConsistency';
 import type { ProyekItem, ProyekKategori, UserProfile, WilayahOptionItem, DokumentasiProyek } from '../types';
 import { apiService } from '../services/api';
 import { CivicTrackLogo } from './CivicTrackLogo';
@@ -254,7 +257,26 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   const [reportCategory, setReportCategory] = useState('keterlambatan');
   const [reportSent, setReportSent] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [isEditingApbd, setIsEditingApbd] = useState(false);
+  const [isSavingApbd, setIsSavingApbd] = useState(false);
+  const [apbdFeedback, setApbdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [apbdForm, setApbdForm] = useState({
+    anggaran: 0,
+    sumber_dana: '',
+    nomor_kontrak_lpse: '',
+    kontraktor_pelaksana: '',
+    pejabat_pembuat_komitmen: '',
+  });
   const drawerBodyRef = useRef<HTMLDivElement>(null);
+
+  const userIsGov = isGovUser(currentUser);
+  const userIsAdminDinas = isAdminDinasRole(currentUser);
+
+  useEffect(() => {
+    if (userIsGov && detailTab === 'aduan') {
+      setDetailTab('ringkasan');
+    }
+  }, [userIsGov, detailTab]);
 
   // Modal Galeri & Cek Keseluruhan Rekap Foto/Video Publik
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
@@ -1646,16 +1668,18 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
         {/* Right: AI Route & User */}
         <div className="flex items-center gap-2.5">
-          {/* Rute Alternatif AI Button */}
-          <button
-            onClick={() => onOpenAIRoute(currentProject?.nama_proyek || 'Pelebaran Jalan Veteran - Lamongan', currentProject)}
-            className="px-3 py-1.5 bg-gradient-to-r from-[#6D28D9] to-[#184C78] hover:from-[#5B21B6] hover:to-[#0f3252] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm flex items-center gap-1.5 transition-all cursor-pointer hover:scale-102"
-            title="Buka Navigasi Rute Alternatif AI"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden sm:inline">Rute Alternatif AI</span>
-            <span className="sm:hidden">Rute AI</span>
-          </button>
+          {/* Rute Alternatif AI Button (khusus warga & publik, bukan admin pemerintah) */}
+          {!userIsGov && (
+            <button
+              onClick={() => onOpenAIRoute(currentProject?.nama_proyek || 'Pelebaran Jalan Veteran - Lamongan', currentProject)}
+              className="px-3 py-1.5 bg-gradient-to-r from-[#6D28D9] to-[#184C78] hover:from-[#5B21B6] hover:to-[#0f3252] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm flex items-center gap-1.5 transition-all cursor-pointer hover:scale-102"
+              title="Buka Navigasi Rute Alternatif AI"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden sm:inline">Rute Alternatif AI</span>
+              <span className="sm:hidden">Rute AI</span>
+            </button>
+          )}
 
           {currentUser ? (
             <div className="flex items-center gap-2">
@@ -2255,21 +2279,34 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
               <div className="space-y-2">
                 {filteredProjects.map((p) => {
                   const isFollowed = subscribedIds.includes(p.id);
+                  const isOwnedByAdmin = userIsAdminDinas && canAdminManageProject(currentUser, p);
 
                   return (
                     <div
                       key={p.id}
                       onClick={() => handleSelectPin(p.id)}
-                      className={`group p-3 rounded-2xl transition-all shadow-xs hover:shadow-md cursor-pointer flex flex-col gap-2 border ${p.id === selectedProjectId && isDetailPanelOpen
-                        ? 'bg-blue-50/80 border-[#2563EB] ring-2 ring-[#2563EB]/30'
-                        : 'bg-white hover:bg-blue-50/40 border-slate-200/80 hover:border-[#2563EB]/50'
-                        }`}
+                      className={`group p-3 rounded-2xl transition-all shadow-xs hover:shadow-md cursor-pointer flex flex-col gap-2 border ${
+                        p.id === selectedProjectId && isDetailPanelOpen
+                          ? isOwnedByAdmin
+                            ? 'bg-[#E6F7F1] border-[#0D7A5F] ring-2 ring-[#0D7A5F]/25'
+                            : 'bg-blue-50/80 border-[#2563EB] ring-2 ring-[#2563EB]/30'
+                          : isOwnedByAdmin
+                            ? 'bg-[#F0FAF6] hover:bg-[#E6F7F1] border-[#0D7A5F]/45 hover:border-[#0D7A5F]'
+                            : 'bg-white hover:bg-blue-50/40 border-slate-200/80 hover:border-[#2563EB]/50'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
-                          <h4 className="font-heading text-xs font-bold text-slate-900 group-hover:text-[#184C78] line-clamp-1 transition-colors">
-                            {p.nama_proyek}
-                          </h4>
+                          <div className="flex items-center gap-1.5">
+                            <h4 className={`font-heading text-xs font-bold line-clamp-1 transition-colors ${isOwnedByAdmin ? 'text-[#0D7A5F]' : 'text-slate-900 group-hover:text-[#184C78]'}`}>
+                              {p.nama_proyek}
+                            </h4>
+                            {isOwnedByAdmin && (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-[#0D7A5F] text-white text-[9px] font-bold">
+                                Dikelola
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
                             {p.nama_wilayah || 'Kabupaten Lamongan'}
                           </p>
@@ -2553,7 +2590,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                 {[
                   { id: 'ringkasan', label: 'Ringkasan' },
                   { id: 'transparansi', label: isAPBN ? 'Transparansi APBN & APBD' : 'Transparansi APBD' },
-                  { id: 'aduan', label: 'Aduan Warga' },
+                  ...(!userIsGov ? [{ id: 'aduan', label: 'Aduan Warga' }] : []),
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -3036,13 +3073,15 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onOpenAIRoute(currentProject.nama_proyek, currentProject)}
-                    className="w-full py-2.5 px-3 bg-white hover:bg-[#F8FAFC] text-[#184C78] border border-[#DCE0E6] rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <span>Cari rute alternatif</span>
-                  </button>
+                  {!userIsGov && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAIRoute(currentProject.nama_proyek, currentProject)}
+                      className="w-full py-2.5 px-3 bg-white hover:bg-[#F8FAFC] text-[#184C78] border border-[#DCE0E6] rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>Cari rute alternatif</span>
+                    </button>
+                  )}
 
                   <p className="text-[11px] text-[#64748B] pt-1">
                     Telepon PPK: +62 (322) 321-450
@@ -3054,6 +3093,28 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
           {/* Tab 2: Transparansi APBD & Kontrak (Dinamis APBN / APBD) */}
           {detailTab === 'transparansi' && (() => {
+            const canViewApbd = canViewApbdTransparency(currentUser, currentProject);
+            const canEditApbd = userIsGov && canAdminManageProject(currentUser, currentProject);
+            const isProjectLocked = currentProject.status === 'selesai';
+
+            if (!canViewApbd) {
+              return (
+                <div ref={drawerBodyRef} className="flex-1 overflow-y-auto px-4 sm:px-5 py-6 bg-white">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center space-y-2">
+                    <div className="w-10 h-10 mx-auto rounded-full bg-slate-200/70 flex items-center justify-center text-slate-600">
+                      <Lock className="w-5 h-5" />
+                    </div>
+                    <h4 className="font-heading text-sm font-bold text-slate-900">
+                      Akses Transparansi Dibatasi
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Sebagai admin dinas/OPD, Anda hanya dapat memeriksa dan mengelola rincian APBD untuk proyek di bawah instansi/PT Anda sendiri.
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+
             const isAPBN = (currentProject.sumber_dana || '').includes('APBN') ||
               (currentProject.deskripsi || '').includes('APBN') ||
               currentProject.id === 4 ||
@@ -3065,20 +3126,149 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             const kontrakMiliar = ((currentProject.anggaran * 0.94) / 1000000000).toFixed(2);
             const realisasiMiliar = (((currentProject.anggaran * currentProject.progres_persen) / 100) / 1000000000).toFixed(2);
 
+            const handleStartEditApbd = () => {
+              setApbdFeedback(null);
+              setApbdForm({
+                anggaran: Number(currentProject.anggaran) || 0,
+                sumber_dana: currentProject.sumber_dana || tech.sumber_dana || '',
+                nomor_kontrak_lpse: currentProject.nomor_kontrak_lpse || tech.nomor_kontrak_lpse || '',
+                kontraktor_pelaksana: currentProject.kontraktor_pelaksana || tech.kontraktor_pelaksana || '',
+                pejabat_pembuat_komitmen: currentProject.pejabat_pembuat_komitmen || tech.pejabat_pembuat_komitmen || '',
+              });
+              setIsEditingApbd(true);
+            };
+
+            const handleSaveApbd = async (e: React.FormEvent) => {
+              e.preventDefault();
+              setIsSavingApbd(true);
+              setApbdFeedback(null);
+              try {
+                const updated = await apiService.updateProject(currentProject.id, {
+                  anggaran: Number(apbdForm.anggaran),
+                  sumber_dana: apbdForm.sumber_dana.trim() || undefined,
+                  nomor_kontrak_lpse: apbdForm.nomor_kontrak_lpse.trim() || undefined,
+                  kontraktor_pelaksana: apbdForm.kontraktor_pelaksana.trim() || undefined,
+                  pejabat_pembuat_komitmen: apbdForm.pejabat_pembuat_komitmen.trim() || undefined,
+                });
+                broadcastProjectUpdate(updated);
+                setIsEditingApbd(false);
+                setApbdFeedback({ type: 'ok', text: 'Data APBD berhasil diperbarui.' });
+              } catch (err: any) {
+                setApbdFeedback({ type: 'err', text: err?.message || 'Gagal memperbarui data APBD.' });
+              } finally {
+                setIsSavingApbd(false);
+              }
+            };
+
             return (
               <div ref={drawerBodyRef} className="flex-1 overflow-y-auto px-4 sm:px-5 py-5 space-y-6 scrollbar-thin animate-fade-in text-xs bg-white">
                 {/* Section 1: Rincian Anggaran & Efisiensi LPSE */}
                 <div className="space-y-4">
-                  <div>
-                    <h4 className="font-heading text-base font-bold text-[#0B1220] leading-snug">
-                      Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
-                    </h4>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
-                      {isAPBN
-                        ? `APBN Kementerian PUPR & APBD Kab. Lamongan · Tahun Anggaran ${getJakartaYear()}`
-                        : `APBD Kabupaten Lamongan · Tahun Anggaran ${getJakartaYear()}`}
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-heading text-base font-bold text-[#0B1220] leading-snug">
+                        Rincian Anggaran &amp; Efisiensi LPSE ({isAPBN ? 'APBN & APBD' : 'APBD'})
+                      </h4>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                        {isAPBN
+                          ? `APBN Kementerian PUPR & APBD Kab. Lamongan · Tahun Anggaran ${getJakartaYear()}`
+                          : `APBD Kabupaten Lamongan · Tahun Anggaran ${getJakartaYear()}`}
+                      </p>
+                    </div>
+                    {canEditApbd && !isEditingApbd && (
+                      isProjectLocked ? (
+                        <span className="shrink-0 px-2 py-1 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold">
+                          Terkunci (FHO)
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleStartEditApbd}
+                          className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#0D7A5F] hover:bg-[#09614b] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Edit APBD</span>
+                        </button>
+                      )
+                    )}
                   </div>
+
+                  {apbdFeedback && (
+                    <div className={`p-2.5 rounded-xl text-[11px] font-semibold ${apbdFeedback.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
+                      {apbdFeedback.text}
+                    </div>
+                  )}
+
+                  {isEditingApbd && (
+                    <form onSubmit={handleSaveApbd} className="p-3.5 rounded-xl bg-[#F0FAF6] border border-[#0D7A5F]/30 space-y-2.5">
+                      <div className="text-[11px] font-bold text-[#0D7A5F]">
+                        Ubah Data APBD Proyek Ini
+                      </div>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-600">Pagu Anggaran (Rp)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={apbdForm.anggaran}
+                          onChange={(e) => setApbdForm((prev) => ({ ...prev, anggaran: Number(e.target.value) }))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-600">Sumber Dana</span>
+                        <input
+                          type="text"
+                          value={apbdForm.sumber_dana}
+                          onChange={(e) => setApbdForm((prev) => ({ ...prev, sumber_dana: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-600">Nomor Kontrak LPSE</span>
+                        <input
+                          type="text"
+                          value={apbdForm.nomor_kontrak_lpse}
+                          onChange={(e) => setApbdForm((prev) => ({ ...prev, nomor_kontrak_lpse: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-600">Kontraktor Pelaksana</span>
+                        <input
+                          type="text"
+                          value={apbdForm.kontraktor_pelaksana}
+                          onChange={(e) => setApbdForm((prev) => ({ ...prev, kontraktor_pelaksana: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-600">PPK</span>
+                        <input
+                          type="text"
+                          value={apbdForm.pejabat_pembuat_komitmen}
+                          onChange={(e) => setApbdForm((prev) => ({ ...prev, pejabat_pembuat_komitmen: e.target.value }))}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </label>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingApbd(false)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingApbd}
+                          className="px-3 py-1.5 rounded-lg bg-[#0D7A5F] hover:bg-[#09614b] text-white text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {isSavingApbd ? 'Menyimpan...' : 'Simpan APBD'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   <div className="space-y-3.5">
                     <div className="space-y-1.5">
