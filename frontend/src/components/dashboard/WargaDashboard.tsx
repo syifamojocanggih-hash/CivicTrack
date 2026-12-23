@@ -27,6 +27,7 @@ import {
   Compass,
   Car,
   Bike,
+  Footprints,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -137,16 +138,20 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
   useEffect(() => {
     let isCancelled = false;
-    if (typeof apiService?.getSavedRoutes === 'function') {
-      apiService
-        .getSavedRoutes(currentUser?.id)
-        .then((res: SavedRouteItem[]) => {
-          if (!isCancelled) setSavedRoutes(res || []);
-        })
-        .catch(() => {
-          if (!isCancelled) setSavedRoutes([]);
-        });
-    }
+    const refreshSavedRoutes = () => {
+      if (typeof apiService?.getSavedRoutes === 'function') {
+        apiService
+          .getSavedRoutes(currentUser?.id)
+          .then((res: SavedRouteItem[]) => {
+            if (!isCancelled) setSavedRoutes(res || []);
+          })
+          .catch(() => {
+            if (!isCancelled) setSavedRoutes([]);
+          });
+      }
+    };
+    refreshSavedRoutes();
+    window.addEventListener('civictrack_saved_routes_updated', refreshSavedRoutes);
 
     if (typeof apiService?.getNotifications === 'function') {
       apiService
@@ -181,6 +186,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     return () => {
       isCancelled = true;
       window.removeEventListener('civictrack_subscription_updated', handleSubSync);
+      window.removeEventListener('civictrack_saved_routes_updated', refreshSavedRoutes);
     };
   }, [currentUser?.id]);
 
@@ -3304,80 +3310,103 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         {/* ── TAB CONTENT 5: RUTE ALTERNATIF AI ── */}
         {activeTab === 'rute' && (
           <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-[#DCE0E6] p-4 sm:p-6 shadow-xs space-y-4">
-              {/* ── SECTION: RUTE RUTIN SAYA (EARLY WARNING MONITORING) ── */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">
-                      Rute Rutin Saya
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      CivicTrack otomatis memantau koridor jalan rutin Anda dan mengirim peringatan dini jika ada proyek baru bersinggungan (&le; 100m).
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenAIRoute('Pelebaran Jalan Utama')}
-                    className="text-xs font-semibold text-[#0B1220] bg-transparent hover:bg-[#EEF2F8] border border-[rgba(11,18,32,0.16)] hover:border-[#184C78] px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Buka Navigator Peta</span>
-                  </button>
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              {/* Header */}
+              <div className="px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-lg font-extrabold tracking-tight text-slate-900">
+                    Rute rutin saya
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Kami beri tahu kalau ada proyek dalam jarak 100 m.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenAIRoute('Pelebaran Jalan Utama')}
+                  className="px-4 py-2 text-xs font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah rute</span>
+                </button>
+              </div>
 
-                {savedRoutes.length === 0 ? (
-                  <div className="text-center py-6 px-4 bg-white border border-dashed border-slate-200 rounded-xl space-y-2">
-                    <Bookmark className="w-7 h-7 text-slate-300 mx-auto" />
-                    <p className="text-xs font-semibold text-slate-700">Belum ada rute rutin yang disimpan</p>
-                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                      Gunakan pencari rute di bawah untuk merencanakan perjalanan harian Anda (maksimal 3 rute) dan aktifkan proteksi early warning otomatis.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {savedRoutes.map((sr) => (
+              {savedRoutes.length === 0 ? (
+                <div className="text-center py-8 px-4 space-y-2">
+                  <Bookmark className="w-7 h-7 text-slate-300 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">Belum ada rute rutin yang disimpan</p>
+                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                    Gunakan pencari rute di bawah atau klik <strong>+ Tambah rute</strong> (maksimal 3 rute).
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {savedRoutes.map((sr) => {
+                    const mode = (sr.moda_transportasi || 'mobil').toLowerCase();
+                    const isWalk = mode === 'pejalan_kaki' || mode === 'jalan_kaki' || mode === 'walking';
+                    const isMotor = mode === 'motor' || mode === 'motorcycle';
+                    const parts = (sr.nama_rute || '').split(/\s*(?:➔|->|→)\s*/).map((s) => s.trim()).filter(Boolean);
+                    const originLabel =
+                      sr.koordinat_asal?.label && sr.koordinat_asal.label !== 'Lokasi yang dipilih'
+                        ? sr.koordinat_asal.label
+                        : parts[0] || (sr.koordinat_asal?.lat != null ? `${sr.koordinat_asal.lat.toFixed(4)}, ${sr.koordinat_asal.lng.toFixed(4)}` : 'Titik awal');
+                    const destLabel =
+                      sr.koordinat_tujuan?.label && sr.koordinat_tujuan.label !== 'Lokasi yang dipilih'
+                        ? sr.koordinat_tujuan.label
+                        : parts.length > 1
+                        ? parts[parts.length - 1]
+                        : sr.koordinat_tujuan?.lat != null
+                        ? `${sr.koordinat_tujuan.lat.toFixed(4)}, ${sr.koordinat_tujuan.lng.toFixed(4)}`
+                        : 'Tujuan';
+                    const viaLabel = parts.length > 2 ? `lewat ${parts[1]}` : 'langsung';
+
+                    return (
                       <div
                         key={sr.id}
-                        className="p-3.5 bg-white border border-amber-200 rounded-xl flex flex-col justify-between space-y-3 shadow-2xs hover:shadow-xs transition-shadow relative"
+                        className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                              {sr.moda_transportasi === 'motor' ? (
-                                <Bike className="w-3 h-3 text-amber-600" />
-                              ) : (
-                                <Car className="w-3 h-3 text-amber-600" />
-                              )}
-                              <span>{sr.moda_transportasi || 'mobil'}</span>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSavedRoute(sr.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="Hapus rute rutin ini"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                        <div className="flex items-center gap-4 min-w-0 flex-1">
+                          {/* Ikon Moda */}
+                          <div
+                            className="w-11 h-11 rounded-full bg-[#EAF5F1] text-[#0D7A5F] flex items-center justify-center shrink-0"
+                            title={isWalk ? 'Jalan kaki' : isMotor ? 'Motor' : 'Mobil'}
+                          >
+                            {isWalk ? (
+                              <Footprints className="w-5 h-5" />
+                            ) : isMotor ? (
+                              <Bike className="w-5 h-5" />
+                            ) : (
+                              <Car className="w-5 h-5" />
+                            )}
                           </div>
 
-                          <h4 className="font-bold text-xs text-slate-800 line-clamp-2 leading-snug">
-                            {sr.nama_rute}
-                          </h4>
-
-                          <div className="text-[10px] text-slate-500 space-y-0.5">
-                            <div className="truncate">
-                              <span className="font-semibold text-slate-600">Asal: </span>
-                              {sr.koordinat_asal?.lat != null ? `${sr.koordinat_asal.lat.toFixed(4)}, ${sr.koordinat_asal.lng.toFixed(4)}` : 'Lamongan'}
+                          {/* Asal -> via -> Tujuan */}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#0D7A5F] bg-white shrink-0" />
+                              <span className="text-sm font-bold text-slate-900 truncate">
+                                {originLabel}
+                              </span>
                             </div>
-                            <div className="truncate">
-                              <span className="font-semibold text-slate-600">Tujuan: </span>
-                              {sr.koordinat_tujuan?.lat != null ? `${sr.koordinat_tujuan.lat.toFixed(4)}, ${sr.koordinat_tujuan.lng.toFixed(4)}` : 'Lamongan'}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-2.5 flex justify-center shrink-0">
+                                <span className="w-px h-3.5 bg-slate-300" />
+                              </span>
+                              <span className="text-xs text-slate-500 truncate">
+                                {viaLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-2.5 h-2.5 rounded-[3px] bg-slate-900 shrink-0" />
+                              <span className="text-sm font-bold text-slate-900 truncate">
+                                {destLabel}
+                              </span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="pt-1">
+                        {/* Aksi */}
+                        <div className="flex items-center gap-2.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => {
@@ -3387,18 +3416,25 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                                 || null;
                               onOpenAIRoute(targetProj ? targetProj.nama_proyek : sr.nama_rute, targetProj, sr);
                             }}
-                            className="w-full text-center py-2 px-3 text-xs font-bold text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                            title="Dapatkan rute pengalihan cerdas dari AI"
+                            className="px-4 py-2 rounded-xl bg-[#0D7A5F] hover:bg-[#09604B] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-700" />
-                            <span>Dapatkan Rute dari AI</span>
+                            Lihat rute
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedRoute(sr.id)}
+                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Hapus rute rutin ini"
+                            aria-label="Hapus rute rutin"
+                          >
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <LamonganRouteFinder />

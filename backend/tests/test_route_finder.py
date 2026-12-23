@@ -235,3 +235,50 @@ def test_parse_route_intent_reversed_order_does_not_block_without_vehicle(client
     assert body["destination_query"] == "Turi"
     assert body["needs_clarification"] is False
     assert body["reply"] == "Baik, saya carikan rute dari Modo ke Turi."
+
+
+def test_geocode_filters_out_non_lamongan_and_deduplicates(client):
+    """Pencarian 'sidorejo' harus membuang Bojonegoro dan menggabungkan duplikat di Lamongan."""
+    mock_payload = [
+        {
+            "display_name": "Sidorejo, Lamongan, Jawa Timur, 62211, Indonesia",
+            "name": "Sidorejo",
+            "lat": "-7.1180",
+            "lon": "112.4190",
+            "type": "suburb",
+            "importance": 0.6,
+            "address": {"county": "Lamongan"},
+        },
+        {
+            "display_name": "Sidorejo, Bojonegoro, Jawa Timur, 62275, Indonesia",
+            "name": "Sidorejo",
+            "lat": "-7.1550",
+            "lon": "112.0120",
+            "type": "village",
+            "importance": 0.55,
+            "address": {"county": "Bojonegoro"},
+        },
+        {
+            "display_name": "Sidorejo, Lamongan, Jawa Timur, Indonesia",
+            "name": "Sidorejo",
+            "lat": "-7.1182",
+            "lon": "112.4191",
+            "type": "suburb",
+            "importance": 0.5,
+            "address": {"county": "Lamongan"},
+        },
+    ]
+
+    mock_resp = AsyncMock()
+    mock_resp.status_code = 200
+    mock_resp.json = lambda: mock_payload
+
+    with patch("app.routers.route_finder.httpx.AsyncClient.get", return_value=mock_resp):
+        res = client.get("/api/geocode?q=sidorejo")
+
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["results"]) == 1
+    assert "Lamongan" in body["results"][0]["display_name"]
+    assert "Bojonegoro" not in body["results"][0]["display_name"]
+    assert body["is_ambiguous"] is False

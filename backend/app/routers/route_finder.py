@@ -399,14 +399,16 @@ async def geocode_lamongan(q: str = Query(..., min_length=2, max_length=150)):
             detail="Kata kunci lokasi minimal 2 karakter.",
         )
 
+    # Fokuskan pencarian ke Kabupaten Lamongan agar lokasi di kabupaten tetangga (Bojonegoro/Tuban/Gresik) tidak ikut muncul
+    search_q = query_clean if "lamongan" in query_clean.lower() else f"{query_clean}, Lamongan"
     url = f"{settings.NOMINATIM_URL.rstrip('/')}/search"
     params = {
-        "q": query_clean,
+        "q": search_q,
         "format": "jsonv2",
         "countrycodes": "id",
         "viewbox": LAMONGAN_VIEWBOX,
         "bounded": "1",
-        "limit": "6",
+        "limit": "10",
         "addressdetails": "1",
     }
     headers = {"User-Agent": settings.NOMINATIM_USER_AGENT}
@@ -433,7 +435,19 @@ async def geocode_lamongan(q: str = Query(..., min_length=2, max_length=150)):
             detail=f"Gagal menghubungi layanan geocoding: {exc}",
         )
 
-    candidates: List[GeocodeCandidate] = []
+    def _is_in_lamongan(item: Dict[str, Any], display_name: str) -> bool:
+        addr = item.get("address") or {}
+        fields = [
+            addr.get("county"),
+            addr.get("city"),
+            addr.get("state_district"),
+            addr.get("municipality"),
+            addr.get("regency"),
+            display_name,
+        ]
+        return any("lamongan" in str(v).lower() for v in fields if v)
+
+    raw_items: List[Tuple[bool, GeocodeCandidate]] = []
     for item in data if isinstance(data, list) else []:
         try:
             lat = float(item["lat"])
@@ -442,7 +456,8 @@ async def geocode_lamongan(q: str = Query(..., min_length=2, max_length=150)):
             continue
         display_name = str(item.get("display_name") or query_clean)
         short_name = str(item.get("name") or display_name.split(",")[0]).strip()
-        candidates.append(
+        raw_items.append((
+            _is_in_lamongan(item, display_name),
             GeocodeCandidate(
                 display_name=display_name,
                 short_name=short_name,
@@ -450,8 +465,26 @@ async def geocode_lamongan(q: str = Query(..., min_length=2, max_length=150)):
                 lng=lng,
                 type=item.get("type"),
                 importance=float(item.get("importance") or 0.0),
-            )
+            ),
+        ))
+
+    # Jika ada hasil di Lamongan, buang semua hasil kabupaten tetangga (Bojonegoro/Tuban/Gresik)
+    lamongan_only = [cand for in_lmg, cand in raw_items if in_lmg]
+    filtered = lamongan_only if lamongan_only else [cand for _, cand in raw_items]
+
+    # Urutkan dari yang paling relevan & deduplikasi titik kembar (< 500 m dengan nama sama)
+    filtered.sort(key=lambda c: (c.importance, len(c.display_name)), reverse=True)
+    candidates: List[GeocodeCandidate] = []
+    for cand in filtered:
+        is_dup = any(
+            cand.short_name.lower() == prev.short_name.lower()
+            and _haversine_meters(cand.lat, cand.lng, prev.lat, prev.lng) < 500.0
+            for prev in candidates
         )
+        if not is_dup:
+            candidates.append(cand)
+        if len(candidates) >= 6:
+            break
 
     if not candidates:
         return GeocodeResponse(

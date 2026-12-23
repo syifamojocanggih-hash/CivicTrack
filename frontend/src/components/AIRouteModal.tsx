@@ -839,11 +839,17 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
         polyline_data: curRoute.coordinates,
         jarak_km: curRoute.estimasi_jarak_km,
         estimasi_menit: curRoute.estimasi_waktu_menit,
+        moda_transportasi: (
+          travelMode === 'walking' ? 'pejalan_kaki' : travelMode === 'motorcycle' ? 'motor' : 'mobil'
+        ) as 'mobil' | 'motor' | 'pejalan_kaki',
         catatan: `Rute harian via ${currentName} (${travelMode === 'car' ? 'Mobil' : travelMode === 'motorcycle' ? 'Motor' : 'Jalan Kaki'})`,
       };
 
       const saved = await apiService.saveRoute(payload, activeUserId);
       setSavedRoutes((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('civictrack_saved_routes_updated'));
+      }
       setSaveFeedback(`✓ Rute harian berhasil disimpan (${Math.min(3, savedRoutes.length + 1)}/3)`);
       setTimeout(() => setSaveFeedback(null), 3500);
     } catch (err: any) {
@@ -860,6 +866,9 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       const activeUserId = currentUser?.id || (userStr ? JSON.parse(userStr)?.id : undefined);
       await apiService.deleteSavedRoute(id, activeUserId);
       setSavedRoutes((prev) => prev.filter((r) => r.id !== id));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('civictrack_saved_routes_updated'));
+      }
       setSaveFeedback('Rute harian berhasil dihapus.');
       setTimeout(() => setSaveFeedback(null), 3000);
     } catch (err: any) {

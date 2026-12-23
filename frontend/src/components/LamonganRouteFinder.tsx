@@ -174,8 +174,12 @@ export const LamonganRouteFinder: React.FC = () => {
     projectLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     mapInstanceRef.current = map;
+    const resizeTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
 
     return () => {
+      window.clearTimeout(resizeTimer);
       map.remove();
       mapInstanceRef.current = null;
       routeLayerRef.current = null;
@@ -519,16 +523,16 @@ export const LamonganRouteFinder: React.FC = () => {
       className="w-full bg-white border border-[#DCE0E6] rounded-2xl overflow-hidden flex flex-col lg:flex-row text-[#132A3A]"
       style={{ fontFamily: "'Overpass', 'Inter', system-ui, sans-serif" }}
     >
-      {/* ── PANEL KIRI (MAKS 480PX) ── */}
-      <div className="w-full lg:w-[440px] lg:max-w-[480px] shrink-0 p-5 sm:p-6 bg-white border-b lg:border-b-0 lg:border-r border-[#E2E8F0] space-y-4">
-        <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-[#132A3A]">
+      {/* ── PANEL KIRI (LEBIH RAMPING, TINGGI MENGIKUTI PETA) ── */}
+      <div className="w-full lg:w-[360px] lg:max-w-[380px] shrink-0 p-4 sm:p-5 bg-white border-b lg:border-b-0 lg:border-r border-[#E2E8F0] space-y-3 flex flex-col">
+        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-[#132A3A]">
           Cari rute di Lamongan
         </h2>
 
-        <form onSubmit={handleSearchRoutes} className="space-y-3.5">
+        <form onSubmit={handleSearchRoutes} className="space-y-2.5">
           {/* Input Dari */}
           <div className="space-y-1">
-            <label htmlFor="rf-origin" className="block text-xs font-bold text-[#132A3A]">
+            <label htmlFor="rf-origin" className="block text-[11px] font-bold text-[#132A3A]">
               Dari
             </label>
             <div className="relative">
@@ -542,7 +546,7 @@ export const LamonganRouteFinder: React.FC = () => {
                   setOriginAmbiguous(false);
                 }}
                 placeholder="Contoh: Deket, dekat perbatasan Gresik"
-                className="w-full px-3.5 py-2.5 pr-9 text-sm border border-[#CBD5E1] rounded-xl text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none"
+                className="w-full px-3 py-1.5 pr-8 text-xs border border-[#CBD5E1] rounded-lg text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none"
               />
               <button
                 type="button"
@@ -586,7 +590,7 @@ export const LamonganRouteFinder: React.FC = () => {
 
           {/* Input Ke */}
           <div className="space-y-1">
-            <label htmlFor="rf-dest" className="block text-xs font-bold text-[#132A3A]">
+            <label htmlFor="rf-dest" className="block text-[11px] font-bold text-[#132A3A]">
               Ke
             </label>
             <div className="relative">
@@ -600,7 +604,7 @@ export const LamonganRouteFinder: React.FC = () => {
                   setDestAmbiguous(false);
                 }}
                 placeholder="Contoh: Turi"
-                className="w-full px-3.5 py-2.5 pr-9 text-sm border border-[#CBD5E1] rounded-xl text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none"
+                className="w-full px-3 py-1.5 pr-8 text-xs border border-[#CBD5E1] rounded-lg text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none"
               />
               <button
                 type="button"
@@ -643,7 +647,7 @@ export const LamonganRouteFinder: React.FC = () => {
           </div>
 
           {/* Vehicle Selector: Jalan kaki / Motor / Mobil */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {([
               { id: 'jalan_kaki', label: 'Jalan kaki' },
               { id: 'motor', label: 'Motor' },
@@ -653,7 +657,7 @@ export const LamonganRouteFinder: React.FC = () => {
                 key={v.id}
                 type="button"
                 onClick={() => setVehicle(v.id)}
-                className={`py-2 px-3 rounded-xl text-sm font-bold border transition-colors cursor-pointer ${
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                   vehicle === v.id
                     ? 'bg-[#0B4A6F] text-white border-[#0B4A6F]'
                     : 'bg-white text-[#132A3A] border-[#CBD5E1] hover:border-[#0B4A6F]'
@@ -708,9 +712,9 @@ export const LamonganRouteFinder: React.FC = () => {
           <button
             type="submit"
             disabled={isRouting}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#0B4A6F] hover:bg-[#083854] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full py-2 px-3.5 rounded-lg bg-[#0B4A6F] hover:bg-[#083854] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
-            {isRouting && <Loader2 className="w-4 h-4 animate-spin" />}
+            {isRouting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>{isRouting ? 'Mencari rute...' : 'Cari rute'}</span>
           </button>
         </form>
@@ -756,13 +760,13 @@ export const LamonganRouteFinder: React.FC = () => {
         {/* Kotak Chat / Tanya AI (pengganti empty state kosong) */}
         <form
           onSubmit={handleAskAI}
-          className="rounded-xl border border-dashed border-[#0B4A6F]/35 bg-[#F8FAFC] p-3.5 space-y-2.5"
+          className="rounded-lg border border-dashed border-[#0B4A6F]/35 bg-[#F8FAFC] p-2.5 space-y-2"
         >
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B4A6F]">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B4A6F]">
+            <Sparkles className="w-3 h-3" />
             <span>Atau ceritakan mau ke mana (AI)</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={aiInput}
@@ -770,15 +774,15 @@ export const LamonganRouteFinder: React.FC = () => {
               placeholder='Misal: "Dari Deket ke Turi naik motor"'
               disabled={aiLoading}
               aria-label="Ceritakan tujuan perjalanan ke AI"
-              className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-lg text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none disabled:opacity-60"
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] bg-white border border-[#CBD5E1] rounded-lg text-[#132A3A] placeholder:text-[#94A3B8] focus:border-[#0B4A6F] focus:ring-2 focus:ring-[#0B4A6F]/15 outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={aiLoading || aiInput.trim().length < 2}
               aria-label="Kirim pertanyaan rute ke AI"
-              className="px-3 py-2 rounded-lg bg-[#0B4A6F] hover:bg-[#083854] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-2.5 py-1.5 rounded-lg bg-[#0B4A6F] hover:bg-[#083854] text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
               <span>{aiLoading ? '...' : 'Kirim'}</span>
             </button>
           </div>
