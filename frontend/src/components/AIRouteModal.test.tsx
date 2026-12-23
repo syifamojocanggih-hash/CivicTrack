@@ -565,8 +565,8 @@ describe('AIRouteModal', () => {
       />
     );
 
-    const originInput = screen.getByPlaceholderText(/Pilih titik awal.../i) as HTMLInputElement;
-    const destInput = screen.getByPlaceholderText(/Pilih tujuan.../i) as HTMLInputElement;
+    const originInput = screen.getByPlaceholderText(/Pilih titik awal di peta.../i) as HTMLInputElement;
+    const destInput = screen.getByPlaceholderText(/Pilih tujuan di peta.../i) as HTMLInputElement;
 
     expect(originInput.value).toBe('Alun-Alun Lamongan');
     expect(destInput.value).toBe('Jalan Veteran');

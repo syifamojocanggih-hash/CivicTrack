@@ -341,6 +341,37 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
   // State rute rekomendasi (kosong saat titik awal belum ditentukan)
   const [routes, setRoutes] = useState<RouteItem[]>([]);
 
+  // Saring rute duplikat yang geometrinya identik (mis. garis hijau & biru menumpuk di jalan sama)
+  const visibleRoutes = useMemo(() => {
+    const out: RouteItem[] = [];
+    for (const r of routes) {
+      const coords = r.coordinates || [];
+      if (coords.length < 2) {
+        out.push(r);
+        continue;
+      }
+      const mid = coords[Math.floor(coords.length / 2)];
+      const q1 = coords[Math.floor(coords.length / 4)];
+      const q3 = coords[Math.floor((coords.length * 3) / 4)];
+      const isDup = out.some((prev) => {
+        const pCoords = prev.coordinates || [];
+        if (pCoords.length < 2) return false;
+        const distDiff = Math.abs((r.estimasi_jarak_km || 0) - (prev.estimasi_jarak_km || 0));
+        if (distDiff >= 0.05) return false;
+        const pMid = pCoords[Math.floor(pCoords.length / 2)];
+        const pQ1 = pCoords[Math.floor(pCoords.length / 4)];
+        const pQ3 = pCoords[Math.floor((pCoords.length * 3) / 4)];
+        return (
+          getDistanceMeters(mid, pMid) < 40 &&
+          getDistanceMeters(q1, pQ1) < 40 &&
+          getDistanceMeters(q3, pQ3) < 40
+        );
+      });
+      if (!isDup) out.push(r);
+    }
+    return out;
+  }, [routes]);
+
   // State Pemilihan Moda Transportasi Navigasi
   const [travelMode, setTravelMode] = useState<TravelMode>('motorcycle');
 
@@ -966,7 +997,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       travelMode === 'motorcycle' ? 'two-wheeler' : travelMode === 'walking' ? 'walking' : 'driving';
     const modeLabel =
       travelMode === 'car' ? 'Mobil' : travelMode === 'motorcycle' ? 'Sepeda Motor' : 'Jalan Kaki';
-    const fullText = `📍 PANDUAN RUTE CIVICTRACK\nDari: ${origin}\nKe: ${destination}\nModa Transportasi: ${modeLabel}\nRute: ${r.nama_rute} (${r.estimasi_waktu_menit} Menit, ${r.estimasi_jarak_km} km)\n\nLangkah Navigasi:\n${stepsText}\n\nGoogle Maps: ${getGoogleMapsDirUrl(origin, destination, originCoords, destCoords, gmapsMode)}`;
+    const fullText = `📍 PANDUAN RUTE CIVICTRACK\nDari: ${origin}\nKe: ${destination}\nModa Transportasi: ${modeLabel}\nRute: ${r.nama_rute} (${r.estimasi_waktu_menit} Menit, ${r.estimasi_jarak_km} km)\n\nLangkah Navigasi:\n${stepsText}\n\nGoogle Maps: ${getGoogleMapsDirUrl(origin, destination, originCoords, destCoords, gmapsMode, r.coordinates)}`;
 
     try {
       if (navigator?.clipboard?.writeText) {
@@ -1457,10 +1488,10 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
       });
     });
 
-    // 2. Render Polylines Rute yang Terverifikasi
+    // 2. Render Polylines Rute yang Terverifikasi (hanya rute yang benar-benar berbeda)
     const routePolylines: { index: number; polyline: L.Polyline }[] = [];
 
-    routes.forEach((r, idx) => {
+    visibleRoutes.forEach((r, idx) => {
       const isSelected = idx === selectedRouteIndex;
       const hasRealCoords = Boolean(r.geografis_terverifikasi && r.coordinates && r.coordinates.length >= 2);
       if (!hasRealCoords || !r.coordinates) return;
@@ -1613,7 +1644,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
     } else {
       map.setView(projectCoords, 14);
     }
-  }, [routes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, isClosureActive, allProjects, ongoingProjects, activeSavedRouteId]);
+  }, [visibleRoutes, selectedRouteIndex, isOpen, projectCoords, projectName, currentName, currentProj, origin, destination, originCoords, destCoords, travelMode, isProjectCompleted, isClosureActive, allProjects, ongoingProjects, activeSavedRouteId]);
 
   const handleFocusRoute = useCallback(() => {
     const map = mapInstanceRef.current;
@@ -1700,27 +1731,32 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               <form onSubmit={handleReanalyze} className="space-y-3.5">
                 <div className="flex items-center gap-2.5">
                   <div className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden shadow-2xs">
-                    {/* Titik Awal */}
-                    <div className="flex items-center gap-2.5 px-3 py-2.5">
+                    {/* Titik Awal (klik untuk pilih langsung di peta) */}
+                    <div
+                      className={`flex items-center gap-2.5 px-3 py-2.5 cursor-pointer transition-colors ${
+                        pickingMode === 'origin' ? 'bg-emerald-50/80' : 'hover:bg-slate-50/80'
+                      }`}
+                      onClick={() => {
+                        setPickingMode('origin');
+                        setPickingNotice('Klik lokasi di peta untuk Titik Awal');
+                      }}
+                    >
                       <span className="w-3 h-3 rounded-full border-[2.5px] border-[#0D7A5F] bg-white shrink-0" />
                       <input
                         type="text"
+                        readOnly
                         value={origin}
-                        onChange={(e) => {
-                          setActiveSavedRouteId(null);
-                          setOrigin(e.target.value);
-                          setCustomOriginCoords(null);
-                        }}
-                        placeholder="Pilih titik awal..."
+                        placeholder="Pilih titik awal di peta..."
                         aria-label="Titik Awal"
-                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent cursor-pointer"
                       />
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           const next = pickingMode === 'origin' ? null : 'origin';
                           setPickingMode(next);
-                          setPickingNotice(next ? 'Klik lokasi pada peta untuk titik awal' : null);
+                          setPickingNotice(next ? 'Klik lokasi di peta untuk Titik Awal' : null);
                         }}
                         className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                           pickingMode === 'origin'
@@ -1734,27 +1770,32 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                       </button>
                     </div>
 
-                    {/* Titik Tujuan */}
-                    <div className="flex items-center gap-2.5 px-3 py-2.5">
+                    {/* Titik Tujuan (klik untuk pilih langsung di peta) */}
+                    <div
+                      className={`flex items-center gap-2.5 px-3 py-2.5 cursor-pointer transition-colors ${
+                        pickingMode === 'destination' ? 'bg-slate-100' : 'hover:bg-slate-50/80'
+                      }`}
+                      onClick={() => {
+                        setPickingMode('destination');
+                        setPickingNotice('Klik lokasi di peta untuk Titik Tujuan');
+                      }}
+                    >
                       <span className="w-3 h-3 rounded-[3px] bg-slate-900 shrink-0" />
                       <input
                         type="text"
+                        readOnly
                         value={destination}
-                        onChange={(e) => {
-                          setActiveSavedRouteId(null);
-                          setDestination(e.target.value);
-                          setCustomDestCoords(null);
-                        }}
-                        placeholder="Pilih tujuan..."
+                        placeholder="Pilih tujuan di peta..."
                         aria-label="Tujuan"
-                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+                        className="flex-1 min-w-0 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent cursor-pointer"
                       />
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           const next = pickingMode === 'destination' ? null : 'destination';
                           setPickingMode(next);
-                          setPickingNotice(next ? 'Klik lokasi pada peta untuk tujuan' : null);
+                          setPickingNotice(next ? 'Klik lokasi di peta untuk Titik Tujuan' : null);
                         }}
                         className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
                           pickingMode === 'destination'
@@ -1866,7 +1907,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                 </div>
               )}
 
-              {routes.map((r, idx) => {
+              {visibleRoutes.map((r, idx) => {
                 const isSelected = selectedRouteIndex === idx;
                 const accent = routeAccentColor(idx);
                 return (
@@ -1958,7 +1999,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
                   destination,
                   originCoords,
                   destCoords,
-                  travelMode === 'motorcycle' ? 'two-wheeler' : travelMode === 'walking' ? 'walking' : 'driving'
+                  travelMode === 'motorcycle' ? 'two-wheeler' : travelMode === 'walking' ? 'walking' : 'driving',
+                  visibleRoutes[selectedRouteIndex]?.coordinates
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

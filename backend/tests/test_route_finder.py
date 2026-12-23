@@ -282,3 +282,97 @@ def test_geocode_filters_out_non_lamongan_and_deduplicates(client):
     assert "Lamongan" in body["results"][0]["display_name"]
     assert "Bojonegoro" not in body["results"][0]["display_name"]
     assert body["is_ambiguous"] is False
+
+
+def test_parse_route_intent_normalizes_descriptive_border_phrases(client):
+    """'dari pucuk mau ke deket perbatasan gresik' harus dinormalisasi menjadi Pucuk -> Deket agar Nominatim ketemu."""
+    mock_groq_resp = AsyncMock()
+    mock_groq_resp.status_code = 200
+    mock_groq_resp.json = lambda: {
+        "choices": [
+            {
+                "message": {
+                    "content": '{"origin_query": "daerah Pucuk", "destination_query": "deket perbatasan gresik", "vehicle": null, "avoid_project_ids": [], "needs_clarification": false, "reply": "Baik."}'
+                }
+            }
+        ]
+    }
+
+    with patch("app.routers.route_finder.httpx.AsyncClient.post", return_value=mock_groq_resp), \
+         patch("app.routers.route_finder.settings.GROQ_API_KEY", "test-key"):
+        res = client.post(
+            "/api/routes/parse-intent",
+            json={"message": "dari pucuk mau ke deket perbatasan gresik"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["origin_query"] == "Pucuk"
+    assert body["destination_query"] == "deket"
+    assert body["needs_clarification"] is False
+    assert body["reply"] == "Baik, saya carikan rute dari Pucuk ke deket."
+
+
+def test_routes_duration_differs_by_vehicle_mode(client):
+    """Jalan kaki, motor, dan mobil harus punya estimasi waktu yang berbeda dan realistis."""
+    mock_route = {
+        "distance": 10000.0,  # 10 km
+        "duration": 900.0,    # 15 menit (OSRM driving)
+        "geometry": {
+            "coordinates": [
+                [112.4000, -7.1100],
+                [112.4900, -7.1100],
+            ]
+        },
+        "legs": [{"steps": [{"name": "Jalan Raya Lamongan", "distance": 10000.0, "duration": 900.0, "maneuver": {"type": "depart"}}]}],
+    }
+    mock_resp = AsyncMock()
+    mock_resp.status_code = 200
+    mock_resp.json = lambda: {"routes": [mock_route]}
+
+    base_payload = {
+        "origin": {"lat": -7.1100, "lng": 112.4000, "label": "Pucuk"},
+        "destination": {"lat": -7.1100, "lng": 112.4900, "label": "Deket"},
+        "avoid_project_ids": [],
+    }
+
+    durations = {}
+    with patch("app.routers.route_finder.httpx.AsyncClient.get", return_value=mock_resp), \
+         patch("app.routers.route_finder._generate_grounded_ai_advice", new_callable=AsyncMock, return_value=None):
+        for v in ("jalan_kaki", "motor", "mobil"):
+            res = client.post("/api/routes", json={**base_payload, "vehicle": v})
+            assert res.status_code == 200
+            durations[v] = res.json()["routes"][0]["duration_min"]
+
+    assert durations["jalan_kaki"] > durations["mobil"] > durations["motor"]
+    assert durations["jalan_kaki"] >= 120  # 10 km jalan kaki ~ 133 menit
+    assert 20 <= durations["mobil"] <= 30  # 10 km mobil realistis Lamongan ~ 25 mnt (OSRM 15 mnt terlalu cepat)
+
+
+def test_parse_route_intent_deket_ke_mantup_recovers_origin(client):
+    """'deket ke mantup' tetap harus mengenali 'deket' sebagai Kecamatan Deket meski LLM mengira kata 'dekat'."""
+    mock_groq_resp = AsyncMock()
+    mock_groq_resp.status_code = 200
+    mock_groq_resp.json = lambda: {
+        "choices": [
+            {
+                "message": {
+                    "content": '{"origin_query": null, "destination_query": "Mantup", "vehicle": null, "avoid_project_ids": [], "needs_clarification": true, "reply": "Mohon sebutkan asal Anda."}'
+                }
+            }
+        ]
+    }
+
+    with patch("app.routers.route_finder.httpx.AsyncClient.post", return_value=mock_groq_resp), \
+         patch("app.routers.route_finder.settings.GROQ_API_KEY", "test-key"):
+        res = client.post(
+            "/api/routes/parse-intent",
+            json={"message": "deket ke mantup"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["origin_query"].lower() == "deket"
+    assert body["destination_query"] == "Mantup"
+    assert body["needs_clarification"] is False
+    assert body["reply"] == "Baik, saya carikan rute dari deket ke Mantup."

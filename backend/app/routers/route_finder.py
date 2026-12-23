@@ -207,14 +207,15 @@ def _classify_project_impact(
 def _resolve_osrm_profile(vehicle: Literal["jalan_kaki", "motor", "mobil"]) -> Tuple[str, str, str, Optional[str]]:
     """
     Mengembalikan (base_url, profile_path, profile_source, profile_note).
-    Server demo OSRM publik menyediakan profil 'driving' (mobil) dan 'foot' (jalan kaki).
+    Server demo OSRM publik hanya menyediakan jaringan mobil; untuk jalan kaki & motor
+    estimasi waktu disesuaikan secara realistis terhadap jarak.
     """
     if vehicle == "jalan_kaki":
         return (
             settings.OSRM_CAR_URL.strip().rstrip("/"),
             "foot",
-            "osrm_foot",
-            None,
+            "osrm_demo_foot_estimated",
+            "Estimasi waktu jalan kaki dihitung menggunakan kecepatan rata-rata ~4,5 km/jam di atas jalur peta OSRM demo.",
         )
     if vehicle == "motor":
         if settings.OSRM_MOTOR_URL.strip():
@@ -223,7 +224,7 @@ def _resolve_osrm_profile(vehicle: Literal["jalan_kaki", "motor", "mobil"]) -> T
             settings.OSRM_CAR_URL.strip().rstrip("/"),
             "driving",
             "osrm_demo_car_fallback",
-            "Profil motor saat ini memakai jaringan mobil OSRM demo (server khusus motor belum dikonfigurasi di .env). Estimasi waktu dan akses gang kecil bisa berbeda.",
+            "Profil motor saat ini memakai jaringan mobil OSRM demo (server khusus motor belum dikonfigurasi di .env). Estimasi waktu disesuaikan untuk roda dua; akses gang kecil bisa berbeda.",
         )
     return (
         settings.OSRM_CAR_URL.strip().rstrip("/"),
@@ -231,6 +232,23 @@ def _resolve_osrm_profile(vehicle: Literal["jalan_kaki", "motor", "mobil"]) -> T
         "osrm_driving",
         None,
     )
+
+
+def _estimate_duration_min(
+    vehicle: Literal["jalan_kaki", "motor", "mobil"],
+    dist_km: float,
+    osrm_duration_s: float,
+    profile_source: str,
+) -> int:
+    if vehicle == "jalan_kaki":
+        # Kecepatan jalan kaki rata-rata 4.5 km/jam (bukan kecepatan mobil dari OSRM demo)
+        return max(1, round((dist_km / 4.5) * 60.0))
+    osrm_min = osrm_duration_s / 60.0
+    if vehicle == "motor" and profile_source == "osrm_demo_car_fallback":
+        # Motor di jalan raya Lamongan (rata-rata ~42 km/jam dengan hambatan lampu merah/persimpangan)
+        return max(1, round(max(osrm_min * 1.35, (dist_km / 42.0) * 60.0)))
+    # Mobil di jalan raya/kota Lamongan (rata-rata ~35 km/jam; OSRM demo terlalu optimistis ~60-80 km/jam tanpa macet)
+    return max(1, round(max(osrm_min * 1.65, (dist_km / 35.0) * 60.0)))
 
 
 async def _generate_grounded_ai_advice(
@@ -571,7 +589,12 @@ async def search_routes(payload: RouteSearchRequest, db: Session = Depends(get_d
         geom_coords = (r.get("geometry") or {}).get("coordinates") or []
         coords_latlng = [[float(c[1]), float(c[0])] for c in geom_coords if len(c) >= 2]
         dist_km = round(float(r.get("distance") or 0.0) / 1000.0, 2)
-        dur_min = max(1, round(float(r.get("duration") or 0.0) / 60.0))
+        dur_min = _estimate_duration_min(
+            vehicle=payload.vehicle,
+            dist_km=dist_km,
+            osrm_duration_s=float(r.get("duration") or 0.0),
+            profile_source=profile_source,
+        )
         legs = r.get("legs") or []
         roads = _extract_major_roads(legs, max_roads=2)
         steps = _extract_steps(legs)
@@ -758,8 +781,12 @@ async def parse_route_intent(payload: RouteIntentRequest, db: Session = Depends(
         "}\n"
         "Aturan ketat:\n"
         "- Jangan mengarang jarak, waktu tempuh, atau nama jalan rute.\n"
-        "- Kata setelah 'dari' / 'berangkat dari' / 'asal' adalah origin_query.\n"
+        "- Kata setelah 'dari' / 'berangkat dari' / 'asal', atau lokasi SEBELUM kata 'ke'/'menuju', adalah origin_query.\n"
         "- Kata setelah 'ke' / 'menuju' / 'tujuan' adalah destination_query.\n"
+        "- PENTING KHUSUS LAMONGAN: kata 'deket' / 'Deket' adalah nama KECAMATAN DEKET di Kabupaten Lamongan (BUKAN kata sifat 'dekat'). Contoh: 'deket ke mantup' => origin_query='Deket', destination_query='Mantup'.\n"
+        "- NORMALISASI LOKASI UNTUK PENCARIAN PETA (Nominatim): buang kata deskriptif seperti 'perbatasan ...', 'dekat ...', 'sekitar ...', 'daerah ...', 'arah ...', 'ujung timur/barat/utara/selatan'. "
+        "Contoh: 'deket perbatasan gresik' => 'Deket', 'babat perbatasan bojonegoro' => 'Babat', 'daerah sekitar turi' => 'Turi'. "
+        "Jika Anda tahu nama desa/titik spesifik di Lamongan yang berada di perbatasan tersebut (mis. dekat perbatasan Gresik di sisi Deket/Glagah), tetap gunakan nama kecamatan/desa resmi yang ringkas agar ditemukan di peta, bukan kalimat deskriptif.\n"
         "- Contoh urutan terbalik: 'mau ke Turi dari Modo' => origin_query='Modo', destination_query='Turi'.\n"
         "- Jika origin_query dan destination_query SUDAH keduanya ada, set needs_clarification=false dan JANGAN bertanya preferensi kendaraan/hal lain. Cukup tulis reply dengan urutan jelas: 'Baik, saya carikan rute dari <origin> ke <destination>.'\n"
         "- Jika hanya salah satu yang ada, isi yang diketahui saja dan set needs_clarification=true.\n"
@@ -818,8 +845,36 @@ async def parse_route_intent(payload: RouteIntentRequest, db: Session = Depends(
             llm_used=True,
         )
 
-    origin_q = str(parsed.get("origin_query")).strip() if parsed.get("origin_query") else None
-    dest_q = str(parsed.get("destination_query")).strip() if parsed.get("destination_query") else None
+    def _normalize_place_phrase(raw: Optional[str]) -> Optional[str]:
+        if not raw:
+            return None
+        s = str(raw).strip()
+        s = re.sub(r"^(?:daerah|sekitar|dekat|area|wilayah|arah)\s+", "", s, flags=re.IGNORECASE)
+        s = re.sub(r"^(?:daerah|sekitar|dekat|area|wilayah|arah)\s+", "", s, flags=re.IGNORECASE)
+        s = re.sub(
+            r"\s*,?\s*\b(?:perbatasan|dekat|sekitar|arah|ujung\s+(?:timur|barat|utara|selatan))\b.*$",
+            "",
+            s,
+            flags=re.IGNORECASE,
+        )
+        s = re.sub(r"[,.;:\s]+$", "", s).strip()
+        return s or str(raw).strip()
+
+    origin_q = _normalize_place_phrase(parsed.get("origin_query")) if parsed.get("origin_query") else None
+    dest_q = _normalize_place_phrase(parsed.get("destination_query")) if parsed.get("destination_query") else None
+
+    # Pengaman pola "<asal> ke <tujuan>" (mis. "deket ke mantup" saat LLM salah mengira "deket" = "dekat")
+    if (not origin_q or not dest_q) and message:
+        simple_match = re.match(
+            r"^\s*(?:dari\s+)?([A-Za-z][A-Za-z0-9\s\-]{1,40}?)\s+(?:mau\s+)?(?:ke|menuju)\s+([A-Za-z][A-Za-z0-9\s\-]{1,40}?)(?:\s+(?:naik|pakai|dengan|menggunakan)\s+(?:jalan\s+kaki|motor|mobil).*)?$",
+            message,
+            flags=re.IGNORECASE,
+        )
+        if simple_match:
+            if not origin_q:
+                origin_q = _normalize_place_phrase(simple_match.group(1))
+            if not dest_q:
+                dest_q = _normalize_place_phrase(simple_match.group(2))
     raw_vehicle = str(parsed.get("vehicle") or "").strip().lower()
     vehicle: Optional[Literal["jalan_kaki", "motor", "mobil"]] = (
         raw_vehicle if raw_vehicle in {"jalan_kaki", "motor", "mobil"} else None  # type: ignore[assignment]

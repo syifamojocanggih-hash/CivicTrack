@@ -1,7 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AlertCircle, Check, ExternalLink, Loader2, Navigation, Search, Send, Sparkles, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUp,
+  ArrowUpFromDot,
+  Check,
+  CornerUpLeft,
+  CornerUpRight,
+  Flag,
+  Loader2,
+  Navigation,
+  RefreshCcw,
+  Search,
+  Send,
+  Sparkles,
+  Undo2,
+  X,
+} from 'lucide-react';
 
 export interface RouteGeoPoint {
   lat: number;
@@ -81,7 +97,13 @@ function formatDistanceKm(km: number): string {
   return `${km.toFixed(1).replace('.', ',')} km`;
 }
 
-function formatStepInstruction(step: RouteStepItem): string {
+function formatStepDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters <= 0) return '-';
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+function getStepActionTitle(step: RouteStepItem): string {
   const modMap: Record<string, string> = {
     left: 'Belok kiri',
     right: 'Belok kanan',
@@ -92,13 +114,29 @@ function formatStepInstruction(step: RouteStepItem): string {
     straight: 'Lurus terus',
     uturn: 'Putar balik',
   };
-  if (step.instruction_type === 'depart') return `Mulai dari ${step.road_name}`;
-  if (step.instruction_type === 'arrive') return `Tiba di tujuan (${step.road_name})`;
+  if (step.instruction_type === 'depart') return 'Mulai';
+  if (step.instruction_type === 'arrive') return 'Tiba di tujuan';
   if (step.instruction_type === 'roundabout' || step.instruction_type === 'rotary') {
-    return `Masuk bundaran ke ${step.road_name}`;
+    return 'Masuk bundaran';
   }
-  const action = (step.modifier && modMap[step.modifier]) || 'Lanjutkan';
-  return `${action} ke ${step.road_name}`;
+  return (step.modifier && modMap[step.modifier]) || 'Lanjutkan';
+}
+
+function renderStepIcon(step: RouteStepItem, isFirst: boolean) {
+  if (isFirst || step.instruction_type === 'depart') {
+    return <ArrowUpFromDot className="w-4 h-4" />;
+  }
+  if (step.instruction_type === 'arrive') {
+    return <Flag className="w-4 h-4" />;
+  }
+  if (step.instruction_type === 'roundabout' || step.instruction_type === 'rotary') {
+    return <RefreshCcw className="w-4 h-4" />;
+  }
+  const mod = (step.modifier || '').toLowerCase();
+  if (mod.includes('left')) return <CornerUpLeft className="w-4 h-4" />;
+  if (mod.includes('right')) return <CornerUpRight className="w-4 h-4" />;
+  if (mod === 'uturn') return <Undo2 className="w-4 h-4" />;
+  return <ArrowUp className="w-4 h-4" />;
 }
 
 export const LamonganRouteFinder: React.FC = () => {
@@ -509,8 +547,23 @@ export const LamonganRouteFinder: React.FC = () => {
     const d = routeResponse.destination;
     const travelMode =
       vehicle === 'jalan_kaki' ? 'walking' : vehicle === 'motor' ? 'two-wheeler' : 'driving';
-    return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}&travelmode=${travelMode}`;
-  }, [routeResponse, vehicle]);
+    const coords = selectedRoute?.coordinates || [];
+    let waypointsParam = '';
+    if (coords.length >= 4) {
+      const pickIdx =
+        coords.length >= 8
+          ? [Math.floor(coords.length / 3), Math.floor((coords.length * 2) / 3)]
+          : [Math.floor(coords.length / 2)];
+      const pts = pickIdx
+        .map((i) => coords[i])
+        .filter((pt): pt is [number, number] => Array.isArray(pt) && pt.length >= 2)
+        .map((pt) => `${pt[0].toFixed(5)},${pt[1].toFixed(5)}`);
+      if (pts.length > 0) {
+        waypointsParam = `&waypoints=${pts.join('%7C')}`;
+      }
+    }
+    return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}${waypointsParam}&travelmode=${travelMode}`;
+  }, [routeResponse, vehicle, selectedRoute]);
 
   const toggleAvoidProject = (id: number) => {
     setAvoidProjectIds((prev) =>
@@ -656,7 +709,14 @@ export const LamonganRouteFinder: React.FC = () => {
               <button
                 key={v.id}
                 type="button"
-                onClick={() => setVehicle(v.id)}
+                onClick={() => {
+                  setVehicle(v.id);
+                  if (routeResponse) {
+                    executeRouteSearch(routeResponse.origin, routeResponse.destination, v.id, avoidProjectIds);
+                  } else if (originPoint && destPoint) {
+                    executeRouteSearch(originPoint, destPoint, v.id, avoidProjectIds);
+                  }
+                }}
                 className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                   vehicle === v.id
                     ? 'bg-[#0B4A6F] text-white border-[#0B4A6F]'
@@ -846,29 +906,51 @@ export const LamonganRouteFinder: React.FC = () => {
             </button>
 
             {showDirections && (
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2 max-h-56 overflow-y-auto text-xs">
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#E2E8F0]">
-                  <span className="font-bold text-[#132A3A]">Langkah perjalanan (OSRM)</span>
-                  {googleMapsNavUrl && (
-                    <a
-                      href={googleMapsNavUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#0B4A6F] font-semibold hover:underline"
-                    >
-                      <span>Buka Google Maps</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3">
+                <h3 className="text-sm font-extrabold text-[#132A3A]">
+                  Langkah perjalanan
+                </h3>
+
+                <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
+                  {selectedRoute.steps.map((s, idx) => {
+                    const isFirst = idx === 0 || s.instruction_type === 'depart';
+                    return (
+                      <div key={idx} className="flex items-center gap-3 py-2.5 first:pt-0.5 last:pb-0.5">
+                        <span
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            isFirst
+                              ? 'bg-[#0B4A6F] text-white'
+                              : 'bg-[#EEF4F8] text-[#0B4A6F]'
+                          }`}
+                        >
+                          {renderStepIcon(s, isFirst)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[#132A3A] leading-tight">
+                            {getStepActionTitle(s)}
+                          </div>
+                          <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                            {s.road_name}
+                          </div>
+                        </div>
+                        <span className="text-xs font-bold text-[#132A3A] shrink-0 tabular-nums">
+                          {formatStepDistance(s.distance_m)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-                <ol className="space-y-1.5 list-decimal list-inside text-[#334155]">
-                  {selectedRoute.steps.map((s, idx) => (
-                    <li key={idx} className="leading-snug">
-                      {formatStepInstruction(s)}{' '}
-                      <span className="text-[#64748B]">({s.distance_m} m)</span>
-                    </li>
-                  ))}
-                </ol>
+
+                {googleMapsNavUrl && (
+                  <a
+                    href={googleMapsNavUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B4A6F] hover:bg-[#083854] text-white text-xs font-bold flex items-center justify-center transition-colors"
+                  >
+                    Buka di Google Maps
+                  </a>
+                )}
               </div>
             )}
           </div>

@@ -182,11 +182,26 @@ export const getGoogleMapsDirUrl = (
   destination: string,
   origCoords?: [number, number] | null,
   destCoords?: [number, number] | null,
-  travelMode: 'driving' | 'two-wheeler' | 'walking' | 'bicycling' = 'driving'
+  travelMode: 'driving' | 'two-wheeler' | 'walking' | 'bicycling' = 'driving',
+  routeCoordinates?: [number, number][]
 ): string => {
   const o = origCoords ? `${origCoords[0]},${origCoords[1]}` : encodeURIComponent(origin);
   const d = destCoords ? `${destCoords[0]},${destCoords[1]}` : encodeURIComponent(destination);
-  return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}&travelmode=${travelMode}`;
+  let waypointsParam = '';
+  if (Array.isArray(routeCoordinates) && routeCoordinates.length >= 4) {
+    const pickIdx =
+      routeCoordinates.length >= 8
+        ? [Math.floor(routeCoordinates.length / 3), Math.floor((routeCoordinates.length * 2) / 3)]
+        : [Math.floor(routeCoordinates.length / 2)];
+    const pts = pickIdx
+      .map((i) => routeCoordinates[i])
+      .filter((pt): pt is [number, number] => Array.isArray(pt) && pt.length >= 2)
+      .map((pt) => `${pt[0].toFixed(5)},${pt[1].toFixed(5)}`);
+    if (pts.length > 0) {
+      waypointsParam = `&waypoints=${pts.join('%7C')}`;
+    }
+  }
+  return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}${waypointsParam}&travelmode=${travelMode}`;
 };
 
 export const generateNavigationSteps = (
