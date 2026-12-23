@@ -36,6 +36,8 @@ import {
   Camera,
   Film,
   Edit3,
+  MoreHorizontal,
+  ChevronUp,
 } from 'lucide-react';
 import { formatFullDateJakarta, getJakartaYear } from '../utils/dateFormat';
 import { canAdminManageProject, canViewApbdTransparency, isAdminDinasRole, isGovUser } from '../utils/adminOwnership';
@@ -246,9 +248,47 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     };
   }, [currentUser]);
 
-  // UX & Visual states (Legenda peta & Responsivitas Mobile)
+  // UX & Visual states (Legenda peta & Responsivitas Mobile — benar sejak render pertama agar tidak berkedip)
+  const getInitialIsMobile = () => {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia('(max-width: 1023px)').matches;
+    }
+    return window.innerWidth < 1024;
+  };
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(getInitialIsMobile);
   const [isLegendOpen, setIsLegendOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(getInitialIsMobile);
+  const [detailSheetSnap, setDetailSheetSnap] = useState<'peek' | 'half' | 'full'>('half');
+  const [isMobileMoreControlsOpen, setIsMobileMoreControlsOpen] = useState(false);
+  const detailDragStartRef = useRef<{ y: number; snap: 'peek' | 'half' | 'full' } | null>(null);
+  const filterDragStartYRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setIsMobileViewport(e.matches);
+      if (e.matches) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  // Pastikan ukuran peta selalu sinkron saat ukuran wadah berubah
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const container = map?.getContainer?.();
+    if (!map || !container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, []);
 
   // Right Detail Drawer Tabs & Citizen Report form
   const [detailTab, setDetailTab] = useState<'ringkasan' | 'transparansi' | 'aduan'>('ringkasan');
@@ -1448,20 +1488,38 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
     setIsDetailPanelOpen(true);
     setDetailTab('ringkasan');
 
-    // On mobile / small screens (< 1024px), collapse sidebar to prevent overlapping
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    // On mobile / small screens (< 1024px), collapse filter sheet & reset detail to half snap
+    const mobile = isMobileViewport || (typeof window !== 'undefined' && window.innerWidth < 1024);
+    if (mobile) {
       setIsSidebarCollapsed(true);
+      setDetailSheetSnap('half');
+      setIsMobileMoreControlsOpen(false);
     }
 
     const proj = enrichedProjects.find((p) => p.id === id);
-    if (proj && mapInstanceRef.current && typeof mapInstanceRef.current.flyTo === 'function') {
-      mapInstanceRef.current.flyTo([proj.latitude, proj.longitude], 13.8, {
-        animate: true,
-        duration: 1.3,
-        easeLinearity: 0.25,
-      });
+    const map = mapInstanceRef.current;
+    if (proj && map && typeof map.flyTo === 'function') {
+      const targetZoom = 13.8;
+      // Pada mobile, hitung titik tengah baru agar marker tetap di atas bottom sheet (1x flyTo, tanpa panBy)
+      if (mobile && typeof map.project === 'function' && typeof map.unproject === 'function') {
+        const sheetOffsetPx = Math.round((window.innerHeight || 700) * 0.27);
+        const projected = map.project([proj.latitude, proj.longitude], targetZoom);
+        const shifted = L.point(projected.x, projected.y + sheetOffsetPx);
+        const centerLatLng = map.unproject(shifted, targetZoom);
+        map.flyTo(centerLatLng, targetZoom, {
+          animate: true,
+          duration: 0.9,
+          easeLinearity: 0.25,
+        });
+      } else {
+        map.flyTo([proj.latitude, proj.longitude], targetZoom, {
+          animate: true,
+          duration: 1.3,
+          easeLinearity: 0.25,
+        });
+      }
     }
-  }, [enrichedProjects]);
+  }, [enrichedProjects, isMobileViewport]);
 
   // Synchronize initial project selection when navigated from external modal/dashboard
   useEffect(() => {
@@ -1954,10 +2012,10 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         {isSidebarCollapsed && (
           <button
             onClick={handleOpenSearchPanel}
-            className="absolute top-4 left-4 z-20 px-4 py-2.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-xl text-xs font-bold text-[#184C78] hover:bg-slate-50 flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95 animate-fade-in"
+            className="absolute top-4 left-4 z-20 min-h-[44px] px-4 py-2.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-xl text-xs font-bold text-[#184C78] hover:bg-slate-50 flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95 animate-fade-in"
             title="Buka Panel Pencarian & Filter"
           >
-            <Search className="w-3.5 h-3.5 text-[#2563EB]" />
+            <Search className="w-4 h-4 text-[#2563EB]" />
             <span>Pencarian & Filter</span>
             <span className="bg-blue-50 text-[#2563EB] font-extrabold px-1.5 py-0.5 rounded-full text-[10px]">
               {filteredProjects.length}
@@ -1965,14 +2023,31 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           </button>
         )}
 
-        {/* ── 1. LEFT SEARCH & FILTER SIDEBAR (ATTACHED DIRECTLY TO LEFT EDGE) ── */}
-        {/* Slides cleanly on X-axis: 0 to -100% */}
+        {/* ── 1. LEFT SEARCH & FILTER SIDEBAR (Desktop: Left Edge, Mobile: Bottom Sheet) ── */}
         <aside
-          className={`absolute top-0 left-0 bottom-0 h-full w-full sm:w-[390px] xl:w-[420px] bg-white border-r border-slate-200/90 shadow-2xl z-20 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${isSidebarCollapsed
-            ? '-translate-x-full'
-            : 'translate-x-0'
-            }`}
+          className={`fixed lg:absolute inset-x-0 bottom-0 lg:inset-x-auto lg:top-0 lg:left-0 lg:bottom-0 max-h-[88dvh] lg:max-h-none lg:h-full w-full lg:w-[390px] xl:w-[420px] bg-white rounded-t-2xl lg:rounded-none border-t lg:border-t-0 lg:border-r border-slate-200/90 shadow-2xl z-40 lg:z-20 flex flex-col overflow-hidden transition-transform duration-300 lg:duration-500 pb-[env(safe-area-inset-bottom)] lg:pb-0 ${
+            isSidebarCollapsed
+              ? 'translate-y-full lg:translate-y-0 lg:-translate-x-full pointer-events-none lg:pointer-events-auto'
+              : 'translate-y-0 lg:translate-x-0'
+          }`}
         >
+          {/* Mobile Drag Handle (touch-action: none hanya pada gagang) */}
+          <div
+            className="lg:hidden min-h-[44px] flex flex-col items-center justify-center shrink-0 cursor-grab active:cursor-grabbing touch-none select-none bg-white"
+            onPointerDown={(e) => {
+              filterDragStartYRef.current = e.clientY;
+              (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+            }}
+            onPointerUp={(e) => {
+              const startY = filterDragStartYRef.current;
+              filterDragStartYRef.current = null;
+              if (startY != null && e.clientY - startY > 60) {
+                setIsSidebarCollapsed(true);
+              }
+            }}
+          >
+            <span className="w-10 h-1.5 rounded-full bg-slate-300" />
+          </div>
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 shrink-0 bg-white">
             <div className="flex items-start justify-between gap-3">
@@ -2545,6 +2620,15 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
             </button>
 
             <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed(true)}
+              className="lg:hidden flex-1 min-h-[44px] py-3 bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+              aria-label={`Tampilkan (${filteredProjects.length})`}
+            >
+              <span>Tampilkan ({filteredProjects.length})</span>
+            </button>
+
+            <button
               onClick={() => {
                 if (filteredProjects.length > 0) {
                   const targetProject = filteredProjects.reduce(
@@ -2557,7 +2641,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                 }
                 setIsSidebarCollapsed(true);
               }}
-              className="flex-1 py-3 bg-[#111827] hover:bg-black text-white text-xs font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
+              className="hidden lg:flex flex-1 min-h-[44px] py-3 bg-[#111827] hover:bg-black text-white text-xs font-bold rounded-2xl shadow-md items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
               title={`Show (${filteredProjects.length})`}
               aria-label={`Show (${filteredProjects.length})`}
             >
@@ -2567,14 +2651,95 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           </div>
         </aside>
 
-        {/* ── 2. RIGHT DETAIL SIDEBAR (ATTACHED DIRECTLY TO RIGHT EDGE) ── */}
-        {/* Slides cleanly on X-axis directly from the right: 100% to 0 */}
+        {/* ── 2. RIGHT DETAIL SIDEBAR (Desktop: Right Edge, Mobile: 3-Snap Bottom Sheet) ── */}
         <aside
-          className={`absolute top-0 right-0 bottom-0 h-full w-full sm:w-[480px] xl:w-[540px] bg-white border-l border-slate-200/90 shadow-2xl z-30 flex flex-col overflow-hidden transition-transform duration-500 cubic-bezier(0.16, 1, 0.3, 1) ${isDetailPanelOpen
-            ? 'translate-x-0'
-            : 'translate-x-full'
-            }`}
+          data-sheet-snap={isMobileViewport ? detailSheetSnap : 'desktop'}
+          className={`fixed lg:absolute inset-x-0 bottom-0 lg:inset-x-auto lg:top-0 lg:right-0 lg:bottom-0 w-full lg:w-[480px] xl:w-[540px] bg-white rounded-t-2xl lg:rounded-none border-t lg:border-t-0 lg:border-l border-slate-200/90 shadow-2xl z-40 lg:z-30 flex flex-col overflow-hidden transition-[transform,height] duration-300 lg:duration-500 pb-[env(safe-area-inset-bottom)] lg:pb-0 ${
+            detailSheetSnap === 'peek'
+              ? 'h-[max(180px,26dvh)] lg:h-full'
+              : detailSheetSnap === 'full'
+                ? 'h-[90dvh] lg:h-full'
+                : 'h-[55dvh] lg:h-full'
+          } ${
+            isDetailPanelOpen
+              ? 'translate-y-0 lg:translate-x-0'
+              : 'translate-y-full lg:translate-y-0 lg:translate-x-full pointer-events-none lg:pointer-events-auto'
+          }`}
         >
+          {/* Mobile Drag Handle & Snap Switcher (touch-action: none hanya di gagang) */}
+          <div className="lg:hidden shrink-0 bg-slate-50/70 border-b border-slate-100">
+            <div
+              className="min-h-[44px] px-4 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing touch-none select-none"
+              onPointerDown={(e) => {
+                detailDragStartRef.current = { y: e.clientY, snap: detailSheetSnap };
+                (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+              }}
+              onPointerUp={(e) => {
+                const start = detailDragStartRef.current;
+                detailDragStartRef.current = null;
+                if (!start) return;
+                const dy = e.clientY - start.y;
+                if (dy < -45) {
+                  setDetailSheetSnap(start.snap === 'peek' ? 'half' : 'full');
+                } else if (dy > 45) {
+                  if (start.snap === 'full') setDetailSheetSnap('half');
+                  else if (start.snap === 'half') setDetailSheetSnap('peek');
+                  else setIsDetailPanelOpen(false);
+                }
+              }}
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  setDetailSheetSnap((prev) =>
+                    prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'peek'
+                  )
+                }
+                aria-label="Ubah tinggi panel detail"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 cursor-pointer"
+              >
+                {detailSheetSnap === 'full' ? (
+                  <ChevronDown className="w-5 h-5" />
+                ) : (
+                  <ChevronUp className="w-5 h-5" />
+                )}
+              </button>
+              <span className="w-10 h-1.5 rounded-full bg-slate-300" />
+              <div className="min-w-[44px] min-h-[44px] flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsDetailPanelOpen(false)}
+                  aria-label="Tutup Panel Info Proyek"
+                  className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Posisi Intip ringkas: pastikan nama, status, dan progres selalu terlihat */}
+            {detailSheetSnap === 'peek' && (
+              <div className="px-4 pb-3 space-y-1.5">
+                <div className="font-heading text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                  {currentProject.nama_proyek}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#0D3050] capitalize">
+                    {(currentProject.status || 'berjalan').replace(/_/g, ' ')}
+                  </span>
+                  <span className="font-extrabold text-slate-900 tabular-nums">
+                    {currentProject.progres_persen}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full bg-[#0D3050] rounded-full"
+                    style={{ width: `${Math.max(0, Math.min(100, currentProject.progres_persen || 0))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 shrink-0 flex items-center justify-between bg-slate-50/70">
             <div>
@@ -3654,74 +3819,127 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                                               )}
                                             </aside>
 
-                                            {/* ── FLOATING MAP CONTROLS (RIGHT CORNER) ── */}
-                                            {/* Dynamically shifts left when detail drawer is open so it's always accessible! */}
-                                            <div
-                                              className={`absolute bottom-5 z-[1000] flex flex-col gap-2 transition-all duration-500 ${isDetailPanelOpen
-                                                ? 'right-4 sm:right-[500px] xl:right-[560px]'
-                                                : 'right-4'
+                                            {/* ── FLOATING MAP CONTROLS (Desktop: Right Corner, Mobile: Above Sheet & Compact) ── */}
+                                            {!(isMobileViewport && ((isDetailPanelOpen && detailSheetSnap === 'full') || !isSidebarCollapsed)) && (
+                                              <div
+                                                className={`absolute z-[1000] flex flex-col gap-2 transition-all duration-300 lg:duration-500 right-4 ${
+                                                  isMobileViewport
+                                                    ? isDetailPanelOpen
+                                                      ? detailSheetSnap === 'peek'
+                                                        ? 'bottom-[max(196px,calc(26dvh+16px))]'
+                                                        : 'bottom-[calc(55dvh+16px)]'
+                                                      : 'bottom-8'
+                                                    : isDetailPanelOpen
+                                                      ? 'bottom-5 lg:right-[500px] xl:right-[560px]'
+                                                      : 'bottom-5 lg:right-4'
                                                 }`}
-                                            >
-                                              {/* Fokus Seluruh Wilayah Kab. Lamongan (27 Kecamatan) */}
-                                              <button
-                                                onClick={handleFitAllLamongan}
-                                                className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-[#184C78] hover:text-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-all active:scale-95 cursor-pointer group"
-                                                title="Tampilkan Seluruh Wilayah Kab. Lamongan (27 Kecamatan)"
                                               >
-                                                <Compass className="w-4 h-4 group-hover:rotate-45 transition-transform" />
-                                              </button>
+                                                {/* Mobile compact menu "Lainnya" untuk kontrol sekunder */}
+                                                {isMobileViewport && isMobileMoreControlsOpen && (
+                                                  <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-xl p-1.5 flex flex-col gap-1.5 mb-1">
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                        handleFitAllLamongan();
+                                                        setIsMobileMoreControlsOpen(false);
+                                                      }}
+                                                      className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#184C78] hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                                                    >
+                                                      <Compass className="w-4 h-4 shrink-0" />
+                                                      <span>Seluruh Lamongan</span>
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                        setShowBoundaryPolygons(!showBoundaryPolygons);
+                                                        setIsMobileMoreControlsOpen(false);
+                                                      }}
+                                                      className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+                                                        showBoundaryPolygons
+                                                          ? 'bg-[#2563EB] text-white'
+                                                          : 'text-slate-700 hover:bg-slate-100'
+                                                      }`}
+                                                    >
+                                                      <Building2 className="w-4 h-4 shrink-0" />
+                                                      <span>Batas Kecamatan</span>
+                                                    </button>
+                                                  </div>
+                                                )}
 
-                                              {/* Toggle Satellite / Standard Layer */}
-                                              <button
-                                                onClick={() => setActiveLayer(activeLayer === 'standard' ? 'satellite' : 'standard')}
-                                                className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${activeLayer === 'satellite'
-                                                  ? 'bg-[#184C78] text-white border-[#184C78]'
-                                                  : 'bg-white/95 backdrop-blur-md hover:bg-white text-[#184C78] border-slate-200/90'
-                                                  }`}
-                                                title="Ganti Layer Peta (Standard / Satelit)"
-                                              >
-                                                <Layers className="w-4 h-4" />
-                                              </button>
-
-                                              {/* Toggle District Boundary Polygons */}
-                                              <button
-                                                onClick={() => setShowBoundaryPolygons(!showBoundaryPolygons)}
-                                                className={`w-10 h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${showBoundaryPolygons
-                                                  ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                                                  : 'bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 border-slate-200/90'
-                                                  }`}
-                                                title="Tampilkan / Sembunyikan Poligon Batas Kecamatan"
-                                              >
-                                                <Building2 className="w-4 h-4" />
-                                              </button>
-
-                                              {/* My Location (GPS) */}
-                                              <button
-                                                onClick={handleCenterUserLocation}
-                                                className="w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-transform active:scale-95 cursor-pointer"
-                                                title="Pusatkan ke Lokasi Saya (GPS)"
-                                              >
-                                                <Navigation className="w-4 h-4 text-[#2563EB]" />
-                                              </button>
-
-                                              {/* Zoom In & Out */}
-                                              <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-md flex flex-col overflow-hidden">
+                                                {/* Fokus Seluruh Wilayah Kab. Lamongan (Desktop) */}
                                                 <button
-                                                  onClick={handleZoomIn}
-                                                  className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors border-b border-slate-100 cursor-pointer"
-                                                  title="Perbesar Peta"
+                                                  onClick={handleFitAllLamongan}
+                                                  className="hidden lg:flex w-10 h-10 bg-white/95 backdrop-blur-md hover:bg-[#184C78] hover:text-white border border-slate-200/90 rounded-2xl shadow-md items-center justify-center text-[#184C78] transition-all active:scale-95 cursor-pointer group"
+                                                  title="Tampilkan Seluruh Wilayah Kab. Lamongan (27 Kecamatan)"
                                                 >
-                                                  <Plus className="w-4 h-4" />
+                                                  <Compass className="w-4 h-4 group-hover:rotate-45 transition-transform" />
                                                 </button>
+
+                                                {/* Toggle Satellite / Standard Layer (Desktop & Mobile) */}
                                                 <button
-                                                  onClick={handleZoomOut}
-                                                  className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors cursor-pointer"
-                                                  title="Perkecil Peta"
+                                                  onClick={() => setActiveLayer(activeLayer === 'standard' ? 'satellite' : 'standard')}
+                                                  className={`min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-10 lg:h-10 rounded-2xl shadow-md flex items-center justify-center transition-transform active:scale-95 cursor-pointer border ${activeLayer === 'satellite'
+                                                    ? 'bg-[#184C78] text-white border-[#184C78]'
+                                                    : 'bg-white/95 backdrop-blur-md hover:bg-white text-[#184C78] border-slate-200/90'
+                                                    }`}
+                                                  title="Ganti Layer Peta (Standard / Satelit)"
+                                                  aria-label="Ganti Layer Peta"
                                                 >
-                                                  <Minus className="w-4 h-4" />
+                                                  <Layers className="w-4 h-4" />
                                                 </button>
+
+                                                {/* Toggle District Boundary Polygons (Desktop) */}
+                                                <button
+                                                  onClick={() => setShowBoundaryPolygons(!showBoundaryPolygons)}
+                                                  className={`hidden lg:flex w-10 h-10 rounded-2xl shadow-md items-center justify-center transition-transform active:scale-95 cursor-pointer border ${showBoundaryPolygons
+                                                    ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                                                    : 'bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 border-slate-200/90'
+                                                    }`}
+                                                  title="Tampilkan / Sembunyikan Poligon Batas Kecamatan"
+                                                >
+                                                  <Building2 className="w-4 h-4" />
+                                                </button>
+
+                                                {/* My Location GPS (Desktop & Mobile) */}
+                                                <button
+                                                  onClick={handleCenterUserLocation}
+                                                  className="min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-10 lg:h-10 bg-white/95 backdrop-blur-md hover:bg-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] transition-transform active:scale-95 cursor-pointer"
+                                                  title="Pusatkan ke Lokasi Saya (GPS)"
+                                                  aria-label="Pusatkan ke Lokasi Saya"
+                                                >
+                                                  <Navigation className="w-4 h-4 text-[#2563EB]" />
+                                                </button>
+
+                                                {/* Lainnya button (Mobile only) */}
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setIsMobileMoreControlsOpen((v) => !v)}
+                                                  className="lg:hidden min-w-[44px] min-h-[44px] bg-white/95 backdrop-blur-md hover:bg-white border border-slate-200/90 rounded-2xl shadow-md flex items-center justify-center text-[#184C78] cursor-pointer"
+                                                  title="Kontrol peta lainnya"
+                                                  aria-label="Kontrol peta lainnya"
+                                                >
+                                                  <MoreHorizontal className="w-4 h-4" />
+                                                </button>
+
+                                                {/* Zoom In & Out (Desktop only; mobile uses pinch zoom) */}
+                                                <div className="hidden lg:flex bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-md flex-col overflow-hidden">
+                                                  <button
+                                                    onClick={handleZoomIn}
+                                                    className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors border-b border-slate-100 cursor-pointer"
+                                                    title="Perbesar Peta"
+                                                  >
+                                                    <Plus className="w-4 h-4" />
+                                                  </button>
+                                                  <button
+                                                    onClick={handleZoomOut}
+                                                    className="w-10 h-9 flex items-center justify-center text-[#184C78] hover:bg-slate-100 transition-colors cursor-pointer"
+                                                    title="Perkecil Peta"
+                                                  >
+                                                    <Minus className="w-4 h-4" />
+                                                  </button>
+                                                </div>
                                               </div>
-                                            </div>
+                                            )}
                                           </div>
 
                                           {/* MODAL GALERI & REKAP KESELURUHAN DOKUMENTASI PUBLIK (FOTO & VIDEO) */}

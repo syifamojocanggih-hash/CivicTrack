@@ -223,46 +223,46 @@ describe('PublicMapExplorer', () => {
     const searchHeader = screen.getByText('Cari Proyek Pembangunan');
     expect(searchHeader).toBeInTheDocument();
     const leftAside = searchHeader.closest('aside');
-    expect(leftAside).toHaveClass('translate-x-0');
+    expect(leftAside).toHaveClass('lg:translate-x-0');
 
     // Click on a project in the search list to open detail
     const projectCards = await screen.findAllByText(/Proyek Desa A/i);
     await user.click(projectCards[0]);
 
     // Both panels are now open:
-    // 1. Left search panel remains open (has translate-x-0)
-    expect(leftAside).toHaveClass('translate-x-0');
-    expect(leftAside).not.toHaveClass('-translate-x-full');
+    // 1. Left search panel remains open
+    expect(leftAside).toHaveClass('lg:translate-x-0');
+    expect(leftAside).not.toHaveClass('lg:-translate-x-full');
 
-    // 2. Right detail panel is open (has translate-x-0)
+    // 2. Right detail panel is open
     const detailTabs = screen.getByText('Ringkasan');
     expect(detailTabs).toBeInTheDocument();
     const rightAside = detailTabs.closest('aside');
-    expect(rightAside).toHaveClass('translate-x-0');
-    expect(rightAside).not.toHaveClass('translate-x-full');
+    expect(rightAside).toHaveClass('lg:translate-x-0');
+    expect(rightAside).not.toHaveClass('lg:translate-x-full');
 
     // 3. User can close the detail drawer while left search sidebar stays open
     const closeDetailBtn = screen.getByTitle('Tutup Panel Info Proyek');
     await user.click(closeDetailBtn);
-    expect(rightAside).toHaveClass('translate-x-full');
-    expect(leftAside).toHaveClass('translate-x-0');
+    expect(rightAside).toHaveClass('lg:translate-x-full');
+    expect(leftAside).toHaveClass('lg:translate-x-0');
 
     // 4. User can open detail again
     await user.click(projectCards[0]);
-    expect(rightAside).toHaveClass('translate-x-0');
-    expect(leftAside).toHaveClass('translate-x-0');
+    expect(rightAside).toHaveClass('lg:translate-x-0');
+    expect(leftAside).toHaveClass('lg:translate-x-0');
 
     // 5. User can collapse the search sidebar while right detail drawer stays open
     const collapseSearchBtn = screen.getByTitle('Sembunyikan Panel Filter');
     await user.click(collapseSearchBtn);
-    expect(leftAside).toHaveClass('-translate-x-full');
-    expect(rightAside).toHaveClass('translate-x-0');
+    expect(leftAside).toHaveClass('lg:-translate-x-full');
+    expect(rightAside).toHaveClass('lg:translate-x-0');
 
     // 6. User can click floating button to reopen search panel without closing detail drawer
     const reopenSearchBtn = screen.getByTitle('Buka Panel Pencarian & Filter');
     await user.click(reopenSearchBtn);
-    expect(leftAside).toHaveClass('translate-x-0');
-    expect(rightAside).toHaveClass('translate-x-0');
+    expect(leftAside).toHaveClass('lg:translate-x-0');
+    expect(rightAside).toHaveClass('lg:translate-x-0');
   });
 
   it('collapses search sidebar on mobile screens (< 1024px) when project is selected', async () => {
@@ -287,19 +287,23 @@ describe('PublicMapExplorer', () => {
 
     const searchHeader = screen.getByText('Cari Proyek Pembangunan');
     const leftAside = searchHeader.closest('aside');
-    expect(leftAside).toHaveClass('translate-x-0');
+    // Starts collapsed on mobile so map is visible first
+    expect(leftAside).toHaveClass('translate-y-full');
 
-    // Click project on mobile
+    // Open filter sheet, then click project
+    await user.click(screen.getByTitle('Buka Panel Pencarian & Filter'));
+    expect(leftAside).toHaveClass('translate-y-0');
+
     const projectCards = await screen.findAllByText(/Proyek Desa A/i);
     await user.click(projectCards[0]);
 
-    // On mobile, left sidebar is collapsed to avoid screen clutter
-    expect(leftAside).toHaveClass('-translate-x-full');
+    // On mobile, left filter sheet collapses to avoid overlapping
+    expect(leftAside).toHaveClass('translate-y-full');
 
-    // Right detail panel is open
+    // Detail bottom sheet is open
     const detailTabs = screen.getByText('Ringkasan');
     const rightAside = detailTabs.closest('aside');
-    expect(rightAside).toHaveClass('translate-x-0');
+    expect(rightAside).toHaveClass('translate-y-0');
   });
 
   it('calculates nearby projects based on true geographic proximity from current project and filters out distant projects', async () => {
@@ -347,6 +351,7 @@ describe('PublicMapExplorer', () => {
   });
 
   it('selects and displays the newly added project when clicking the Show button', async () => {
+    window.innerWidth = 1280;
     const projectsWithNewest = [
       { id: 29, nama_proyek: 'lalalalalalalalalaalala', wilayah_id: 10, status: 'berjalan', kategori: 'jalan', anggaran: 5000000000, latitude: -7.12, longitude: 112.35, progres_persen: 40, progress_fisik: 40, deskripsi: 'ndaiyo ndaiyo ndaiyo ndaiyo ndaiyo', nama_wilayah: 'Kecamatan Lamongan (Kota)', estimasi_selesai: '2027-04-13' },
       { id: 1, nama_proyek: 'Proyek Lama 1', wilayah_id: 10, status: 'berjalan', kategori: 'jalan', anggaran: 1000000000, latitude: -7.1, longitude: 112.1, progres_persen: 50, progress_fisik: 50, deskripsi: 'Proyek Lama 1', nama_wilayah: 'Kecamatan Lamongan (Kota)' },
@@ -374,10 +379,13 @@ describe('PublicMapExplorer', () => {
       expect(apiService.getProjects).toHaveBeenCalled();
     });
 
+    // Restore desktop width (previous test sets 768)
+    window.innerWidth = 1280;
+
     // Check search header and sidebar
     const searchHeader = screen.getByText('Cari Proyek Pembangunan');
     const leftAside = searchHeader.closest('aside');
-    expect(leftAside).toHaveClass('translate-x-0');
+    expect(leftAside).toHaveClass('lg:translate-x-0');
 
     // Find the Show button with count (3)
     const showButton = screen.getByRole('button', { name: /Show \(3\)/i });
@@ -387,12 +395,12 @@ describe('PublicMapExplorer', () => {
     await user.click(showButton);
 
     // Left sidebar should be collapsed
-    expect(leftAside).toHaveClass('-translate-x-full');
+    expect(leftAside).toHaveClass('lg:-translate-x-full');
 
     // Right detail panel should be open
     const detailTabs = screen.getByText('Ringkasan');
     const rightAside = detailTabs.closest('aside');
-    expect(rightAside).toHaveClass('translate-x-0');
+    expect(rightAside).toHaveClass('lg:translate-x-0');
 
     // The detail panel should display the newly added project (lalalalalalalalalaalala)
     expect(within(rightAside as HTMLElement).getByText('lalalalalalalalalaalala')).toBeInTheDocument();
@@ -465,6 +473,69 @@ describe('PublicMapExplorer', () => {
 
     // Modal closed
     expect(screen.queryByText(/Arsip Keseluruhan Dokumentasi Lapangan/i)).not.toBeInTheDocument();
+  });
+
+  it('starts with filter sheet collapsed on mobile (< 1024px) and cycles detail sheet snaps cleanly', async () => {
+    const user = userEvent.setup();
+    const originalMatchMedia = window.matchMedia;
+    const originalInnerWidth = window.innerWidth;
+
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 390 });
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('1023px'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      render(
+        <PublicMapExplorer
+          projects={mockProjects as any}
+          currentUser={null}
+          onBackToLanding={() => { }}
+          onOpenProjectDetail={() => { }}
+          onOpenAIRoute={() => { }}
+          onOpenAuth={() => { }}
+        />
+      );
+
+      // Filter starts collapsed -> "Pencarian & Filter" button visible immediately
+      const reopenBtn = await screen.findByRole('button', { name: /Pencarian & Filter/i });
+      expect(reopenBtn).toBeInTheDocument();
+
+      // Open filter sheet -> map controls hidden, "Tampilkan (n)" closes sheet
+      await user.click(reopenBtn);
+      const showBtn = await screen.findByRole('button', { name: /Tampilkan \(\d+\)/i });
+      expect(showBtn).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Kontrol peta lainnya/i })).not.toBeInTheDocument();
+
+      // Select a project to open detail bottom sheet (half snap)
+      const projectCards = await screen.findAllByText(/Proyek Desa A/i);
+      await user.click(projectCards[0]);
+
+      const detailSheet = document.querySelector('aside[data-sheet-snap]');
+      expect(detailSheet).toHaveAttribute('data-sheet-snap', 'half');
+      expect(screen.getByRole('button', { name: /Kontrol peta lainnya/i })).toBeInTheDocument();
+
+      // Cycle half -> full (map controls hidden)
+      const snapBtn = screen.getByRole('button', { name: /Ubah tinggi panel detail/i });
+      await user.click(snapBtn);
+      expect(detailSheet).toHaveAttribute('data-sheet-snap', 'full');
+      expect(screen.queryByRole('button', { name: /Kontrol peta lainnya/i })).not.toBeInTheDocument();
+
+      // Cycle full -> peek (map controls reappear, project name/status/progress visible)
+      await user.click(snapBtn);
+      expect(detailSheet).toHaveAttribute('data-sheet-snap', 'peek');
+      expect(screen.getByRole('button', { name: /Kontrol peta lainnya/i })).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: originalInnerWidth });
+    }
   });
 });
 

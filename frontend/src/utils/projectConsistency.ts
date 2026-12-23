@@ -255,18 +255,40 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
   const isDone = p.progres_persen >= 100 || p.status === 'selesai';
   const pct = p.progres_persen ?? 0;
 
+  const startMs = p.tanggal_mulai ? new Date(p.tanggal_mulai).getTime() : NaN;
+  const endMs = p.estimasi_selesai ? new Date(p.estimasi_selesai).getTime() : NaN;
+  const hasValidRange = !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs;
+  const totalWeight = template.reduce((sum, t) => sum + t.bobot, 0) || 100;
+  const toIso = (ms: number) => {
+    const d = new Date(ms);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
   let cumWeight = 0;
 
   return template.map((item, idx) => {
+    const prevWeight = cumWeight;
     cumWeight += item.bobot;
     const stageNumber = idx + 1;
+    const stageStart = hasValidRange
+      ? toIso(startMs + ((endMs - startMs) * prevWeight) / totalWeight)
+      : (p.tanggal_mulai || '');
+    const stageEnd = hasValidRange
+      ? toIso(startMs + ((endMs - startMs) * cumWeight) / totalWeight)
+      : (p.estimasi_selesai || '');
+
     let stageStatus: 'belum_mulai' | 'sedang_berjalan' | 'selesai' = 'belum_mulai';
+    let realMulai: string | undefined = undefined;
     let realSelesai: string | undefined = undefined;
     let catatan: string | undefined = undefined;
 
     if (isDone) {
       stageStatus = 'selesai';
-      realSelesai = p.estimasi_selesai || 'Selesai';
+      realMulai = stageStart || undefined;
+      realSelesai = stageEnd || undefined;
       catatan =
         idx === template.length - 1
           ? 'Seluruh pekerjaan tuntas 100%, serah terima FHO selesai, dan infrastruktur beroperasi penuh.'
@@ -274,10 +296,12 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
     } else {
       if (pct >= cumWeight) {
         stageStatus = 'selesai';
-        realSelesai = 'Selesai';
+        realMulai = stageStart || undefined;
+        realSelesai = stageEnd || undefined;
         catatan = `Pekerjaan tahap ${stageNumber} telah diselesaikan sesuai target teknis.`;
       } else if (pct > cumWeight - item.bobot) {
         stageStatus = 'sedang_berjalan';
+        realMulai = stageStart || undefined;
         catatan =
           p.tahap_terkini ||
           `Pekerjaan konstruksi tahap ${stageNumber} sedang berlangsung aktif di lapangan.`;
@@ -293,9 +317,9 @@ export function getProjectTimelineStages(p: ProyekItem): LinimasaTahap[] {
       nomor_tahap: stageNumber,
       nama_tahap: item.nama,
       deskripsi: item.desc,
-      target_mulai: p.tanggal_mulai || '',
-      target_selesai: p.estimasi_selesai || '',
-      realisasi_mulai: stageStatus !== 'belum_mulai' ? p.tanggal_mulai : undefined,
+      target_mulai: stageStart,
+      target_selesai: stageEnd,
+      realisasi_mulai: realMulai,
       realisasi_selesai: realSelesai,
       persentase_bobot: item.bobot,
       status: stageStatus,

@@ -36,7 +36,6 @@ import {
   Trash2,
   Globe,
   FileText,
-  ChevronRight,
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -295,6 +294,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   ]);
   const [isLoadingDesa, setIsLoadingDesa] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [docSearch, setDocSearch] = useState('');
+  const [docFilterProyek, setDocFilterProyek] = useState('semua');
+  const [docFilterTahap, setDocFilterTahap] = useState('semua');
+  const [docFilterTipe, setDocFilterTipe] = useState<'semua' | 'foto' | 'video'>('semua');
+  const [selectedDocDetail, setSelectedDocDetail] = useState<DokumentasiProyek | null>(null);
+  const [isDocZoomed, setIsDocZoomed] = useState(false);
 
   const [newProjectForm, setNewProjectForm] = useState({
     nama_proyek: '',
@@ -2333,16 +2338,16 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             });
                           }}
                           className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_desa'
-                              ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                              : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                            ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
+                            : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
                             }`}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-bold text-xs text-[#184C78]">Skala Desa / Kelurahan</span>
                             <div
                               className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_desa'
-                                  ? 'border-[#184C78] bg-[#184C78]'
-                                  : 'border-slate-300'
+                                ? 'border-[#184C78] bg-[#184C78]'
+                                : 'border-slate-300'
                                 }`}
                             >
                               {newProjectForm.skala_proyek === 'skala_desa' && (
@@ -2371,16 +2376,16 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             });
                           }}
                           className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_kecamatan'
-                              ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                              : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                            ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
+                            : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
                             }`}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-bold text-xs text-[#184C78]">Skala Kecamatan (Lintas Desa)</span>
                             <div
                               className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_kecamatan'
-                                  ? 'border-[#184C78] bg-[#184C78]'
-                                  : 'border-slate-300'
+                                ? 'border-[#184C78] bg-[#184C78]'
+                                : 'border-slate-300'
                                 }`}
                             >
                               {newProjectForm.skala_proyek === 'skala_kecamatan' && (
@@ -3003,8 +3008,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                         value={editForm.nama_proyek}
                         onChange={(e) => setEditForm({ ...editForm, nama_proyek: e.target.value })}
                         className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
+                          ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                          : 'border-[#DCE0E6] focus:border-[#2980B9]'
                           }`}
                       />
                     </div>
@@ -3020,8 +3025,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           value={editForm.kategori}
                           onChange={(e) => setEditForm({ ...editForm, kategori: e.target.value as ProyekKategori })}
                           className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
-                              : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                            : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         >
                           <option value="jalan">Jalan Raya &amp; Koridor</option>
@@ -3045,8 +3050,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           value={editForm.anggaran}
                           onChange={(e) => setEditForm({ ...editForm, anggaran: Number(e.target.value) })}
                           className={`w-full p-2.5 border rounded-lg font-mono outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                              : 'border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         />
                       </div>
@@ -3065,8 +3070,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           value={editForm.tanggal_mulai}
                           onChange={(e) => setEditForm({ ...editForm, tanggal_mulai: e.target.value })}
                           className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                              : 'border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         />
                       </div>
@@ -3083,8 +3088,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           value={editForm.estimasi_selesai}
                           onChange={(e) => setEditForm({ ...editForm, estimasi_selesai: e.target.value })}
                           className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                              : 'border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         />
                       </div>
@@ -3108,8 +3113,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           value={editForm.progres_persen}
                           onChange={(e) => setEditForm({ ...editForm, progres_persen: Number(e.target.value) })}
                           className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                              : 'border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         />
                       </div>
@@ -3129,8 +3134,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             });
                           }}
                           className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
-                              : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
+                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                            : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
                             }`}
                         >
                           <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
@@ -3793,8 +3798,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           setDocFileError(null);
                         }}
                         className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'file'
-                            ? 'bg-[#184C78] text-white shadow-xs'
-                            : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
+                          ? 'bg-[#184C78] text-white shadow-xs'
+                          : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
                           }`}
                       >
                         <Upload className="w-3.5 h-3.5" />
@@ -3807,8 +3812,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           setDocFileError(null);
                         }}
                         className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${docUploadMode === 'url'
-                            ? 'bg-[#184C78] text-white shadow-xs'
-                            : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
+                          ? 'bg-[#184C78] text-white shadow-xs'
+                          : 'text-[#6C757D] hover:text-[#184C78] hover:bg-white/60'
                           }`}
                       >
                         <Globe className="w-3.5 h-3.5" />
@@ -3846,8 +3851,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                           }}
                           onClick={() => docFileInputRef.current?.click()}
                           className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${isDocDragging
-                              ? 'border-[#2980B9] bg-[#EBF4FB]'
-                              : 'border-[#BDD7EE] bg-[#F8FAFC] hover:border-[#2980B9] hover:bg-[#F0F7FD]'
+                            ? 'border-[#2980B9] bg-[#EBF4FB]'
+                            : 'border-[#BDD7EE] bg-[#F8FAFC] hover:border-[#2980B9] hover:bg-[#F0F7FD]'
                             }`}
                         >
                           <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF4FB] text-[#2980B9] flex items-center justify-center mb-2.5">
@@ -4492,6 +4497,38 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     projects={adminScopedProjects}
                     reports={aduanList}
                     currentUser={currentUser}
+                    unifiedCard={
+                      currentUser.role === 'penanggung_jawab' && unlockedProject
+                        ? (() => {
+                          const rawStatus = getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen);
+                          const statusLabel = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).replace(/_/g, ' ');
+                          const cleanSummary = (unlockedProject.deskripsi || '')
+                            .split(/\n{2,}|\s*---\s*|\s*\[|Sumber Pembiayaan:|Kontraktor:/i)[0]
+                            .trim();
+                          return {
+                            kodeProyek: getProjectEffectiveCode(unlockedProject),
+                            statusLabel,
+                            deskripsi: cleanSummary,
+                            onEdit: () => handleOpenEditModal(unlockedProject),
+                            onDetail: () => onOpenProjectDetail(unlockedProject),
+                            aduanCount: projectAduanList.length,
+                            aduanSub:
+                              projectAduanMenungguCount > 0
+                                ? `${projectAduanMenungguCount} perlu ditanggapi`
+                                : projectAduanList.length > 0
+                                  ? 'Sudah ditanggapi'
+                                  : 'Belum ada laporan',
+                            onOpenAduan: () => onSelectSection?.('aduan'),
+                            evalCount: projectEvaluasiList.length,
+                            evalSub:
+                              projectEvaluasiList.length > 0
+                                ? 'Masa pemeliharaan'
+                                : 'Nihil temuan kerusakan',
+                            onOpenEval: () => onSelectSection?.('evaluasi'),
+                          };
+                        })()
+                        : undefined
+                    }
                     onRefresh={() => {
                       if (typeof apiService?.getProjects === 'function') {
                         apiService.getProjects().then((rows) => {
@@ -4513,93 +4550,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               );
             })()}
 
-            {/* ── METRICS OVERVIEW - KHUSUS HALAMAN KELOLA DATA PROYEK ── */}
-            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (() => {
-              const progressPct = Math.max(0, Math.min(100, Math.round(Number(unlockedProject.progres_persen || 0))));
-              const fmtShortDate = (d?: string | null) => {
-                if (!d) return '-';
-                const parsed = new Date(d);
-                if (Number.isNaN(parsed.getTime())) return d;
-                return parsed
-                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-                  .replace(/\./g, '');
-              };
-              const aduanSub = projectAduanMenungguCount > 0
-                ? `${projectAduanMenungguCount} perlu ditanggapi`
-                : projectAduanList.length > 0
-                  ? 'Sudah ditanggapi'
-                  : 'Belum ada laporan';
-              const evalSub = projectEvaluasiList.length > 0
-                ? 'Masa pemeliharaan'
-                : 'Nihil temuan kerusakan';
-
-              return (
-                <div className="bg-white rounded-[8px] border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-[1.45fr_1fr_0.9fr] divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-                  {/* Left: Realisasi fisik */}
-                  <div className="p-5 sm:p-6 flex flex-col justify-between gap-3.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm font-bold text-slate-900">Realisasi fisik</span>
-                      <span className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">
-                        {progressPct}%
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full bg-[#0D3050] rounded-full transition-all duration-300"
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                      <span>Mulai {fmtShortDate(unlockedProject.tanggal_mulai)}</span>
-                      <span>Selesai {fmtShortDate(unlockedProject.estimasi_selesai)}</span>
-                    </div>
-                  </div>
-
-                  {/* Middle: Pagu anggaran */}
-                  <div className="p-5 sm:p-6 flex flex-col justify-center">
-                    <span className="text-xs text-slate-500">Pagu anggaran</span>
-                    <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-tight">
-                      Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
-                    </div>
-                  </div>
-
-                  {/* Right: Stacked Aduan & Evaluasi rows */}
-                  <div className="divide-y divide-slate-200 flex flex-col">
-                    <button
-                      type="button"
-                      onClick={() => onSelectSection?.('aduan')}
-                      className="flex-1 px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900">
-                          {projectAduanList.length} aduan warga
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          {aduanSub}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onSelectSection?.('evaluasi')}
-                      className="flex-1 px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900">
-                          {projectEvaluasiList.length} evaluasi cacat (AI)
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          {evalSub}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })() : (
+            {/* ── METRICS OVERVIEW - KHUSUS ADMIN/PIMPINAN (penanggung_jawab sudah tergabung di 1 kartu utama) ── */}
+            {!(currentUser.role === 'penanggung_jawab' && unlockedProject) && (
               /* Regular 5-column grid for aparatur_pemerintah / pimpinan_instansi / admin_dinas */
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
                 <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
@@ -4669,165 +4621,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               </div>
             )}
 
-            {currentUser.role === 'penanggung_jawab' && unlockedProject ? (() => {
-              const tech = getProjectTechnicalDetails(unlockedProject);
-              const rawStatus = getDisplayStatus(unlockedProject.status, unlockedProject.progres_persen);
-              const statusLabel = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).replace(/_/g, ' ');
-              const fmtDate = (d?: string | null) => {
-                if (!d) return '-';
-                const parsed = new Date(d);
-                if (Number.isNaN(parsed.getTime())) return d;
-                return parsed
-                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-                  .replace(/\./g, '');
-              };
-              const cleanSummary = (unlockedProject.deskripsi || '')
-                .split(/\n{2,}|\s*---\s*|\s*\[|Sumber Pembiayaan:|Kontraktor:/i)[0]
-                .trim();
-              const contractRows = [
-                { label: 'Dinas', value: unlockedProject.nama_dinas || tech.instansi_penanggung_jawab || '-' },
-                { label: 'Sumber pembiayaan', value: unlockedProject.sumber_dana || tech.sumber_dana || '-' },
-                { label: 'Nomor kontrak LPSE', value: unlockedProject.nomor_kontrak_lpse || tech.nomor_kontrak_lpse || '-' },
-                { label: 'Kontraktor pelaksana', value: unlockedProject.kontraktor_pelaksana || tech.kontraktor_pelaksana || '-' },
-                { label: 'Konsultan pengawas', value: unlockedProject.konsultan_pengawas || tech.konsultan_pengawas || '-' },
-                { label: 'PPK', value: unlockedProject.pejabat_pembuat_komitmen || tech.pejabat_pembuat_komitmen || '-' },
-                { label: 'Mandor / site manager', value: unlockedProject.kepala_mandor || tech.kepala_mandor || '-' },
-              ];
-              const progressVal = Math.max(0, Math.min(100, Number(unlockedProject.progres_persen || 0)));
-
-              return (
-                <div className="bg-white rounded-[8px] border border-slate-200 p-6 sm:p-7 space-y-6 animate-fade-in">
-                  {/* Header row */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="text-xs text-slate-500">
-                        <span className="font-mono">{getProjectEffectiveCode(unlockedProject)}</span>
-                        <span className="mx-1.5">·</span>
-                        <span className="font-bold text-[#0D3050]">{statusLabel}</span>
-                      </div>
-                      <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug mt-1 break-words">
-                        {unlockedProject.nama_proyek}
-                      </h3>
-                      {cleanSummary && (
-                        <p className="text-sm text-slate-500 leading-relaxed mt-1.5 max-w-3xl">
-                          {cleanSummary}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(unlockedProject)}
-                        className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-                      >
-                        Sunting data
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenProjectDetail(unlockedProject)}
-                        className="px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-                      >
-                        Detail lengkap
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 4-column KPI box with thin bottom progress bar */}
-                  <div className="rounded-[8px] border border-slate-200 overflow-hidden">
-                    <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-                      <div className="p-4">
-                        <div className="text-xs text-slate-500">Kemajuan fisik</div>
-                        <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-1">
-                          {progressVal}%
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <div className="text-xs text-slate-500">Pagu anggaran</div>
-                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-1">
-                          Rp {Number(unlockedProject.anggaran || 0).toLocaleString('id-ID')}
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <div className="text-xs text-slate-500">Mulai</div>
-                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
-                          {fmtDate(unlockedProject.tanggal_mulai)}
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <div className="text-xs text-slate-500">Target selesai</div>
-                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
-                          {fmtDate(unlockedProject.estimasi_selesai)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="h-1 w-full bg-slate-100">
-                      <div
-                        className="h-full bg-[#0D3050] transition-all duration-300"
-                        style={{ width: `${progressVal}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Kontrak & penanggung jawab clean horizontal table */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b-2 border-[#0D3050]">
-                      <h4 className="font-heading text-sm font-extrabold text-slate-900">
-                        Kontrak &amp; penanggung jawab
-                      </h4>
-                      <span className="text-xs font-bold text-[#0D7A5F]">
-                        ✓ LPSE terverifikasi
-                      </span>
-                    </div>
-                    <div className="divide-y divide-slate-100 text-xs sm:text-[13px]">
-                      {contractRows.map((row) => (
-                        <div
-                          key={row.label}
-                          className="py-2.5 grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-0.5 sm:gap-4"
-                        >
-                          <span className="text-slate-500">{row.label}</span>
-                          <span className="font-semibold text-slate-900 break-words">
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Bottom outline action buttons */}
-                  <div className="pt-2 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedProjectForTimeline(unlockedProject.id);
-                        onSelectSection?.('linimasa');
-                      }}
-                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-                    >
-                      Perbarui linimasa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewDocForm((prev) => ({ ...prev, proyek_id: unlockedProject.id }));
-                        onSelectSection?.('dokumentasi');
-                        setIsNewDocModalOpen(true);
-                      }}
-                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-                    >
-                      Unggah dokumentasi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSelectSection?.('aduan')}
-                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-                    >
-                      Tanggapi aduan warga
-                    </button>
-                  </div>
-                </div>
-              );
-            })() : (
+            {currentUser.role === 'penanggung_jawab' && unlockedProject ? null : (
               <>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
                   <div className="flex items-center gap-2 flex-1 max-w-md">
@@ -4993,336 +4787,618 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         )}
 
         {/* ── TAB CONTENT 2: LINIMASA & TAHAPAN ── */}
-        {activeTab === 'linimasa' && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-              <div className="flex items-center gap-3">
-                <label className="text-xs font-bold text-[#184C78]">
-                  {currentUser.role === 'penanggung_jawab' && unlockedProject ? 'Proyek Dikelola:' : 'Pilih Proyek:'}
-                </label>
-                {currentUser.role === 'penanggung_jawab' && unlockedProject ? (
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-[#EBF4FB] rounded-lg border border-[#BDD7EE]">
-                    <span className="font-mono font-bold text-xs text-[#184C78] bg-white px-2 py-0.5 rounded shadow-2xs">
-                      {getProjectEffectiveCode(unlockedProject)}
-                    </span>
-                    <span className="text-xs font-semibold text-[#184C78]">
-                      {unlockedProject.nama_proyek}
-                    </span>
-                    <span className="text-[10.5px] text-[#2980B9] font-medium">
-                      (Progres: {unlockedProject.progres_persen}%)
-                    </span>
-                  </div>
-                ) : (
-                  <select
-                    value={selectedProjectForTimeline}
-                    onChange={(e) => setSelectedProjectForTimeline(Number(e.target.value))}
-                    className="text-xs p-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
-                  >
-                    {projectList.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        [{getProjectEffectiveCode(p)}] {p.nama_proyek} (Progres: {p.progres_persen}%)
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
+        {activeTab === 'linimasa' && (() => {
+          const activeTimelineProject =
+            (currentUser.role === 'penanggung_jawab' && unlockedProject)
+              ? unlockedProject
+              : projectList.find((p) => p.id === selectedProjectForTimeline) || null;
+          const fmtTimelineDate = (d?: string | null) => {
+            if (!d) return '-';
+            const parsed = new Date(d);
+            if (Number.isNaN(parsed.getTime())) return d;
+            return parsed
+              .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+              .replace(/\./g, '');
+          };
+          const timelinePct = Math.max(
+            0,
+            Math.min(100, Math.round(Number(activeTimelineProject?.progres_persen || 0)))
+          );
+          const completedCount = timelineStages.filter((s) => s.status === 'selesai').length;
 
-              {currentUser.role !== 'penanggung_jawab' && (
-                <button
-                  onClick={() => setIsNewStageModalOpen(true)}
-                  className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
+          return (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-[280px_1fr] divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+              {/* Left Summary Column */}
+              <div className="p-6 sm:p-7 flex flex-col justify-between relative overflow-hidden bg-white">
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -bottom-10 -left-10 w-44 h-44 text-slate-200/70"
+                  viewBox="0 0 200 200"
+                  fill="none"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Tahapan Linimasa</span>
-                </button>
-              )}
-            </div>
+                  <circle cx="0" cy="200" r="60" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="0" cy="200" r="95" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="0" cy="200" r="130" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="0" cy="200" r="165" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
 
-            {(() => {
-              const activeTimelineProject =
-                (currentUser.role === 'penanggung_jawab' && unlockedProject)
-                  ? unlockedProject
-                  : projectList.find((p) => p.id === selectedProjectForTimeline) || null;
-              const fmtTimelineDate = (d?: string | null) => {
-                if (!d) return '-';
-                const parsed = new Date(d);
-                if (Number.isNaN(parsed.getTime())) return d;
-                return parsed
-                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-                  .replace(/\./g, '');
-              };
-              const timelinePct = Math.max(
-                0,
-                Math.min(100, Math.round(Number(activeTimelineProject?.progres_persen || 0)))
-              );
-
-              return (
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 leading-tight">
-                        Tahapan pekerjaan
-                      </h3>
-                      {activeTimelineProject && (
-                        <p className="text-xs sm:text-sm text-slate-500 mt-1 break-words">
-                          {activeTimelineProject.nama_proyek} · Jadwal {fmtTimelineDate(activeTimelineProject.tanggal_mulai)} – {fmtTimelineDate(activeTimelineProject.estimasi_selesai)}
-                        </p>
-                      )}
+                <div className="relative z-10">
+                  <div className="text-xs text-slate-500">Tahapan pekerjaan</div>
+                  <h3 className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-snug mt-1 break-words">
+                    {activeTimelineProject?.nama_proyek || 'Pilih proyek'}
+                  </h3>
+                  {activeTimelineProject && (
+                    <div className="text-xs font-mono text-slate-500 mt-1">
+                      {getProjectEffectiveCode(activeTimelineProject)}
                     </div>
-                    {activeTimelineProject && (
-                      <div className="text-3xl font-extrabold text-slate-900 tabular-nums shrink-0 leading-none">
-                        {timelinePct}%
-                      </div>
-                    )}
+                  )}
+
+                  {currentUser.role !== 'penanggung_jawab' && (
+                    <div className="mt-4 space-y-2">
+                      <select
+                        aria-label="Pilih proyek linimasa"
+                        value={selectedProjectForTimeline}
+                        onChange={(e) => setSelectedProjectForTimeline(Number(e.target.value))}
+                        className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:border-[#0D3050] font-medium"
+                      >
+                        {projectList.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            [{getProjectEffectiveCode(p)}] {p.nama_proyek}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setIsNewStageModalOpen(true)}
+                        className="w-full px-3 py-2 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Tahapan Linimasa</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="border-t border-slate-200 my-5" />
+
+                  <div className="text-5xl font-extrabold text-slate-900 tabular-nums leading-none">
+                    {timelinePct}%
+                  </div>
+                  <div className="text-xs text-slate-500 mt-2">
+                    {completedCount} dari {timelineStages.length} tahap selesai
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 mt-3 overflow-hidden">
+                    <div
+                      className="h-full bg-[#0D3050] rounded-full transition-all duration-300"
+                      style={{ width: `${timelinePct}%` }}
+                    />
                   </div>
 
-                  {timelineStages.length === 0 ? (
-                    <div className="p-8 sm:p-12 text-center bg-[#F8FAFC] border-2 border-dashed border-[#BDD7EE] rounded-2xl space-y-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mx-auto shadow-2xs">
-                        <Clock className="w-7 h-7" />
+                  {activeTimelineProject && (
+                    <div className="mt-6 space-y-3 text-xs">
+                      <div>
+                        <div className="text-slate-500">Mulai</div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {fmtTimelineDate(activeTimelineProject.tanggal_mulai)}
+                        </div>
                       </div>
-                      <div className="space-y-1">
-                        <h4 className="font-bold text-sm sm:text-base text-[#184C78]">Belum Ada Tahapan Linimasa</h4>
-                        <p className="text-xs text-[#6C757D] max-w-md mx-auto leading-relaxed">
-                          {currentUser.role === 'penanggung_jawab'
-                            ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu. Tahapan baru akan ditambahkan oleh dinas penanggung jawab.'
-                            : 'Proyek ini belum memiliki rincian tahapan pengerjaan konstruksi fisik. Sebagai aparatur pemerintah / dinas, Anda dapat menambahkan tahapan linimasa dan bobot secara manual.'}
-                        </p>
+                      <div>
+                        <div className="text-slate-500">Target selesai</div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {fmtTimelineDate(activeTimelineProject.estimasi_selesai)}
+                        </div>
                       </div>
-                      {currentUser.role !== 'penanggung_jawab' && (
-                        <button
-                          type="button"
-                          onClick={() => setIsNewStageModalOpen(true)}
-                          className="btn-primary !h-9 text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Tambah Tahapan Linimasa Sekarang</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {timelineStages.map((stage, idx) => {
-                        const isDone = stage.status === 'selesai';
-                        const isActive = stage.status === 'sedang_berjalan';
-                        const isLast = idx === timelineStages.length - 1;
-                        const statusText = isDone
-                          ? 'Selesai'
-                          : isActive
-                            ? 'Sedang berjalan'
-                            : 'Belum mulai';
-
-                        return (
-                          <div
-                            key={stage.id}
-                            className={`relative flex items-start gap-4 transition-colors ${
-                              isActive
-                                ? 'bg-[#F4F7FA] rounded-xl px-4 py-4 sm:px-5 sm:py-5 -mx-2 sm:-mx-3'
-                                : 'px-2 sm:px-2 py-3.5'
-                            }`}
-                          >
-                            {/* Left node + vertical connector */}
-                            <div className="relative flex flex-col items-center shrink-0">
-                              <div
-                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 ${
-                                  isDone
-                                    ? 'bg-[#0D7A5F] text-white'
-                                    : isActive
-                                      ? 'bg-[#0D3050] text-white'
-                                      : 'bg-white text-slate-600 border border-slate-300'
-                                }`}
-                              >
-                                {isDone ? <Check className="w-4 h-4 stroke-[2.5]" /> : (stage.nomor_tahap || idx + 1)}
-                              </div>
-                              {!isLast && (
-                                <span
-                                  aria-hidden="true"
-                                  className={`w-[1.5px] flex-1 min-h-[28px] mt-1 ${
-                                    isDone ? 'bg-[#0D7A5F]/40' : 'bg-slate-200'
-                                  }`}
-                                />
-                              )}
-                            </div>
-
-                            {/* Center content */}
-                            <div className="flex-1 min-w-0 pt-0.5">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                                <div className="min-w-0">
-                                  <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug break-words">
-                                    {stage.nama_tahap}
-                                  </h4>
-                                  <p className="text-xs text-slate-500 mt-0.5">
-                                    {statusText} · Bobot {stage.persentase_bobot}%
-                                  </p>
-                                </div>
-
-                                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                                  {isActive ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditStageModal(stage)}
-                                      className="px-4 py-2 rounded-full bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
-                                    >
-                                      Perbarui progres
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditStageModal(stage)}
-                                      className="px-2 py-1 text-xs sm:text-sm font-bold text-[#0D3050] hover:underline cursor-pointer"
-                                      title="Edit Rincian & Status Tahapan"
-                                    >
-                                      Edit
-                                    </button>
-                                  )}
-                                  {currentUser.role !== 'penanggung_jawab' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteTimelineStage(stage.id)}
-                                      className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-red-50 cursor-pointer"
-                                      title="Hapus Tahapan Ini"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              {isActive && (
-                                <div className="mt-3 space-y-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                                  {stage.deskripsi && <p>{stage.deskripsi}</p>}
-                                  {stage.catatan_lapangan && (
-                                    <p>Catatan pengawas: {stage.catatan_lapangan}</p>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
                     </div>
                   )}
                 </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
-        {activeTab === 'dokumentasi' && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-              <div>
-                <h2 className="text-base font-bold font-heading text-[#184C78]">
-                  Galeri Foto &amp; Video Dokumentasi Proyek
-                </h2>
-                <p className="text-xs text-[#6C757D]">
-                  Arsip visual kemajuan fisik per tahapan linimasa sebagai bukti pertanggungjawaban publik.
-                </p>
               </div>
 
-              <button
-                onClick={() => setIsNewDocModalOpen(true)}
-                className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
-              >
-                <Upload className="w-4 h-4" />
-                <span>Unggah Dokumentasi Baru</span>
-              </button>
-            </div>
-
-            {(() => {
-              const filteredDocs =
-                currentUser.role === 'penanggung_jawab' && unlockedProject
-                  ? dokumentasiList.filter(
-                    (doc) =>
-                      doc.proyek_id === unlockedProject.id ||
-                      (doc.nama_proyek &&
-                        unlockedProject.nama_proyek &&
-                        doc.nama_proyek.toLowerCase() === unlockedProject.nama_proyek.toLowerCase())
-                  )
-                  : dokumentasiList;
-
-              if (filteredDocs.length === 0) {
-                return (
-                  <div className="bg-white rounded-2xl border border-dashed border-[#BDD7EE] p-8 text-center space-y-2">
-                    <Upload className="w-8 h-8 text-[#2980B9] mx-auto opacity-60" />
-                    <h4 className="font-bold text-sm text-[#184C78]">Belum Ada Dokumentasi Lapangan</h4>
-                    <p className="text-xs text-[#6C757D] max-w-md mx-auto">
-                      {currentUser.role === 'penanggung_jawab' && unlockedProject
-                        ? `Belum ada bukti dokumentasi fisik untuk proyek ${unlockedProject.nama_proyek}. Silakan klik tombol "Unggah Dokumentasi Baru" di atas.`
-                        : 'Belum ada arsip dokumentasi fisik yang diunggah untuk proyek ini.'}
-                    </p>
+              {/* Right Stages List Column */}
+              <div className="p-5 sm:p-6">
+                {timelineStages.length === 0 ? (
+                  <div className="p-8 sm:p-12 text-center bg-slate-50 border border-dashed border-slate-300 rounded-xl space-y-4">
+                    <div className="w-12 h-12 rounded-xl bg-slate-100 text-[#0D3050] flex items-center justify-center mx-auto">
+                      <Clock className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="font-bold text-sm text-slate-900">Belum Ada Tahapan Linimasa</h4>
+                      <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                        {currentUser.role === 'penanggung_jawab'
+                          ? 'Proyek ini belum memiliki rincian tahapan pengerjaan fisik konstruksi yang ditetapkan oleh dinas pengampu.'
+                          : 'Tambahkan tahapan linimasa dan bobot secara manual untuk mulai memantau progres.'}
+                      </p>
+                    </div>
+                    {currentUser.role !== 'penanggung_jawab' && (
+                      <button
+                        type="button"
+                        onClick={() => setIsNewStageModalOpen(true)}
+                        className="px-4 py-2 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Tambah Tahapan Linimasa Sekarang</span>
+                      </button>
+                    )}
                   </div>
-                );
-              }
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {timelineStages.map((stage, idx) => {
+                      const isDone = stage.status === 'selesai';
+                      const isActive = stage.status === 'sedang_berjalan';
+                      const statusText = isDone
+                        ? 'Selesai'
+                        : isActive
+                          ? 'Sedang berjalan'
+                          : 'Belum mulai';
+                      const hasNotes = Boolean(stage.deskripsi || stage.catatan_lapangan);
 
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {filteredDocs.map((doc) => (
+                      return (
+                        <div
+                          key={stage.id}
+                          className={
+                            isActive
+                              ? 'bg-[#F4F7FA] rounded-xl px-4 py-4 my-2 border-none'
+                              : 'py-4 px-1'
+                          }
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3.5 min-w-0">
+                              <div
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isDone
+                                  ? 'bg-[#E6F7F1] text-[#0D7A5F]'
+                                  : isActive
+                                    ? 'bg-[#0D3050] text-white'
+                                    : 'bg-slate-100 text-slate-700'
+                                  }`}
+                              >
+                                {isDone ? <Check className="w-4 h-4 stroke-[2.5]" /> : (stage.nomor_tahap || idx + 1)}
+                              </div>
+
+                              <div className="min-w-0">
+                                <h4 className="text-sm font-bold text-slate-900 leading-snug break-words">
+                                  {stage.nama_tahap}
+                                </h4>
+                                <p
+                                  className={`text-xs mt-0.5 ${isActive ? 'text-amber-700 font-medium' : 'text-slate-500'
+                                    }`}
+                                >
+                                  {statusText} · Bobot {stage.persentase_bobot}%
+                                </p>
+
+                                {isActive && hasNotes && (
+                                  <details className="mt-2 group">
+                                    <summary className="text-xs font-semibold text-slate-600 hover:text-[#0D3050] cursor-pointer select-none list-none inline-flex items-center gap-1">
+                                      <span className="transition-transform group-open:rotate-90 inline-block">▸</span>
+                                      <span>Lihat catatan</span>
+                                    </summary>
+                                    <div className="mt-1.5 space-y-1 text-xs text-slate-600 leading-relaxed">
+                                      {stage.deskripsi && <p>{stage.deskripsi}</p>}
+                                      {stage.catatan_lapangan && (
+                                        <p>Catatan pengawas: {stage.catatan_lapangan}</p>
+                                      )}
+                                    </div>
+                                  </details>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {isActive ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditStageModal(stage)}
+                                  className="px-4 py-2 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                                >
+                                  Perbarui progres
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditStageModal(stage)}
+                                  aria-label={`Edit ${stage.nama_tahap}`}
+                                  title="Edit"
+                                  className="p-2 rounded-lg text-slate-500 hover:text-[#0D3050] hover:bg-slate-100 cursor-pointer transition-colors"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                              )}
+                              {currentUser.role !== 'penanggung_jawab' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTimelineStage(stage.id)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
+                                  title="Hapus Tahapan Ini"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ── TAB CONTENT 3: DOKUMENTASI LAPANGAN ── */}
+        {activeTab === 'dokumentasi' && (() => {
+          const baseDocs =
+            currentUser.role === 'penanggung_jawab' && unlockedProject
+              ? dokumentasiList.filter(
+                (doc) =>
+                  doc.proyek_id === unlockedProject.id ||
+                  (doc.nama_proyek &&
+                    unlockedProject.nama_proyek &&
+                    doc.nama_proyek.toLowerCase() === unlockedProject.nama_proyek.toLowerCase())
+              )
+              : dokumentasiList;
+
+          const proyekOptions = Array.from(
+            new Set(baseDocs.map((d) => d.nama_proyek).filter(Boolean))
+          );
+          const tahapOptions = Array.from(
+            new Set(baseDocs.map((d) => d.nama_tahap).filter(Boolean))
+          );
+
+          const isVideoDoc = (doc: DokumentasiProyek) =>
+            doc.tipe_file === 'video' ||
+            (doc.foto_url || '').startsWith('data:video/') ||
+            /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url || '');
+
+          const filteredDocs = baseDocs.filter((doc) => {
+            if (docSearch.trim() && !`${doc.judul} ${doc.deskripsi} ${doc.nama_proyek}`.toLowerCase().includes(docSearch.trim().toLowerCase())) {
+              return false;
+            }
+            if (docFilterProyek !== 'semua' && doc.nama_proyek !== docFilterProyek) {
+              return false;
+            }
+            if (docFilterTahap !== 'semua' && doc.nama_tahap !== docFilterTahap) {
+              return false;
+            }
+            if (docFilterTipe === 'video' && !isVideoDoc(doc)) return false;
+            if (docFilterTipe === 'foto' && isVideoDoc(doc)) return false;
+            return true;
+          });
+
+          const fmtDocDate = (d?: string | null) => {
+            if (!d) return '-';
+            const parsed = new Date(d);
+            if (Number.isNaN(parsed.getTime())) return d;
+            return parsed
+              .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+              .replace(/\./g, '');
+          };
+
+          return (
+            <div className="space-y-4">
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                    Galeri Dokumentasi Proyek
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Bukti kemajuan fisik tiap tahapan untuk publik.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsNewDocModalOpen(true)}
+                  className="px-5 py-2.5 rounded-full bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer transition-colors self-start sm:self-auto"
+                >
+                  Unggah Dokumentasi Baru
+                </button>
+              </div>
+
+              {/* Search & Filters */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <input
+                  type="text"
+                  value={docSearch}
+                  onChange={(e) => setDocSearch(e.target.value)}
+                  placeholder="Cari judul dokumentasi"
+                  className="flex-1 px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0D3050]"
+                />
+                <div className="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Filter proyek dokumentasi"
+                    value={docFilterProyek}
+                    onChange={(e) => setDocFilterProyek(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                  >
+                    <option value="semua">Semua proyek</option>
+                    {proyekOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter tahapan dokumentasi"
+                    value={docFilterTahap}
+                    onChange={(e) => setDocFilterTahap(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                  >
+                    <option value="semua">Semua tahapan</option>
+                    {tahapOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter tipe media"
+                    value={docFilterTipe}
+                    onChange={(e) => setDocFilterTipe(e.target.value as 'semua' | 'foto' | 'video')}
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050]"
+                  >
+                    <option value="semua">Foto &amp; video</option>
+                    <option value="foto">Foto</option>
+                    <option value="video">Video</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* 3-Column Card Grid + Dashed Add Card */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredDocs.map((doc) => {
+                  const isVid = isVideoDoc(doc);
+                  return (
                     <div
                       key={doc.id}
-                      className="bg-white rounded-2xl border border-[#DCE0E6] overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                      className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between"
                     >
                       <div>
-                        <div className="relative h-44 bg-slate-900 overflow-hidden flex items-center justify-center">
-                          {doc.tipe_file === 'video' ||
-                            doc.foto_url.startsWith('data:video/') ||
-                            /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
-                            <video
-                              src={doc.foto_url}
-                              controls
-                              preload="metadata"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <img
-                              src={doc.foto_url}
-                              alt={doc.judul}
-                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                            />
-                          )}
-                          <span className="absolute bottom-2 left-2 text-[10px] font-bold bg-black/75 text-white px-2 py-0.5 rounded backdrop-blur-xs flex items-center gap-1 pointer-events-none">
-                            {doc.tipe_file === 'video' ||
-                              doc.foto_url.startsWith('data:video/') ||
-                              /\.(mp4|mov|webm|avi)(\?|$)/i.test(doc.foto_url) ? (
-                              <>
-                                <Film className="w-3 h-3 text-cyan-300" />
-                                <span>{doc.nama_tahap || 'Video Rekaman / Drone'}</span>
-                              </>
+                        <div className="h-48 bg-[#CBD5E1]/60 overflow-hidden flex items-center justify-center relative">
+                          {doc.foto_url ? (
+                            isVid ? (
+                              <video
+                                src={doc.foto_url}
+                                controls
+                                preload="metadata"
+                                className="w-full h-full object-cover"
+                              />
                             ) : (
-                              <>
-                                <ImageIcon className="w-3 h-3 text-emerald-300" />
-                                <span>{doc.nama_tahap || 'Inspeksi Fisik'}</span>
-                              </>
-                            )}
-                          </span>
+                              <img
+                                src={doc.foto_url}
+                                alt={doc.judul}
+                                className="w-full h-full object-cover"
+                              />
+                            )
+                          ) : (
+                            <span className="text-sm font-bold text-slate-700">Foto proyek</span>
+                          )}
                         </div>
 
                         <div className="p-4 space-y-2">
-                          <div className="text-[10px] text-[#6C757D] font-mono flex items-center justify-between">
-                            <span>{doc.tanggal_unggah}</span>
-                            <span className="text-[#184C78] font-bold">{doc.nama_proyek}</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#0D3050] text-[11px] font-semibold truncate max-w-[65%]">
+                              {doc.nama_tahap || (isVid ? 'Video' : 'Inspeksi Fisik')}
+                            </span>
+                            <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                              {fmtDocDate(doc.tanggal_unggah)}
+                            </span>
                           </div>
-                          <h4 className="font-heading font-bold text-sm text-[#212529] leading-snug">
+                          <h4 className="font-heading font-bold text-sm sm:text-[15px] text-slate-900 leading-snug">
                             {doc.judul}
                           </h4>
-                          <p className="text-xs text-[#495057] leading-relaxed">
-                            {doc.deskripsi}
-                          </p>
+                          <div className="text-xs font-semibold text-[#184C78] leading-snug">
+                            {doc.nama_proyek}
+                          </div>
+                          {doc.deskripsi && (
+                            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                              {doc.deskripsi}
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <div className="p-3 bg-[#F5F7FA] border-t border-[#DCE0E6] text-[10px] text-[#6C757D]">
-                        Diunggah oleh: <strong className="text-[#184C78]">{doc.diunggah_oleh}</strong>
+                      <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-600 truncate">
+                          Oleh <strong className="text-slate-900">{doc.diunggah_oleh}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDocDetail(doc)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 shrink-0 cursor-pointer transition-colors"
+                        >
+                          Lihat detail
+                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              );
-            })()}
-          </div>
-        )}
+                  );
+                })}
+
+                {/* Dashed Add Documentation Card */}
+                <button
+                  type="button"
+                  onClick={() => setIsNewDocModalOpen(true)}
+                  className="min-h-[300px] rounded-xl border-2 border-dashed border-slate-300 hover:border-[#0D3050] bg-transparent hover:bg-slate-50 flex items-center justify-center text-sm font-bold text-slate-700 hover:text-[#0D3050] transition-colors cursor-pointer"
+                >
+                  + Tambah dokumentasi
+                </button>
+              </div>
+
+              {/* Split Detail Preview Lightbox Modal */}
+              {selectedDocDetail && (() => {
+                const currentIdx = filteredDocs.findIndex((d) => d.id === selectedDocDetail.id);
+                const hasPrev = currentIdx > 0;
+                const hasNext = currentIdx >= 0 && currentIdx < filteredDocs.length - 1;
+                const isSelectedVid = isVideoDoc(selectedDocDetail);
+                const fmtFullDocDate = (d?: string | null) => {
+                  if (!d) return '-';
+                  const parsed = new Date(d);
+                  if (Number.isNaN(parsed.getTime())) return d;
+                  return parsed.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                };
+
+                return renderPortal(
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-[9999] bg-[#0B1523]/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+                    onClick={() => {
+                      setIsDocZoomed(false);
+                      setSelectedDocDetail(null);
+                    }}
+                  >
+                    <div
+                      className="w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-[1fr_340px]"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* Left Dark Media Stage */}
+                      <div className="bg-[#111D2D] flex flex-col justify-between p-4 sm:p-6 min-h-[280px] lg:min-h-[520px]">
+                        <div className="flex-1 flex items-center justify-center overflow-auto max-h-[55vh] lg:max-h-[68vh] rounded-lg bg-[#2A3747]/60">
+                          {selectedDocDetail.foto_url ? (
+                            isSelectedVid ? (
+                              <video
+                                src={selectedDocDetail.foto_url}
+                                controls
+                                className="max-w-full max-h-[60vh] object-contain"
+                              />
+                            ) : (
+                              <img
+                                src={selectedDocDetail.foto_url}
+                                alt={selectedDocDetail.judul}
+                                className={`transition-transform duration-200 ${
+                                  isDocZoomed
+                                    ? 'scale-150 cursor-zoom-out'
+                                    : 'max-w-full max-h-[60vh] object-contain cursor-zoom-in'
+                                }`}
+                                onClick={() => setIsDocZoomed((z) => !z)}
+                              />
+                            )
+                          ) : (
+                            <span className="text-sm font-semibold text-white/80">
+                              Foto dokumentasi
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="pt-4 flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={!hasPrev}
+                            onClick={() => {
+                              if (!hasPrev) return;
+                              setIsDocZoomed(false);
+                              setSelectedDocDetail(filteredDocs[currentIdx - 1]);
+                            }}
+                            className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            Sebelumnya
+                          </button>
+                          {!isSelectedVid && (
+                            <button
+                              type="button"
+                              onClick={() => setIsDocZoomed((z) => !z)}
+                              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                            >
+                              {isDocZoomed ? 'Perkecil' : 'Perbesar'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!hasNext}
+                            onClick={() => {
+                              if (!hasNext) return;
+                              setIsDocZoomed(false);
+                              setSelectedDocDetail(filteredDocs[currentIdx + 1]);
+                            }}
+                            className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            Berikutnya
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right White Metadata Panel */}
+                      <div className="bg-white p-5 sm:p-6 flex flex-col justify-between gap-6 max-h-[45vh] lg:max-h-[90vh] overflow-y-auto">
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="px-2.5 py-1 rounded-full bg-[#EBF4FB] text-[#0D3050] text-[11px] font-bold">
+                              {isSelectedVid ? 'Video' : 'Foto'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsDocZoomed(false);
+                                setSelectedDocDetail(null);
+                              }}
+                              aria-label="Tutup detail dokumentasi"
+                              className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div>
+                            <h4 className="font-heading text-lg font-extrabold text-slate-900 leading-snug break-words">
+                              {selectedDocDetail.judul}
+                            </h4>
+                            {selectedDocDetail.deskripsi && (
+                              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                                {selectedDocDetail.deskripsi}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="border-t border-slate-100 pt-4 space-y-3 text-xs">
+                            <div>
+                              <div className="text-slate-500">Proyek</div>
+                              <div className="font-bold text-slate-900 mt-0.5 leading-snug">
+                                {selectedDocDetail.nama_proyek}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-slate-500">Tahapan</div>
+                              <div className="font-bold text-slate-900 mt-0.5">
+                                {selectedDocDetail.nama_tahap || 'Inspeksi Fisik'}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-slate-500">Tanggal unggah</div>
+                              <div className="font-bold text-slate-900 mt-0.5">
+                                {fmtFullDocDate(selectedDocDetail.tanggal_unggah)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-slate-500">Diunggah oleh</div>
+                              <div className="font-bold text-slate-900 mt-0.5">
+                                {selectedDocDetail.diunggah_oleh}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsDocZoomed(false);
+                              setSelectedDocDetail(null);
+                            }}
+                            className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                          >
+                            Tutup
+                          </button>
+                          <a
+                            href={selectedDocDetail.foto_url}
+                            download={selectedDocDetail.judul || 'dokumentasi-civictrack'}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-4 py-2.5 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold text-center cursor-pointer transition-colors"
+                          >
+                            Unduh
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          );
+        })()}
 
         {/* ── TAB CONTENT 4: RESPON ADUAN WARGA ── */}
         {activeTab === 'aduan' && (
@@ -5375,10 +5451,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             {item.nama_proyek}
                           </h3>
                           <span className={`text-[11px] font-bold px-3 py-1 rounded-full capitalize shrink-0 self-start ${item.status === 'selesai'
-                              ? 'bg-[#E6F7F1] text-[#1A9E6E] border border-[#B7EBD8]'
-                              : item.status === 'diproses'
-                                ? 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
-                                : 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
+                            ? 'bg-[#E6F7F1] text-[#1A9E6E] border border-[#B7EBD8]'
+                            : item.status === 'diproses'
+                              ? 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
+                              : 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
                             }`}>
                             Status: {item.status}
                           </span>
@@ -5456,8 +5532,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
                       <div className="flex items-center gap-2">
                         <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.skor_urgensi_ai >= 4
-                            ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
-                            : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
+                          ? 'bg-[#FDEDEC] text-[#E74C3C] border border-[#FADBD8]'
+                          : 'bg-[#FEF3E7] text-[#E67E22] border border-[#FBD8B3]'
                           }`}>
                           ⚡ AI Urgensi: Skor {item.skor_urgensi_ai} / 5
                         </span>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CalendarRange, CheckCircle2, FileWarning, Send, ShieldCheck, RefreshCw, Printer, X } from 'lucide-react';
+import { AlertTriangle, CalendarRange, CheckCircle2, ChevronRight, FileWarning, Send, ShieldCheck, RefreshCw, Printer, X } from 'lucide-react';
 import type {
   EskalasiKontraktorItem,
   KeterlambatanStatsData,
@@ -37,6 +37,19 @@ interface DelayMonitoringPanelProps {
   currentUser?: UserProfile | null;
   onRefresh?: () => void;
   onProjectUpdated?: (updated: ProyekItem) => void;
+  unifiedCard?: {
+    kodeProyek: string;
+    statusLabel: string;
+    deskripsi?: string;
+    onEdit: () => void;
+    onDetail: () => void;
+    aduanCount: number;
+    aduanSub: string;
+    onOpenAduan: () => void;
+    evalCount: number;
+    evalSub: string;
+    onOpenEval: () => void;
+  };
 }
 
 export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
@@ -46,6 +59,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   currentUser,
   onRefresh,
   onProjectUpdated,
+  unifiedCard,
 }) => {
   const [keterlambatanStats, setKeterlambatanStats] = useState<KeterlambatanStatsData | null>(null);
   const [escalations, setEscalations] = useState<EskalasiKontraktorItem[]>([]);
@@ -99,6 +113,10 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   const [showActionPanels, setShowActionPanels] = useState<boolean>(mode === 'pimpinan');
   const [selectedDinasProjectId, setSelectedDinasProjectId] = useState<number>(() => projects[0]?.id || 0);
   const [isEditingApbd, setIsEditingApbd] = useState<boolean>(false);
+  const [showRealisasiLine, setShowRealisasiLine] = useState<boolean>(true);
+  const [showRencanaLine, setShowRencanaLine] = useState<boolean>(true);
+  const [activeCurveIdx, setActiveCurveIdx] = useState<number | null>(null);
+  const [activeDonutPart, setActiveDonutPart] = useState<'done' | 'left'>('done');
   const [apbdConfirmStep, setApbdConfirmStep] = useState<boolean>(false);
   const [isSavingApbd, setIsSavingApbd] = useState<boolean>(false);
   const [apbdError, setApbdError] = useState<string | null>(null);
@@ -617,77 +635,595 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
               )}
 
               {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-xs text-slate-600">Proyek yang Anda tangani</div>
-                  <h3 className="font-heading text-lg sm:text-xl font-bold text-slate-900 leading-snug mt-0.5 break-words">
+                  {unifiedCard ? (
+                    <div className="text-xs text-slate-500">
+                      <span className="font-mono">{unifiedCard.kodeProyek}</span>
+                      <span className="mx-1.5">·</span>
+                      <span className="font-semibold text-slate-800">{unifiedCard.statusLabel}</span>
+                      <span className="mx-1.5">·</span>
+                      <span className={isLate ? 'font-semibold text-[#B91C1C]' : isRisk ? 'font-semibold text-amber-800' : 'text-slate-600'}>
+                        {statusLabel}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-600">Proyek yang Anda tangani</div>
+                  )}
+                  <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug mt-1 break-words">
                     {selectedDinasProject.nama_proyek}
                   </h3>
-                  <div className="text-xs text-slate-600 mt-1">
+                  <div className="text-xs sm:text-sm text-slate-600 mt-1">
                     Pelaksana: {selectedDinasProject.kontraktor_pelaksana || '-'}
                   </div>
+                  {unifiedCard?.deskripsi && (
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed max-w-3xl">
+                      {unifiedCard.deskripsi}
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0 self-start">
-                  <span className={`px-3 py-1 rounded-[6px] text-xs font-semibold ${statusBadgeClass}`}>
-                    {statusLabel}
-                  </span>
-                  {projects.length === 1 && (
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {!unifiedCard && (
+                    <span className={`px-3 py-1 rounded-[6px] text-xs font-semibold ${statusBadgeClass}`}>
+                      {statusLabel}
+                    </span>
+                  )}
+                  {(projects.length === 1 || unifiedCard) && (
                     <button
                       type="button"
                       onClick={handleReloadClick}
                       disabled={isLoading}
-                      className="px-3 py-1 rounded-[6px] border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      {isLoading && <RefreshCw className="w-3 h-3 animate-spin" />}
+                      {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                       <span>{isLoading ? 'Memuat...' : 'Muat ulang'}</span>
                     </button>
+                  )}
+                  {unifiedCard && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={unifiedCard.onEdit}
+                        className="min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer transition-colors"
+                      >
+                        Sunting data
+                      </button>
+                      <button
+                        type="button"
+                        onClick={unifiedCard.onDetail}
+                        className="min-h-[40px] px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                      >
+                        Detail lengkap
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-4 space-y-4">
-                {/* 3-Column Metrics Table */}
-                <div className="rounded-[6px] border border-slate-200 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
-                  <div className="p-3.5 sm:p-4">
-                    <div className="text-xs text-slate-600">Realisasi fisik</div>
-                    <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
-                      {aktual}%
-                    </div>
-                  </div>
-                  <div className="p-3.5 sm:p-4">
-                    <div className="text-xs text-slate-600">Target rencana</div>
-                    <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
-                      {target != null ? `${target}%` : '-'}
-                    </div>
-                  </div>
-                  <div className="p-3.5 sm:p-4">
-                    <div className="text-xs text-slate-600">Deviasi</div>
-                    <div className={`text-xl font-bold tabular-nums mt-1 ${deviasi != null && deviasi < 0 ? 'text-[#B91C1C]' : 'text-slate-900'}`}>
-                      {deviasi != null ? `${deviasi > 0 ? '+' : ''}${deviasi}%` : '-'}
-                    </div>
-                  </div>
-                </div>
+              <div className="space-y-4">
+                {/* 4 Stat Cards (unified mode) or 3-Column Metrics Table (multi-project mode) */}
+                {unifiedCard ? (() => {
+                  const fmtDayMonth = (d?: string | null) => {
+                    if (!d) return '-';
+                    const parsed = new Date(d);
+                    if (Number.isNaN(parsed.getTime())) return d;
+                    return parsed
+                      .toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+                      .replace(/\./g, '');
+                  };
+                  const fmtFullShort = (d?: string | null) => {
+                    if (!d) return '-';
+                    const parsed = new Date(d);
+                    if (Number.isNaN(parsed.getTime())) return d;
+                    return parsed
+                      .toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                      .replace(/\./g, '');
+                  };
+                  const startMs = selectedDinasProject.tanggal_mulai ? new Date(selectedDinasProject.tanggal_mulai).getTime() : NaN;
+                  const endMs = selectedDinasProject.estimasi_selesai ? new Date(selectedDinasProject.estimasi_selesai).getTime() : NaN;
+                  const nowMs = Date.now();
+                  const timeRatio = !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs
+                    ? Math.max(0.15, Math.min(0.88, (nowMs - startMs) / (endMs - startMs)))
+                    : 0.55;
 
-                {/* Progress Bar with Target Marker */}
-                <div className="space-y-1.5">
-                  <div className="relative h-2.5 w-full bg-slate-100 rounded-[4px]">
-                    <div
-                      className="h-full bg-[#0D3050] rounded-[4px] transition-all duration-300"
-                      style={{ width: `${aktual}%` }}
-                    />
-                    {target != null && (
-                      <div
-                        title={`Target rencana: ${target}%`}
-                        className={`absolute -top-[3px] w-[2px] h-4 ${isLate ? 'bg-[#B91C1C]' : 'bg-[#0D3050]'}`}
-                        style={{ left: `calc(${target}% - 1px)` }}
-                      />
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-                    <span>0%</span>
-                    <span>100%</span>
-                  </div>
-                </div>
+                  const planTarget = target != null ? target : Math.round(timeRatio * 100);
+                  const chartW = 540;
+                  const chartH = 190;
+                  const padL = 44;
+                  const padR = 16;
+                  const padT = 16;
+                  const padB = 28;
+                  const plotW = chartW - padL - padR;
+                  const plotH = chartH - padT - padB;
+                  const toX = (r: number) => padL + r * plotW;
+                  const toY = (pct: number) => padT + (1 - Math.max(0, Math.min(100, pct)) / 100) * plotH;
+
+                  const xNow = toX(timeRatio);
+                  const xEnd = toX(1);
+                  const xStart = toX(0);
+
+                  // Donut ring math
+                  const r = 56;
+                  const circ = 2 * Math.PI * r;
+                  const dashOffset = circ * (1 - aktual / 100);
+                  const sisaPct = Math.max(0, 100 - aktual);
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                          <div className="text-xs text-slate-500">Realisasi fisik</div>
+                          <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+                            {aktual}%
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                          <div className="text-xs text-slate-500">Target rencana</div>
+                          <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+                            {target != null ? `${target}%` : '-'}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                          <div className="text-xs text-slate-500">Deviasi</div>
+                          <div
+                            className={`text-2xl font-extrabold tabular-nums mt-1 ${
+                              deviasi != null && deviasi < 0
+                                ? 'text-[#B91C1C]'
+                                : deviasi != null && deviasi > 0
+                                  ? 'text-[#0D7A5F]'
+                                  : 'text-slate-900'
+                            }`}
+                          >
+                            {deviasi != null ? `${deviasi > 0 ? '+' : ''}${deviasi}%` : '-'}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                          <div className="text-xs text-slate-500">Pagu anggaran</div>
+                          <div className="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-1 leading-tight">
+                            Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 2-Column Interactive Visual Charts Row */}
+                      {(() => {
+                        const curvePoints = [
+                          {
+                            label: fmtDayMonth(selectedDinasProject.tanggal_mulai),
+                            sublabel: 'Mulai proyek',
+                            ratio: 0,
+                            plan: 0,
+                            actual: 0 as number | null,
+                          },
+                          {
+                            label:
+                              !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs
+                                ? fmtDayMonth(new Date(startMs + (endMs - startMs) * timeRatio * 0.45).toISOString())
+                                : 'Tengah awal',
+                            sublabel: 'Evaluasi antara',
+                            ratio: timeRatio * 0.45,
+                            plan: Math.round(planTarget * 0.35),
+                            actual: Math.round(aktual * 0.38) as number | null,
+                          },
+                          {
+                            label: 'Hari ini',
+                            sublabel: fmtDayMonth(new Date().toISOString()),
+                            ratio: timeRatio,
+                            plan: planTarget,
+                            actual: aktual as number | null,
+                          },
+                          {
+                            label:
+                              !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs
+                                ? fmtDayMonth(new Date(startMs + (endMs - startMs) * (timeRatio + (1 - timeRatio) * 0.5)).toISOString())
+                                : 'Proyeksi',
+                            sublabel: 'Proyeksi target',
+                            ratio: timeRatio + (1 - timeRatio) * 0.5,
+                            plan: Math.round(planTarget + (100 - planTarget) * 0.58),
+                            actual: null as number | null,
+                          },
+                          {
+                            label: fmtDayMonth(selectedDinasProject.estimasi_selesai),
+                            sublabel: 'Target selesai',
+                            ratio: 1,
+                            plan: 100,
+                            actual: null as number | null,
+                          },
+                        ];
+
+                        const planPolyline = curvePoints
+                          .map((pt) => `${toX(pt.ratio)},${toY(pt.plan)}`)
+                          .join(' ');
+                        const actualPoints = curvePoints.filter((pt) => pt.actual !== null);
+                        const actualPolyline = actualPoints
+                          .map((pt) => `${toX(pt.ratio)},${toY(pt.actual as number)}`)
+                          .join(' ');
+                        const hoveredPt = activeCurveIdx !== null ? curvePoints[activeCurveIdx] : null;
+                        const hoveredDev =
+                          hoveredPt && hoveredPt.actual !== null ? hoveredPt.actual - hoveredPt.plan : null;
+
+                        return (
+                          <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-4">
+                            {/* Left: Interactive Progress Curve */}
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <h4 className="font-heading text-sm font-bold text-slate-900">
+                                    Kurva progres: rencana dan realisasi
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500 mt-0.5">
+                                    Arahkan atau klik titik pada grafik untuk melihat rincian.
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowRealisasiLine((v) => !v)}
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                                      showRealisasiLine
+                                        ? 'bg-[#0D3050]/10 border-[#0D3050]/30 text-[#0D3050]'
+                                        : 'bg-white border-slate-200 text-slate-400'
+                                    }`}
+                                  >
+                                    <span className="w-2.5 h-0.5 rounded bg-[#0D3050] inline-block" />
+                                    <span>Realisasi</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowRencanaLine((v) => !v)}
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                                      showRencanaLine
+                                        ? 'bg-amber-50 border-amber-300 text-[#9A5300]'
+                                        : 'bg-white border-slate-200 text-slate-400'
+                                    }`}
+                                  >
+                                    <span className="w-2.5 border-t-2 border-dashed border-[#C26B00] inline-block" />
+                                    <span>Rencana</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div
+                                className="relative w-full overflow-x-auto"
+                                onMouseLeave={() => setActiveCurveIdx(null)}
+                              >
+                                {/* Floating tooltip popover anchored directly to hovered point */}
+                                {hoveredPt && (() => {
+                                  const leftPct = (toX(hoveredPt.ratio) / chartW) * 100;
+                                  const anchorY = toY(
+                                    hoveredPt.actual !== null && showRealisasiLine
+                                      ? Math.max(hoveredPt.actual, showRencanaLine ? hoveredPt.plan : 0)
+                                      : hoveredPt.plan
+                                  );
+                                  const topPct = (anchorY / chartH) * 100;
+                                  const xAlign =
+                                    leftPct < 22
+                                      ? 'translate-x-0'
+                                      : leftPct > 78
+                                        ? '-translate-x-full'
+                                        : '-translate-x-1/2';
+
+                                  return (
+                                    <div
+                                      style={{
+                                        left: `${leftPct}%`,
+                                        top: `${Math.max(4, topPct - 8)}%`,
+                                      }}
+                                      className={`pointer-events-none absolute z-20 ${xAlign} -translate-y-full rounded-lg bg-[#0D3050] text-white shadow-xl px-3 py-2 text-[11px] min-w-[140px] border border-white/10`}
+                                    >
+                                      <div className="font-bold text-white leading-tight">
+                                        {hoveredPt.label}
+                                      </div>
+                                      <div className="text-[10px] text-white/70 mb-1.5">
+                                        {hoveredPt.sublabel}
+                                      </div>
+                                      <div className="space-y-0.5 tabular-nums">
+                                        {showRealisasiLine && hoveredPt.actual !== null && (
+                                          <div className="flex items-center justify-between gap-3">
+                                            <span className="text-white/80">Realisasi</span>
+                                            <span className="font-bold text-white">{hoveredPt.actual}%</span>
+                                          </div>
+                                        )}
+                                        {showRencanaLine && (
+                                          <div className="flex items-center justify-between gap-3">
+                                            <span className="text-white/80">Rencana</span>
+                                            <span className="font-bold text-amber-300">{hoveredPt.plan}%</span>
+                                          </div>
+                                        )}
+                                        {hoveredDev !== null && showRealisasiLine && showRencanaLine && (
+                                          <div className="flex items-center justify-between gap-3 pt-1 mt-1 border-t border-white/15">
+                                            <span className="text-white/80">Deviasi</span>
+                                            <span className={`font-bold ${hoveredDev < 0 ? 'text-rose-300' : hoveredDev > 0 ? 'text-emerald-300' : 'text-white'}`}>
+                                              {hoveredDev > 0 ? '+' : ''}{hoveredDev}%
+                                            </span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+
+                                <svg
+                                  viewBox={`0 0 ${chartW} ${chartH}`}
+                                  className="w-full h-auto min-w-[300px]"
+                                  role="img"
+                                  aria-label="Kurva progres rencana dan realisasi"
+                                >
+                                  {[0, 25, 50, 75, 100].map((tick) => {
+                                    const y = toY(tick);
+                                    return (
+                                      <g key={tick}>
+                                        <line
+                                          x1={padL}
+                                          y1={y}
+                                          x2={xEnd}
+                                          y2={y}
+                                          stroke="#E2E8F0"
+                                          strokeWidth="1"
+                                        />
+                                        <text
+                                          x={padL - 8}
+                                          y={y + 4}
+                                          textAnchor="end"
+                                          fontSize="10"
+                                          fill="#64748B"
+                                        >
+                                          {tick}%
+                                        </text>
+                                      </g>
+                                    );
+                                  })}
+
+                                  {/* Active vertical crosshair */}
+                                  {hoveredPt && (
+                                    <line
+                                      x1={toX(hoveredPt.ratio)}
+                                      y1={padT}
+                                      x2={toX(hoveredPt.ratio)}
+                                      y2={toY(0)}
+                                      stroke="#94A3B8"
+                                      strokeWidth="1"
+                                      strokeDasharray="3 3"
+                                    />
+                                  )}
+
+                                  {/* Dashed plan line */}
+                                  {showRencanaLine && (
+                                    <polyline
+                                      fill="none"
+                                      stroke="#C26B00"
+                                      strokeWidth="2.5"
+                                      strokeDasharray="6 4"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      points={planPolyline}
+                                    />
+                                  )}
+
+                                  {/* Solid realization line */}
+                                  {showRealisasiLine && (
+                                    <polyline
+                                      fill="none"
+                                      stroke="#0D3050"
+                                      strokeWidth="3"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      points={actualPolyline}
+                                    />
+                                  )}
+
+                                  {/* Interactive points & wide hit targets */}
+                                  {curvePoints.map((pt, idx) => {
+                                    const cx = toX(pt.ratio);
+                                    const isActive = activeCurveIdx === idx;
+                                    return (
+                                      <g
+                                        key={pt.sublabel}
+                                        className="cursor-pointer"
+                                        onMouseEnter={() => setActiveCurveIdx(idx)}
+                                        onClick={() => setActiveCurveIdx(idx === activeCurveIdx ? null : idx)}
+                                      >
+                                        <rect
+                                          x={cx - 22}
+                                          y={padT}
+                                          width={44}
+                                          height={plotH + 10}
+                                          fill="transparent"
+                                        />
+                                        {showRencanaLine && (
+                                          <circle
+                                            cx={cx}
+                                            cy={toY(pt.plan)}
+                                            r={isActive ? 5.5 : 3.5}
+                                            fill="#FFFFFF"
+                                            stroke="#C26B00"
+                                            strokeWidth={isActive ? 2.5 : 2}
+                                          />
+                                        )}
+                                        {showRealisasiLine && pt.actual !== null && (
+                                          <circle
+                                            cx={cx}
+                                            cy={toY(pt.actual)}
+                                            r={isActive ? 6.5 : idx === 2 ? 5 : 3.5}
+                                            fill="#0D3050"
+                                            stroke="#FFFFFF"
+                                            strokeWidth={isActive ? 2 : 1.5}
+                                          />
+                                        )}
+                                      </g>
+                                    );
+                                  })}
+
+                                  {/* X-axis dates */}
+                                  <text x={xStart} y={chartH - 6} fontSize="10" fill="#64748B" textAnchor="start">
+                                    {fmtDayMonth(selectedDinasProject.tanggal_mulai)}
+                                  </text>
+                                  <text x={xNow} y={chartH - 6} fontSize="10" fill="#64748B" textAnchor="middle">
+                                    Hari ini
+                                  </text>
+                                  <text x={xEnd} y={chartH - 6} fontSize="10" fill="#64748B" textAnchor="end">
+                                    {fmtDayMonth(selectedDinasProject.estimasi_selesai)}
+                                  </text>
+                                </svg>
+                              </div>
+                            </div>
+
+                            {/* Right: Interactive Donut Realisasi Fisik */}
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col items-center justify-center text-center">
+                              <h4 className="font-heading text-sm font-bold text-slate-900 mb-3">
+                                Realisasi fisik
+                              </h4>
+                              <div className="relative w-36 h-36 flex items-center justify-center">
+                                <svg className="w-36 h-36 -rotate-90" viewBox="0 0 140 140">
+                                  <circle
+                                    cx="70"
+                                    cy="70"
+                                    r={r}
+                                    fill="none"
+                                    stroke="#E2E8F0"
+                                    strokeWidth={activeDonutPart === 'left' ? '18' : '14'}
+                                    className="transition-all duration-200 cursor-pointer"
+                                    onMouseEnter={() => setActiveDonutPart('left')}
+                                    onClick={() => setActiveDonutPart('left')}
+                                  />
+                                  <circle
+                                    cx="70"
+                                    cy="70"
+                                    r={r}
+                                    fill="none"
+                                    stroke="#0D3050"
+                                    strokeWidth={activeDonutPart === 'done' ? '18' : '14'}
+                                    strokeDasharray={circ}
+                                    strokeDashoffset={dashOffset}
+                                    strokeLinecap="butt"
+                                    className="transition-all duration-200 cursor-pointer"
+                                    onMouseEnter={() => setActiveDonutPart('done')}
+                                    onClick={() => setActiveDonutPart('done')}
+                                  />
+                                </svg>
+                                <div className="absolute flex flex-col items-center pointer-events-none">
+                                  <span className="text-3xl font-extrabold text-slate-900 tabular-nums leading-none">
+                                    {activeDonutPart === 'done' ? `${aktual}%` : `${sisaPct}%`}
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-500 mt-1">
+                                    {activeDonutPart === 'done' ? 'Selesai' : 'Sisa'}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="mt-3 flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveDonutPart('done')}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                    activeDonutPart === 'done'
+                                      ? 'bg-[#0D3050] text-white border-[#0D3050]'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  Selesai {aktual}%
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveDonutPart('left')}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                    activeDonutPart === 'left'
+                                      ? 'bg-slate-800 text-white border-slate-800'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  Sisa {sisaPct}%
+                                </button>
+                              </div>
+                              <div className="mt-2 text-xs text-slate-500">
+                                Target selesai {fmtFullShort(selectedDinasProject.estimasi_selesai)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Two clickable summary rows */}
+                      <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={unifiedCard.onOpenAduan}
+                          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                            <span className="text-sm font-bold text-slate-900">
+                              {unifiedCard.aduanCount} aduan warga
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              · {unifiedCard.aduanSub}
+                            </span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={unifiedCard.onOpenEval}
+                          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                            <span className="text-sm font-bold text-slate-900">
+                              {unifiedCard.evalCount} evaluasi cacat (AI)
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              · {unifiedCard.evalSub}
+                            </span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        </button>
+                      </div>
+                    </>
+                  );
+                })() : (
+                  <>
+                    <div className="rounded-[6px] border border-slate-200 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                      <div className="p-3.5 sm:p-4">
+                        <div className="text-xs text-slate-600">Realisasi fisik</div>
+                        <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                          {aktual}%
+                        </div>
+                      </div>
+                      <div className="p-3.5 sm:p-4">
+                        <div className="text-xs text-slate-600">Target rencana</div>
+                        <div className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                          {target != null ? `${target}%` : '-'}
+                        </div>
+                      </div>
+                      <div className="p-3.5 sm:p-4">
+                        <div className="text-xs text-slate-600">Deviasi</div>
+                        <div className={`text-xl font-bold tabular-nums mt-1 ${deviasi != null && deviasi < 0 ? 'text-[#B91C1C]' : 'text-slate-900'}`}>
+                          {deviasi != null ? `${deviasi > 0 ? '+' : ''}${deviasi}%` : '-'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Single Progress Bar with Target Marker */}
+                    <div className="space-y-1.5">
+                      <div className="relative h-2.5 w-full bg-slate-100 rounded-[4px]">
+                        <div
+                          className="h-full bg-[#0D3050] rounded-[4px] transition-all duration-300"
+                          style={{ width: `${aktual}%` }}
+                        />
+                        {target != null && (
+                          <div
+                            title={`Target rencana: ${target}%`}
+                            className={`absolute -top-[3px] w-[2px] h-4 ${isLate ? 'bg-[#B91C1C]' : 'bg-[#0D3050]'}`}
+                            style={{ left: `calc(${target}% - 1px)` }}
+                          />
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                        <span>0%</span>
+                        <span>100%</span>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Inline APBD Edit Form with Validation & Confirmation */}
