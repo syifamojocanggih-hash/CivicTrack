@@ -96,7 +96,11 @@ describe('DashboardMain', () => {
       />
     );
 
-    expect(screen.getByTestId('sidebar-section')).toHaveTextContent('proyek');
+    expect(sessionStorage.getItem('civictrack_active_nav_section')).toBe('proyek');
+    expect(screen.queryByTestId('sidebar-section')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('header-title')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buka Lembar Kerja Proyek' })).toBeInTheDocument();
   });
 
   it('renders mobile PWA bottom navigation bar with Overview button that switches to overview', async () => {

@@ -357,6 +357,8 @@ export function App() {
   };
 
   const handleLoginSuccess = (user: UserProfile) => {
+    sessionStorage.removeItem('civictrack_pj_unlocked_project');
+    sessionStorage.removeItem('civictrack_active_nav_section');
     currentUserRef.current = user;
     setCurrentUser(user);
     try {
@@ -516,6 +518,7 @@ export function App() {
       ) : currentUser ? (
         <ErrorBoundary fallbackTitle="Dashboard CivicTrack Sedang Dioptimalkan">
           <DashboardMain
+            key={currentUser.id}
             currentUser={currentUser}
             projects={projects}
             onOpenMapExplorer={() => navigateToView('map-explorer')}

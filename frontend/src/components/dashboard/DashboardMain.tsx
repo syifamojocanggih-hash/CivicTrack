@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, Map, FolderKanban, ListTodo, MessageSquare, MessageSquarePlus, BarChart3, Bookmark, Menu, X, LogOut } from 'lucide-react';
-import { DashboardSidebar, getDashboardNavItems } from './DashboardSidebar';
+import { readUnlockedProject } from '../../utils/adminOwnership';
+import { ProjectAccess } from './ProjectAccess';
+import { ActiveProject, DashboardSidebar, getDashboardNavItems } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 import { WargaDashboard } from './WargaDashboard';
 import { AdminDinasDashboard } from './AdminDinasDashboard';
@@ -40,6 +42,23 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
   // Default active section per role
   const isAdminDinasRole = (role: UserRole) =>
     role === 'penanggung_jawab' || role === 'admin_dinas' || role === 'pemerintah';
+
+  const isOfficer = isAdminDinasRole(currentUser.role);
+  const [project, setProject] = useState<ProyekItem | null>(() => isOfficer ? readUnlockedProject() : null);
+
+  useEffect(() => {
+    if (!isOfficer) return;
+    try {
+      if (project) {
+        const { kode_akses: _key, ...summary } = project;
+        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(summary));
+      } else {
+        sessionStorage.removeItem('civictrack_pj_unlocked_project');
+      }
+    } catch {
+      // The current workspace still works when storage is unavailable.
+    }
+  }, [isOfficer, project]);
 
   const getDefaultSection = (role: UserRole) => {
     return isAdminDinasRole(role) ? 'proyek' : 'overview';
@@ -141,10 +160,26 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
     }
   };
 
+  function changeProject(next: ProyekItem | null) {
+    setIsMobileSidebarOpen(false);
+    setActiveNavSection('proyek');
+    setProject(next);
+    document.documentElement.scrollTop = 0;
+  }
+
+  if (isOfficer && !project) {
+    return <ProjectAccess user={currentUser} projects={projects} onOpen={changeProject} onLogout={onLogout} />;
+  }
+
+  const activeProject = isOfficer && project
+    ? <ActiveProject project={project} onChange={() => changeProject(null)} />
+    : null;
+
   return (
     <div className="min-h-screen bg-[#F5F7FA] flex font-sans text-[#212529] relative">
       {/* ── 1. SIDEBAR NAVIGATION ── */}
       <DashboardSidebar
+        activeProject={activeProject}
         currentUser={currentUser}
         activeNavSection={activeNavSection}
         onSelectNavSection={(sec) => setActiveNavSection(sec)}
@@ -255,7 +290,10 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
               currentUser.role === 'pemerintah' ||
               (!['warga', 'aparatur_pemerintah', 'pimpinan_instansi'].includes(currentUser.role))) && (
               <AdminDinasDashboard
-                currentUser={currentUser}
+                unlockedProject={isOfficer ? project : null}
+                setUnlockedProject={setProject}
+                currentUser={isOfficer && currentUser.role !== 'penanggung_jawab'
+                  ? { ...currentUser, role: 'penanggung_jawab' } : currentUser}
                 projects={projects}
                 onOpenProjectDetail={onOpenProjectDetail}
                 activeSection={activeNavSection}
@@ -293,12 +331,13 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(false)}
-                className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+                className="grid size-11 place-items-center rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
                 aria-label="Tutup menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {activeProject && <div className="mb-3 rounded-xl bg-primary-pressed text-white">{activeProject}</div>}
             <div className="space-y-1">
               {getDashboardNavItems(currentUser.role).map((item) => {
                 const Icon = item.icon;

@@ -16,12 +16,12 @@ export const isGovUser = (user: UserProfile | null | undefined): boolean =>
 
 const normalize = (value?: string | null): string => (value || '').trim().toLowerCase();
 
-const getUnlockedProjectId = (): number | null => {
+export const readUnlockedProject = (): ProyekItem | null => {
   try {
     const raw = sessionStorage.getItem('civictrack_pj_unlocked_project');
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return typeof parsed?.id === 'number' ? parsed.id : null;
+    return typeof parsed?.id === 'number' && parsed.nama_proyek ? parsed : null;
   } catch {
     return null;
   }
@@ -51,7 +51,7 @@ export const canAdminManageProject = (
     return true;
   }
 
-  const unlockedId = getUnlockedProjectId();
+  const unlockedId = readUnlockedProject()?.id;
   if (unlockedId != null && unlockedId === project.id) {
     return true;
   }

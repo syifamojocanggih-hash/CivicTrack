@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { INITIAL_PROJECTS } from '../../data/mockData';
+import { DashboardMain } from './DashboardMain';
 import { AdminDinasDashboard } from './AdminDinasDashboard';
 import { apiService } from '../../services/api';
 import * as spatial from '../../utils/spatial';
@@ -29,7 +31,7 @@ vi.mock('../../services/api', () => ({
     verifyEvaluation: vi.fn(),
     replyAduan: vi.fn(),
     getAllReports: vi.fn(),
-    getWilayahList: vi.fn(),
+    getWilayahList: vi.fn().mockResolvedValue([]),
     verifyProjectAccess: vi.fn(),
     uploadDokumentasi: vi.fn(),
     deleteProject: vi.fn(),
@@ -621,7 +623,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     });
 
     render(
-      <AdminDinasDashboard
+      <DashboardMain onLogout={vi.fn()} onOpenAIRoute={vi.fn()} onOpenOpenDataModal={vi.fn()}
         currentUser={{ id: 13, role: 'penanggung_jawab', nama: 'ronnn', email: 'ronnn@gmail.com' }}
         projects={[mockUnlockedProj as any]}
         onOpenProjectDetail={() => { }}
@@ -631,22 +633,33 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     const user = userEvent.setup();
 
     // Verification gate should be rendered initially
-    expect(screen.getByText(/Gerbang Akses Penanggung Jawab Proyek/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mulai kelola proyek/i)).toBeInTheDocument();
 
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pilihan proyek untuk pengujian (mode demo)')).not.toBeInTheDocument();
     const codeInput = screen.getByPlaceholderText(/Contoh: SKD-SKD-001/i);
     const pwInput = screen.getByPlaceholderText(/Masukkan kunci akses/i);
     const unlockBtn = screen.getByRole('button', { name: /Buka Lembar Kerja Proyek/i });
 
     await user.type(codeInput, 'LMG-006');
     await user.type(pwInput, 'PJ-10006');
+    vi.mocked(apiService.verifyProjectAccess).mockRejectedValueOnce(new Error('Akses ditolak'));
+    await user.click(unlockBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Akses ditolak');
+    expect(sessionStorage.getItem('civictrack_pj_unlocked_project')).toBeNull();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     await user.click(unlockBtn);
 
     // Dashboard should unlock and display the project info
     await waitFor(() => {
-      expect(screen.queryByText(/Gerbang Akses Penanggung Jawab Proyek/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Mulai kelola proyek/i)).not.toBeInTheDocument();
       expect(screen.getAllByText(/Pengaspalan & Penerangan Jalan Poros Pucuk - Babat/i).length).toBeGreaterThan(0);
     });
 
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Navigasi Cepat Mobile/ })).toBeInTheDocument();
+    expect(sessionStorage.getItem('civictrack_pj_unlocked_project')).not.toContain('PJ-10006');
     // 1. Total Proyek must be removed for penanggung_jawab handling 1 project
     expect(screen.queryByText(/^Total Proyek$/i)).not.toBeInTheDocument();
 
@@ -680,9 +693,42 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     await waitFor(() => {
       expect(screen.getByText(/1 perlu ditanggapi/i)).toBeInTheDocument();
     });
+    await user.click(screen.getByRole('button', { name: 'Ganti Proyek' }));
+    expect(screen.getByLabelText('Kunci akses proyek')).toHaveValue('');
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('civictrack_pj_unlocked_project')).toBeNull();
+  });
+
+  it('offers one-click access only to demo projects and resets navigation when switching', async () => {
+    sessionStorage.clear();
+    sessionStorage.setItem('civictrack_active_nav_section', 'evaluasi');
+    const user = userEvent.setup();
+    const projects = [
+      { ...INITIAL_PROJECTS[0], is_seed: false, nama_proyek: 'Proyek reguler' },
+      { ...INITIAL_PROJECTS[1], is_seed: true, nama_proyek: 'Contoh pertama' },
+      { ...INITIAL_PROJECTS[2], is_seed: true, nama_proyek: 'Contoh kedua' },
+    ];
+    render(
+      <DashboardMain onLogout={vi.fn()} onOpenAIRoute={vi.fn()} onOpenOpenDataModal={vi.fn()}
+        currentUser={{ id: 12, role: 'admin_dinas', nama: 'Petugas', email: 'demo@example.org' }}
+        projects={projects} onOpenProjectDetail={vi.fn()} />
+    );
+    expect(screen.getByRole('heading', { name: 'Pilihan proyek untuk pengujian (mode demo)' })).toBeInTheDocument();
+    expect(screen.getByText('Gunakan data contoh. Kunci akses tidak ditampilkan.')).toBeInTheDocument();
+    expect(screen.queryByText('Proyek reguler')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Contoh pertama/ }));
+    expect(within(screen.getByRole('complementary')).getByText('Contoh pertama')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tahapan & Linimasa' }));
+    await user.click(screen.getByRole('button', { name: 'Ganti Proyek' }));
+    await user.click(screen.getByRole('button', { name: /Contoh kedua/ }));
+    expect(within(screen.getByRole('complementary')).getByText('Contoh kedua')).toBeInTheDocument();
+    expect(sessionStorage.getItem('civictrack_active_nav_section')).toBe('proyek');
+    expect(apiService.verifyProjectAccess).not.toHaveBeenCalled();
+    sessionStorage.clear();
   });
 
   it('hides Input Proyek Baru and Tambah Tahapan Linimasa for role penanggung_jawab but allows editing stages', async () => {
+    sessionStorage.setItem('civictrack_active_nav_section', 'linimasa');
     // SessionStorage unlocked project for PJ
     sessionStorage.setItem(
       'civictrack_pj_unlocked_project',
@@ -703,7 +749,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
     );
 
     render(
-      <AdminDinasDashboard
+      <DashboardMain onLogout={vi.fn()} onOpenAIRoute={vi.fn()} onOpenOpenDataModal={vi.fn()}
         currentUser={{ id: 9, role: 'penanggung_jawab', nama: 'Penanggung Jawab', email: 'pj@gmail.com' }}
         projects={[
           {
@@ -721,7 +767,7 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
             tahap_terkini: 'Galian',
           },
         ]}
-        activeSection="linimasa"
+
         onOpenProjectDetail={() => { }}
       />
     );
@@ -755,7 +801,11 @@ describe('AdminDinasDashboard Dokumentasi Fisik Upload', () => {
       expect(screen.queryByText(/Edit Tahapan Linimasa \(Tahap 1\)/i)).not.toBeInTheDocument();
     });
 
-    sessionStorage.removeItem('civictrack_pj_unlocked_project');
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const menu = screen.getByRole('dialog', { name: 'Menu Navigasi Mobile' });
+    await user.click(within(menu).getByRole('button', { name: 'Ganti Proyek' }));
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('civictrack_pj_unlocked_project')).toBeNull();
   });
 });
 

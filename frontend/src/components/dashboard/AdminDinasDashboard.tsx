@@ -231,6 +231,8 @@ export function getProjectEffectivePin(proj: ProyekItem): string {
 }
 
 interface AdminDinasDashboardProps {
+  unlockedProject?: ProyekItem | null;
+  setUnlockedProject?: React.Dispatch<React.SetStateAction<ProyekItem | null>>;
   currentUser: UserProfile;
   projects: ProyekItem[];
   onOpenProjectDetail: (project: ProyekItem) => void;
@@ -253,6 +255,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   projects,
   onOpenProjectDetail,
   activeSection,
+  unlockedProject,
+  setUnlockedProject,
   onSelectSection,
   onOpenMapExplorer,
   onProjectCreated,
@@ -328,35 +332,6 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     nomor_kontrak_lpse: '',
     sumber_dana: 'APBD Kab. Lamongan',
   });
-
-  // State Gerbang Verifikasi Penanggung Jawab Proyek
-  const [unlockedProject, setUnlockedProject] = useState<ProyekItem | null>(() => {
-    try {
-      const saved = sessionStorage.getItem('civictrack_pj_unlocked_project');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            ...parsed,
-            kategori: parsed.kategori || 'jalan',
-            anggaran: Number(parsed.anggaran) || 0,
-            status: parsed.status || 'berjalan',
-            progres_persen: Number(parsed.progres_persen) || 0,
-            nama_wilayah: parsed.nama_wilayah || 'Kabupaten Lamongan',
-            nama_proyek: parsed.nama_proyek || 'Proyek Pembangunan',
-          };
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-    return null;
-  });
-  const [gateCode, setGateCode] = useState('');
-  const [gatePassword, setGatePassword] = useState('');
-  const [showGatePassword, setShowGatePassword] = useState(false);
-  const [isVerifyingGate, setIsVerifyingGate] = useState(false);
-  const [gateError, setGateError] = useState<string | null>(null);
 
   // Helper copy text ke clipboard
   const handleCopyText = (text: string, label: string) => {
@@ -509,127 +484,6 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     }));
   };
 
-  // Handle verifikasi akses penanggung jawab proyek
-  const handleVerifyGate = async (e?: React.FormEvent, directCode?: string, directPw?: string) => {
-    if (e) e.preventDefault();
-    const codeToVerify = (directCode || gateCode).trim().toUpperCase();
-    const pwToVerify = (directPw || gatePassword).trim();
-
-    if (!codeToVerify || !pwToVerify) {
-      setGateError('Harap masukkan Nomor Seri Kode Proyek dan Kunci Akses Khusus.');
-      return;
-    }
-
-    setIsVerifyingGate(true);
-    setGateError(null);
-
-    try {
-      const res = await apiService.verifyProjectAccess(codeToVerify, pwToVerify);
-      if (res.success && res.proyek) {
-        const sanitizedProj: ProyekItem = {
-          ...res.proyek,
-          kategori: res.proyek.kategori || 'jalan',
-          anggaran: Number(res.proyek.anggaran) || 0,
-          status: res.proyek.status || 'berjalan',
-          progres_persen: Number(res.proyek.progres_persen) || 0,
-          nama_wilayah: res.proyek.nama_wilayah || 'Kabupaten Lamongan',
-          nama_proyek: res.proyek.nama_proyek || 'Proyek Pembangunan',
-        };
-        setUnlockedProject(sanitizedProj);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(sanitizedProj));
-        setSelectedProjectForTimeline(sanitizedProj.id);
-        setNewDocForm((prev) => ({ ...prev, proyek_id: sanitizedProj.id }));
-        setCopyFeedback(`Lembar kerja "${sanitizedProj.nama_proyek}" berhasil dibuka!`);
-        setTimeout(() => setCopyFeedback(null), 3500);
-        return;
-      } else {
-        setGateError(res.message || 'Verifikasi akses gagal.');
-      }
-    } catch (err: any) {
-      // Graceful fallback jika kode cocok dengan proyek lokal atau mock data
-      const matched = projectList.find(
-        (p) => getProjectEffectiveCode(p).toUpperCase() === codeToVerify
-      );
-      if (matched) {
-        const sanitizedProj: ProyekItem = {
-          ...matched,
-          kode_proyek: codeToVerify,
-          kode_akses: pwToVerify,
-          kategori: matched.kategori || 'jalan',
-          anggaran: Number(matched.anggaran) || 0,
-          status: matched.status || 'berjalan',
-          progres_persen: Number(matched.progres_persen) || 0,
-          nama_wilayah: matched.nama_wilayah || 'Kabupaten Lamongan',
-          nama_proyek: matched.nama_proyek || 'Proyek Pembangunan',
-        };
-        setUnlockedProject(sanitizedProj);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(sanitizedProj));
-        setSelectedProjectForTimeline(sanitizedProj.id);
-        setNewDocForm((prev) => ({ ...prev, proyek_id: sanitizedProj.id }));
-        setCopyFeedback(`Lembar kerja "${sanitizedProj.nama_proyek}" berhasil dibuka!`);
-        setTimeout(() => setCopyFeedback(null), 3500);
-        return;
-      }
-      setGateError(err.message || 'Kode proyek atau kunci akses khusus tidak valid.');
-    } finally {
-      setIsVerifyingGate(false);
-    }
-  };
-
-  // Handle seleksi cepat mode demo (1-klik langsung buka lembar kerja proyek yang dipilih)
-  const handleSelectDemoProject = async (demoProj: ProyekItem) => {
-    const code = getProjectEffectiveCode(demoProj);
-    const pin = getProjectEffectivePin(demoProj);
-
-    setGateCode(code);
-    setGatePassword(pin);
-    setGateError(null);
-    setIsVerifyingGate(true);
-
-    try {
-      const res = await apiService.verifyProjectAccess(code, pin);
-      if (res.success && res.proyek) {
-        const sanitizedProj: ProyekItem = {
-          ...res.proyek,
-          kode_proyek: code,
-          kode_akses: pin,
-          kategori: res.proyek.kategori || 'jalan',
-          anggaran: Number(res.proyek.anggaran) || 0,
-          status: res.proyek.status || 'berjalan',
-          progres_persen: Number(res.proyek.progres_persen) || 0,
-          nama_wilayah: res.proyek.nama_wilayah || 'Kabupaten Lamongan',
-          nama_proyek: res.proyek.nama_proyek || 'Proyek Pembangunan',
-        };
-        setUnlockedProject(sanitizedProj);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(sanitizedProj));
-        setSelectedProjectForTimeline(sanitizedProj.id);
-        setNewDocForm((prev) => ({ ...prev, proyek_id: sanitizedProj.id }));
-        return;
-      }
-    } catch (err: any) {
-      console.warn('Backend verify-access fallback to direct demo unlock:', err);
-    } finally {
-      setIsVerifyingGate(false);
-    }
-
-    // Reliable demo mode fallback
-    const fallbackSanitized: ProyekItem = {
-      ...demoProj,
-      kode_proyek: code,
-      kode_akses: pin,
-      kategori: demoProj.kategori || 'jalan',
-      anggaran: Number(demoProj.anggaran) || 0,
-      status: demoProj.status || 'berjalan',
-      progres_persen: Number(demoProj.progres_persen) || 0,
-      nama_wilayah: demoProj.nama_wilayah || 'Kabupaten Lamongan',
-      nama_proyek: demoProj.nama_proyek || 'Proyek Pembangunan',
-    };
-    setUnlockedProject(fallbackSanitized);
-    sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(fallbackSanitized));
-    setSelectedProjectForTimeline(fallbackSanitized.id);
-    setNewDocForm((prev) => ({ ...prev, proyek_id: fallbackSanitized.id }));
-  };
-
   // Edit project state
   const [editingProject, setEditingProject] = useState<ProyekItem | null>(null);
   const editPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -730,11 +584,10 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           latest.status !== unlockedProject.status ||
           latest.nama_proyek !== unlockedProject.nama_proyek)
       ) {
-        setUnlockedProject(latest);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(latest));
+        setUnlockedProject?.(latest);
       }
     }
-  }, [projectList, unlockedProject, currentUser.role]);
+  }, [projectList, unlockedProject, currentUser.role, setUnlockedProject]);
 
   // Listener sinkronisasi live antar komponen / browser tab tanpa perlu reload
   useEffect(() => {
@@ -755,7 +608,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         unlockedProject &&
         unlockedProject.id === updated.id
       ) {
-        setUnlockedProject((prev) => (prev ? { ...prev, ...updated } : prev));
+        setUnlockedProject?.((prev) => (prev ? { ...prev, ...updated } : prev));
       }
     };
 
@@ -769,8 +622,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         unlockedProject &&
         unlockedProject.id === deletedId
       ) {
-        setUnlockedProject(null);
-        sessionStorage.removeItem('civictrack_pj_unlocked_project');
+        setUnlockedProject?.(null);
       }
     };
 
@@ -780,7 +632,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       window.removeEventListener('civictrack_project_updated', handleLiveSync as EventListener);
       window.removeEventListener('civictrack_project_deleted', handleLiveDelete as EventListener);
     };
-  }, [currentUser.role, unlockedProject]);
+  }, [currentUser.role, unlockedProject, setUnlockedProject]);
   const [isNewStageModalOpen, setIsNewStageModalOpen] = useState(false);
   const [newStageForm, setNewStageForm] = useState({
     nama_tahap: '',
@@ -846,7 +698,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const docFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [newDocForm, setNewDocForm] = useState({
-    proyek_id: 2,
+    proyek_id: unlockedProject?.id ?? 2,
     nama_tahap: 'Galian & Pemadatan Lapis Pondasi',
     judul: '',
     deskripsi: '',
@@ -1388,8 +1240,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       broadcastProjectDeletion(editingProject.id);
       setProjectList((prev) => prev.filter((item) => item.id !== editingProject.id));
       if (unlockedProject && unlockedProject.id === editingProject.id) {
-        setUnlockedProject(null);
-        sessionStorage.removeItem('civictrack_pj_unlocked_project');
+        setUnlockedProject?.(null);
       }
       setIsDeleteConfirmOpen(false);
       setEditingProject(null);
@@ -1473,8 +1324,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         unlockedProject &&
         unlockedProject.id === editingProject.id
       ) {
-        setUnlockedProject(mergedUpdated);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(mergedUpdated));
+        setUnlockedProject?.(mergedUpdated);
       }
       broadcastProjectUpdate(mergedUpdated);
       if (onProjectUpdated) {
@@ -1551,8 +1401,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           unlockedProject &&
           unlockedProject.id === activeTargetId
         ) {
-          setUnlockedProject(updatedProj);
-          sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(updatedProj));
+          setUnlockedProject?.(updatedProj);
         }
         if (onProjectUpdated) {
           onProjectUpdated(updatedProj);
@@ -1695,8 +1544,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         unlockedProject &&
         unlockedProject.id === activeTargetId
       ) {
-        setUnlockedProject(updatedProj);
-        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify(updatedProj));
+        setUnlockedProject?.(updatedProj);
       }
       if (onProjectUpdated) {
         onProjectUpdated(updatedProj);
@@ -2114,160 +1962,6 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isAnyFormOpen, isNewProjectModalOpen, editingProject, isNewStageModalOpen, editingStage, isNewDocModalOpen, selectedEvalToVerify, selectedAduanToReply]);
-
-  // ── GERBANG AKSES VERIFIKASI PENANGGUNG JAWAB PROYEK ──
-  if (currentUser.role === 'penanggung_jawab' && !unlockedProject) {
-    return (
-      <div className="max-w-5xl w-full mx-auto py-6 sm:py-8 px-4 space-y-7 animate-fade-in">
-        {/* Toast Notifikasi Feedback Copy */}
-        {copyFeedback && (
-          <div className="fixed top-6 right-6 z-50 bg-[#184C78] text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-bounce">
-            <CheckCheck className="w-4 h-4 text-emerald-400" />
-            <span>{copyFeedback} berhasil disalin ke clipboard!</span>
-          </div>
-        )}
-
-        {/* Split Card */}
-        <div className="bg-white rounded-3xl border border-[#DCE0E6] shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Panel: Navy Branding */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#0B2540] via-[#10385C] to-[#184C78] text-white p-8 sm:p-10 flex flex-col justify-center">
-            <h2 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-              Gerbang Akses Penanggung Jawab Proyek
-            </h2>
-            <p className="text-xs sm:text-sm text-white/80 mt-3 leading-relaxed">
-              Masukkan kode registrasi proyek dan kunci akses khusus dari Pimpinan Instansi / Dinas untuk membuka lembar kerja proyek Anda.
-            </p>
-          </div>
-
-          {/* Right Panel: Verification Form */}
-          <form onSubmit={handleVerifyGate} autoComplete="off" className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center space-y-4">
-            {gateError && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-rose-800 text-xs">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">Akses Ditolak / Tidak Ditemukan</p>
-                  <p className="mt-0.5 leading-relaxed">{gateError}</p>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="gate_kode_proyek" className="block text-xs font-bold text-[#0B1220] mb-1.5">
-                Nomor Seri / Kode Registrasi Proyek
-              </label>
-              <input
-                id="gate_kode_proyek"
-                name="project_registration_code_noautofill"
-                autoComplete="off"
-                type="text"
-                required
-                value={gateCode}
-                onChange={(e) => {
-                  const val = e.target.value.toUpperCase();
-                  if (!val.includes('@')) {
-                    setGateCode(val);
-                  }
-                }}
-                placeholder="Contoh: SKD-SKD-001 atau LMG-JTS-001"
-                className="w-full px-4 py-2.5 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl text-sm text-[#0B1220] placeholder:text-[#94A3B8] outline-none focus:border-[#184C78] focus:bg-white transition-colors"
-              />
-              <p className="text-[11px] text-[#64748B] mt-1">
-                Kecamatan - Desa - Urutan, diterbitkan saat proyek diinput.
-              </p>
-            </div>
-
-            <div>
-              <label htmlFor="gate_password" className="block text-xs font-bold text-[#0B1220] mb-1.5">
-                Kunci Akses Khusus / Password Proyek
-              </label>
-              <div className="relative">
-                <input
-                  id="gate_password"
-                  name="project_security_pin_noautofill"
-                  autoComplete="new-password"
-                  type={showGatePassword ? 'text' : 'password'}
-                  required
-                  value={gatePassword}
-                  onChange={(e) => setGatePassword(e.target.value)}
-                  placeholder="Masukkan kunci akses"
-                  className="w-full px-4 pr-10 py-2.5 bg-[#F5F7FA] border border-[#DCE0E6] rounded-xl text-sm text-[#0B1220] placeholder:text-[#94A3B8] outline-none focus:border-[#184C78] focus:bg-white transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowGatePassword(!showGatePassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#184C78] cursor-pointer"
-                  aria-label="Tampilkan atau sembunyikan kunci akses"
-                >
-                  {showGatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              <p className="text-[11px] text-[#64748B] mt-1">
-                Diserahkan pimpinan kepada mandor / pelaksana.
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isVerifyingGate}
-              className="w-full py-3 bg-[#184C78] hover:bg-[#12395b] text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-1"
-            >
-              {isVerifyingGate ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Memverifikasi Otorisasi Proyek...</span>
-                </>
-              ) : (
-                <span>Buka Lembar Kerja Proyek</span>
-              )}
-            </button>
-          </form>
-        </div>
-
-        {/* Pilihan Proyek Demo (tanpa menampilkan kunci akses) */}
-        <div className="space-y-3.5">
-          <div>
-            <h3 className="text-sm font-extrabold font-heading text-[#0B1220]">
-              Pilihan proyek untuk pengujian (mode demo)
-            </h3>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Gunakan data contoh. Kunci akses tidak ditampilkan.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {projectList.slice(0, 4).map((demoProj) => {
-              const effCode = getProjectEffectiveCode(demoProj);
-              return (
-                <div
-                  key={demoProj.id}
-                  className="bg-white rounded-2xl border border-[#DCE0E6] p-4 flex flex-col justify-between gap-4 hover:border-[#184C78]/40 transition-colors"
-                >
-                  <div>
-                    <div className="text-[11px] font-mono font-bold text-[#184C78]">
-                      {effCode}
-                    </div>
-                    <div className="text-sm font-bold text-[#0B1220] leading-snug line-clamp-2 mt-1">
-                      {demoProj.nama_proyek}
-                    </div>
-                    <div className="text-xs text-[#64748B] mt-1 truncate">
-                      {demoProj.nama_wilayah || 'Kab. Lamongan'}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectDemoProject(demoProj)}
-                    className="w-full py-2 rounded-xl border border-[#184C78]/40 bg-white hover:bg-[#EBF4FB] text-[#184C78] text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    Buka lembar kerja
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={createModalOnly ? '' : 'space-y-6 animate-hero-in'}>
@@ -5180,8 +4874,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     onProjectUpdated={(updated) => {
                       setProjectList((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
                       if (unlockedProject && unlockedProject.id === updated.id) {
-                        setUnlockedProject({ ...unlockedProject, ...updated });
-                        sessionStorage.setItem('civictrack_pj_unlocked_project', JSON.stringify({ ...unlockedProject, ...updated }));
+                        setUnlockedProject?.({ ...unlockedProject, ...updated });
                       }
                       onProjectUpdated?.(updated);
                       broadcastProjectUpdate(updated);
