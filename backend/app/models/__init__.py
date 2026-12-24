@@ -8,6 +8,7 @@ from app.models.report import LaporanMasyarakat, LaporanStatusLog, RatingKepuasa
 from app.models.notification import SubscriptionNotifikasi, Notifikasi, NotificationLog, PushSubscription, NotificationPriority
 from app.models.ai_route import RekomendasiRute, PrioritasRute, SavedRoute, ModaTransportasi
 from app.models.evaluation import EvaluasiPembangunan, DokumentasiEvaluasi, EvaluasiStatusLog, EvaluasiStatus
+from app.models.approval import StatusPengajuan, PengajuanPerubahanApbd, PengajuanRevisiJadwal, ApprovalAuditLog
 
 __all__ = [
     "User", "Dinas", "WilayahAdministratif", "UserRole", "WilayahLevel",
@@ -18,4 +19,5 @@ __all__ = [
     "SubscriptionNotifikasi", "Notifikasi",
     "RekomendasiRute", "PrioritasRute", "SavedRoute", "ModaTransportasi",
     "EvaluasiPembangunan", "DokumentasiEvaluasi", "EvaluasiStatusLog", "EvaluasiStatus",
+    "StatusPengajuan", "PengajuanPerubahanApbd", "PengajuanRevisiJadwal", "ApprovalAuditLog",
 ]

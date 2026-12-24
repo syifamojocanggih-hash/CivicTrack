@@ -9,6 +9,7 @@ import {
   Plus,
   CheckCircle2,
   ChevronDown,
+  Search,
   Upload,
   DollarSign,
   MapPin,
@@ -55,6 +56,7 @@ import {
 import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
 import { DelayMonitoringPanel } from './DelayMonitoringPanel';
+import { FhoWorkflowPanel } from './FhoWorkflowPanel';
 import { LocationPickerMap } from '../LocationPickerMap';
 import { WILAYAH_DATA } from '../../data/geoWilayahData';
 import {
@@ -867,6 +869,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
 
   // Aduan state
   const [aduanList, setAduanList] = useState<LaporanAduan[]>(MOCK_LAPORAN_WARGA);
+  const [aduanSearch, setAduanSearch] = useState<string>('');
+  const [aduanFilterStatus, setAduanFilterStatus] = useState<'semua' | 'menunggu' | 'diproses' | 'selesai'>('semua');
+  const [aduanFilterProyek, setAduanFilterProyek] = useState<string>('semua');
   const [selectedAduanToReply, setSelectedAduanToReply] = useState<LaporanAduan | null>(null);
   const [replyText, setReplyText] = useState<string>('');
   const [replyStatus, setReplyStatus] = useState<'baru' | 'diproses' | 'selesai'>('diproses');
@@ -3806,8 +3811,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           (currentUser.role === 'penanggung_jawab' && unlockedProject)
             ? unlockedProject
             : scopedProjects.find((p) => p.id === selectedProjectForTimeline) ||
-              projectList.find((p) => p.id === selectedProjectForTimeline) ||
-              null;
+            projectList.find((p) => p.id === selectedProjectForTimeline) ||
+            null;
         const shortStageLabel = (name: string, idx: number) => {
           const clean = (name || '').trim();
           const lower = clean.toLowerCase();
@@ -3883,18 +3888,16 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                         return (
                           <div key={st.id} className="min-w-0">
                             <span
-                              className={`block h-1 rounded-full ${
-                                isActive
-                                  ? 'bg-[#E5A93B]'
-                                  : isDone
-                                    ? 'bg-emerald-400/80'
-                                    : 'bg-white/25'
-                              }`}
+                              className={`block h-1 rounded-full ${isActive
+                                ? 'bg-[#E5A93B]'
+                                : isDone
+                                  ? 'bg-emerald-400/80'
+                                  : 'bg-white/25'
+                                }`}
                             />
                             <span
-                              className={`block text-[10px] sm:text-[11px] mt-1.5 truncate ${
-                                isActive ? 'text-white font-bold' : 'text-white/65 font-medium'
-                              }`}
+                              className={`block text-[10px] sm:text-[11px] mt-1.5 truncate ${isActive ? 'text-white font-bold' : 'text-white/65 font-medium'
+                                }`}
                             >
                               {shortStageLabel(st.nama_tahap, idx)}
                             </span>
@@ -3950,13 +3953,11 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                 type="button"
                                 aria-pressed={isActive}
                                 onClick={() => setEditStageForm({ ...editStageForm, status: opt.key })}
-                                className={`min-h-[44px] px-2 text-xs font-bold transition-colors cursor-pointer ${
-                                  idx > 0 ? 'border-l border-slate-200' : ''
-                                } ${
-                                  isActive
+                                className={`min-h-[44px] px-2 text-xs font-bold transition-colors cursor-pointer ${idx > 0 ? 'border-l border-slate-200' : ''
+                                  } ${isActive
                                     ? 'bg-[#0D3050] text-white'
                                     : 'bg-white text-slate-700 hover:bg-slate-50'
-                                }`}
+                                  }`}
                               >
                                 {opt.label}
                               </button>
@@ -4456,7 +4457,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             Proyek terkait *
                           </label>
                           {availableProjectsForDoc.length <= 1 ||
-                          (currentUser.role === 'penanggung_jawab' && !!unlockedProject) ? (
+                            (currentUser.role === 'penanggung_jawab' && !!unlockedProject) ? (
                             <div
                               id="doc-project-select"
                               className="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 text-sm font-medium text-slate-800 flex items-center"
@@ -4740,12 +4741,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                   <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
                                     {log.created_at
                                       ? new Date(log.created_at).toLocaleString('id-ID', {
-                                          day: '2-digit',
-                                          month: '2-digit',
-                                          year: 'numeric',
-                                          hour: '2-digit',
-                                          minute: '2-digit',
-                                        })
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
                                       : log.waktu || ''}
                                   </div>
                                 </div>
@@ -5715,18 +5716,18 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           const uploadedDocsForScope = isPimpinanAccount
             ? dokumentasiList
             : dokumentasiList.filter((doc) => {
-                if (
-                  (doc.foto_url || '').includes('photo-1541888946425') ||
-                  (doc.judul || '').toLowerCase().includes('whatsapp image')
-                ) {
-                  return false;
-                }
-                const matchesOwned = matchesScopedProject(doc.proyek_id, doc.nama_proyek);
-                const uploadedByMe =
-                  !!currentUserNameLower &&
-                  (doc.diunggah_oleh || '').trim().toLowerCase().startsWith(currentUserNameLower);
-                return matchesOwned || uploadedByMe;
-              });
+              if (
+                (doc.foto_url || '').includes('photo-1541888946425') ||
+                (doc.judul || '').toLowerCase().includes('whatsapp image')
+              ) {
+                return false;
+              }
+              const matchesOwned = matchesScopedProject(doc.proyek_id, doc.nama_proyek);
+              const uploadedByMe =
+                !!currentUserNameLower &&
+                (doc.diunggah_oleh || '').trim().toLowerCase().startsWith(currentUserNameLower);
+              return matchesOwned || uploadedByMe;
+            });
 
           const stageDocsForScope: DokumentasiProyek[] = scopedProjects.flatMap((proj) => {
             const imgUrl = REAL_PROJECT_IMAGES[proj.id] || proj.foto_url || '/assets/projects/proj-01.jpg';
@@ -6158,164 +6159,268 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
             </div>
 
             {(() => {
-              const filteredAduan = projectAduanList;
-
-              if (filteredAduan.length === 0) {
-                return (
-                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
-                    <MessageSquare className="w-8 h-8 text-[#0D3050] mx-auto opacity-50" />
-                    <h4 className="font-bold text-sm text-slate-900">Tidak Ada Aduan Warga</h4>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      {currentUser.role === 'penanggung_jawab' && unlockedProject
-                        ? `Belum ada laporan atau pengaduan masyarakat untuk proyek ${unlockedProject.nama_proyek}.`
-                        : 'Belum ada aduan warga yang masuk untuk kategori ini.'}
-                    </p>
-                  </div>
-                );
-              }
+              const aduanProyekOptions = Array.from(
+                new Set(projectAduanList.map((a) => a.nama_proyek).filter(Boolean))
+              );
+              const q = aduanSearch.trim().toLowerCase();
+              const filteredAduan = projectAduanList.filter((item) => {
+                if (aduanFilterStatus !== 'semua' && item.status !== aduanFilterStatus) {
+                  return false;
+                }
+                if (aduanFilterProyek !== 'semua' && item.nama_proyek !== aduanFilterProyek) {
+                  return false;
+                }
+                if (q) {
+                  const hay = `${item.nama_proyek || ''} ${item.judul || ''} ${item.isi_laporan || ''}`.toLowerCase();
+                  if (!hay.includes(q)) return false;
+                }
+                return true;
+              });
+              const hasActiveAduanFilter =
+                Boolean(q) || aduanFilterStatus !== 'semua' || aduanFilterProyek !== 'semua';
 
               return (
-                <div className="space-y-4">
-                  {filteredAduan.map((item) => {
-                    const hasDistinctJudul =
-                      item.judul &&
-                      item.judul !== 'Aduan Warga' &&
-                      item.judul !== item.isi_laporan &&
-                      !item.isi_laporan.startsWith(item.judul.replace(/\.{3}$/, '').trim());
+                <>
+                  {/* Search & Filter Bar */}
+                  <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5">
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+                      <div className="relative flex-1">
+                        <Search
+                          className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="text"
+                          value={aduanSearch}
+                          onChange={(e) => setAduanSearch(e.target.value)}
+                          placeholder="Cari nama proyek, judul, atau isi aduan..."
+                          className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0D3050]"
+                        />
+                      </div>
 
-                    const isDone = item.status === 'selesai';
-                    const isProcessing = item.status === 'diproses';
-                    const steps = [
-                      {
-                        key: 'diterima',
-                        label: 'Diterima',
-                        state: 'done' as const,
-                        isCurrent: !isProcessing && !isDone,
-                      },
-                      {
-                        key: 'diproses',
-                        label: 'Diproses',
-                        state: isDone ? ('done' as const) : isProcessing ? ('active' as const) : ('pending' as const),
-                        isCurrent: isProcessing,
-                      },
-                      {
-                        key: 'selesai',
-                        label: 'Selesai',
-                        state: isDone ? ('done_green' as const) : ('pending' as const),
-                        isCurrent: isDone,
-                      },
-                    ];
-
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => handleOpenReplyModal(item)}
-                        className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-[175px_1fr] divide-y md:divide-y-0 md:divide-x divide-slate-200 hover:border-[#0D3050]/40 transition-colors cursor-pointer"
-                      >
-                        {/* Kolom Kiri: Vertical 3-Step Status */}
-                        <div className="p-5 sm:p-6 flex md:flex-col items-center md:items-start justify-between md:justify-start gap-2 md:gap-0 bg-white">
-                          {steps.map((st, idx) => {
-                            const isLast = idx === steps.length - 1;
-                            const lineColor =
-                              st.state === 'done'
-                                ? 'bg-[#0D3050]'
-                                : 'bg-slate-200';
-                            const dotClass =
-                              st.state === 'done'
-                                ? 'bg-[#0D3050] border-[#0D3050]'
-                                : st.state === 'active'
-                                  ? 'bg-[#C26B00] border-[#C26B00]'
-                                  : st.state === 'done_green'
-                                    ? 'bg-[#0D7A5F] border-[#0D7A5F]'
-                                    : 'bg-white border-slate-300';
-                            const textClass =
-                              st.state === 'active'
-                                ? 'text-[#C26B00] font-bold'
-                                : st.state === 'done_green'
-                                  ? 'text-[#0D7A5F] font-bold'
-                                  : st.isCurrent
-                                    ? 'text-[#0D3050] font-bold'
-                                    : st.state === 'done'
-                                      ? 'text-slate-700 font-medium'
-                                      : 'text-slate-500 font-medium';
-
-                            return (
-                              <div
-                                key={st.key}
-                                className={`relative flex items-center gap-3 ${!isLast ? 'md:pb-6' : ''}`}
-                              >
-                                {!isLast && (
-                                  <span
-                                    aria-hidden="true"
-                                    className={`hidden md:block absolute left-[5px] top-4 bottom-0 w-[1.5px] ${lineColor}`}
-                                  />
-                                )}
-                                <span
-                                  className={`relative z-10 w-3 h-3 rounded-full border-[1.5px] shrink-0 ${dotClass}`}
-                                />
-                                <span className={`text-xs sm:text-[13px] leading-none ${textClass}`}>
-                                  {st.label}
-                                </span>
-                              </div>
-                            );
-                          })}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2 shrink-0">
+                        <div className="relative">
+                          <select
+                            aria-label="Filter status aduan"
+                            value={aduanFilterStatus}
+                            onChange={(e) =>
+                              setAduanFilterStatus(
+                                e.target.value as 'semua' | 'menunggu' | 'diproses' | 'selesai'
+                              )
+                            }
+                            className="w-full min-h-[44px] pl-3.5 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050] appearance-none cursor-pointer"
+                          >
+                            <option value="semua">Semua status</option>
+                            <option value="menunggu">Diterima</option>
+                            <option value="diproses">Diproses</option>
+                            <option value="selesai">Selesai</option>
+                          </select>
+                          <ChevronDown
+                            className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                            aria-hidden="true"
+                          />
                         </div>
 
-                        {/* Kolom Kanan: Nama Proyek, Keluhan, Tombol Detail */}
-                        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4 relative overflow-hidden">
-                          {/* Subtle decorative curves */}
-                          <svg
-                            aria-hidden="true"
-                            className="pointer-events-none select-none absolute -top-6 -right-8 w-52 h-52 text-slate-200/70"
-                            viewBox="0 0 220 220"
-                            fill="none"
+                        {aduanProyekOptions.length > 1 && (
+                          <div className="relative">
+                            <select
+                              aria-label="Filter proyek aduan"
+                              value={aduanFilterProyek}
+                              onChange={(e) => setAduanFilterProyek(e.target.value)}
+                              className="w-full lg:max-w-[240px] min-h-[44px] pl-3.5 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#0D3050] appearance-none cursor-pointer truncate"
+                            >
+                              <option value="semua">Semua proyek</option>
+                              {aduanProyekOptions.map((name) => (
+                                <option key={name} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown
+                              className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        )}
+
+                        {hasActiveAduanFilter && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAduanSearch('');
+                              setAduanFilterStatus('semua');
+                              setAduanFilterProyek('semua');
+                            }}
+                            className="min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
                           >
-                            <circle cx="170" cy="60" r="46" fill="#F6EFE8" />
-                            <path
-                              d="M10 180 C60 120, 120 140, 210 90"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                            />
-                            <path
-                              d="M40 215 C95 160, 150 185, 225 140"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                            />
-                          </svg>
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-                          <div className="relative z-10 space-y-3">
-                            <h3 className="font-heading text-base sm:text-lg font-extrabold text-[#0D3050] leading-snug">
-                              {item.nama_proyek}
-                            </h3>
+                    <div className="text-[11px] text-slate-500">
+                      Menampilkan <strong className="text-slate-700">{filteredAduan.length}</strong> dari{' '}
+                      <strong className="text-slate-700">{projectAduanList.length}</strong> aduan
+                    </div>
+                  </div>
 
-                            {hasDistinctJudul && (
-                              <h4 className="font-heading font-bold text-sm text-slate-900 -mt-1">
-                                {item.judul}
-                              </h4>
-                            )}
+                  {filteredAduan.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                      <MessageSquare className="w-8 h-8 text-[#0D3050] mx-auto opacity-50" />
+                      <h4 className="font-bold text-sm text-slate-900">Tidak Ada Aduan Warga</h4>
+                      <p className="text-xs text-slate-500 max-w-md mx-auto">
+                        {hasActiveAduanFilter
+                          ? 'Tidak ada aduan yang cocok dengan pencarian atau filter yang dipilih.'
+                          : currentUser.role === 'penanggung_jawab' && unlockedProject
+                            ? `Belum ada laporan atau pengaduan masyarakat untuk proyek ${unlockedProject.nama_proyek}.`
+                            : 'Belum ada aduan warga yang masuk untuk kategori ini.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {filteredAduan.map((item) => {
+                        const hasDistinctJudul =
+                          item.judul &&
+                          item.judul !== 'Aduan Warga' &&
+                          item.judul !== item.isi_laporan &&
+                          !item.isi_laporan.startsWith(item.judul.replace(/\.{3}$/, '').trim());
 
-                            <div className="bg-[#F4F6F9] rounded-xl px-4 py-3.5 text-sm text-slate-800 leading-relaxed">
-                              “{item.isi_laporan}”
+                        const isDone = item.status === 'selesai';
+                        const isProcessing = item.status === 'diproses';
+                        const steps = [
+                          {
+                            key: 'diterima',
+                            label: 'Diterima',
+                            state: 'done' as const,
+                            isCurrent: !isProcessing && !isDone,
+                          },
+                          {
+                            key: 'diproses',
+                            label: 'Diproses',
+                            state: isDone ? ('done' as const) : isProcessing ? ('active' as const) : ('pending' as const),
+                            isCurrent: isProcessing,
+                          },
+                          {
+                            key: 'selesai',
+                            label: 'Selesai',
+                            state: isDone ? ('done_green' as const) : ('pending' as const),
+                            isCurrent: isDone,
+                          },
+                        ];
+
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => handleOpenReplyModal(item)}
+                            className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-[175px_1fr] divide-y md:divide-y-0 md:divide-x divide-slate-200 hover:border-[#0D3050]/40 transition-colors cursor-pointer"
+                          >
+                            {/* Kolom Kiri: Vertical 3-Step Status */}
+                            <div className="p-5 sm:p-6 flex md:flex-col items-center md:items-start justify-between md:justify-start gap-2 md:gap-0 bg-white">
+                              {steps.map((st, idx) => {
+                                const isLast = idx === steps.length - 1;
+                                const lineColor =
+                                  st.state === 'done'
+                                    ? 'bg-[#0D3050]'
+                                    : 'bg-slate-200';
+                                const dotClass =
+                                  st.state === 'done'
+                                    ? 'bg-[#0D3050] border-[#0D3050]'
+                                    : st.state === 'active'
+                                      ? 'bg-[#C26B00] border-[#C26B00]'
+                                      : st.state === 'done_green'
+                                        ? 'bg-[#0D7A5F] border-[#0D7A5F]'
+                                        : 'bg-white border-slate-300';
+                                const textClass =
+                                  st.state === 'active'
+                                    ? 'text-[#C26B00] font-bold'
+                                    : st.state === 'done_green'
+                                      ? 'text-[#0D7A5F] font-bold'
+                                      : st.isCurrent
+                                        ? 'text-[#0D3050] font-bold'
+                                        : st.state === 'done'
+                                          ? 'text-slate-700 font-medium'
+                                          : 'text-slate-500 font-medium';
+
+                                return (
+                                  <div
+                                    key={st.key}
+                                    className={`relative flex items-center gap-3 ${!isLast ? 'md:pb-6' : ''}`}
+                                  >
+                                    {!isLast && (
+                                      <span
+                                        aria-hidden="true"
+                                        className={`hidden md:block absolute left-[5px] top-4 bottom-0 w-[1.5px] ${lineColor}`}
+                                      />
+                                    )}
+                                    <span
+                                      className={`relative z-10 w-3 h-3 rounded-full border-[1.5px] shrink-0 ${dotClass}`}
+                                    />
+                                    <span className={`text-xs sm:text-[13px] leading-none ${textClass}`}>
+                                      {st.label}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Kolom Kanan: Nama Proyek, Keluhan, Tombol Detail */}
+                            <div className="p-5 sm:p-6 flex flex-col justify-between gap-4 relative overflow-hidden">
+                              {/* Subtle decorative curves */}
+                              <svg
+                                aria-hidden="true"
+                                className="pointer-events-none select-none absolute -top-6 -right-8 w-52 h-52 text-slate-200/70"
+                                viewBox="0 0 220 220"
+                                fill="none"
+                              >
+                                <circle cx="170" cy="60" r="46" fill="#F6EFE8" />
+                                <path
+                                  d="M10 180 C60 120, 120 140, 210 90"
+                                  stroke="currentColor"
+                                  strokeWidth="1.5"
+                                />
+                                <path
+                                  d="M40 215 C95 160, 150 185, 225 140"
+                                  stroke="currentColor"
+                                  strokeWidth="1.5"
+                                />
+                              </svg>
+
+                              <div className="relative z-10 space-y-3">
+                                <h3 className="font-heading text-base sm:text-lg font-extrabold text-[#0D3050] leading-snug">
+                                  {item.nama_proyek}
+                                </h3>
+
+                                {hasDistinctJudul && (
+                                  <h4 className="font-heading font-bold text-sm text-slate-900 -mt-1">
+                                    {item.judul}
+                                  </h4>
+                                )}
+
+                                <div className="bg-[#F4F6F9] rounded-xl px-4 py-3.5 text-sm text-slate-800 leading-relaxed">
+                                  “{item.isi_laporan}”
+                                </div>
+                              </div>
+
+                              <div className="relative z-10 flex justify-end pt-1">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenReplyModal(item);
+                                  }}
+                                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                                >
+                                  {item.tanggapan_dinas ? 'Buka Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}
+                                </button>
+                              </div>
                             </div>
                           </div>
-
-                          <div className="relative z-10 flex justify-end pt-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenReplyModal(item);
-                              }}
-                              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
-                            >
-                              {item.tanggapan_dinas ? 'Buka Detail & Riwayat Respon' : 'Buka Halaman Respon Tanggapan'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
               );
             })()}
           </div>
@@ -6421,6 +6526,21 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                             </p>
                           </div>
                         )}
+
+                        <FhoWorkflowPanel
+                          evaluasiId={item.id}
+                          status={item.status_verifikasi}
+                          role="admin_dinas"
+                          onUpdated={(newStatus) => {
+                            setEvaluasiList((prev) =>
+                              prev.map((ev) =>
+                                ev.id === item.id
+                                  ? { ...ev, status_verifikasi: newStatus as EvaluasiStatusType }
+                                  : ev
+                              )
+                            );
+                          }}
+                        />
                       </div>
 
                       {/* Kolom Kanan */}

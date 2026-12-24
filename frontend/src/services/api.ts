@@ -39,6 +39,12 @@ import type {
   VisionHistory,
   VisionResult,
   LaporanStatusLogItem,
+  ApbdPengajuanItem,
+  RevisiJadwalPengajuanItem,
+  RevisiJadwalPublikItem,
+  ApbdRiwayatPublikItem,
+  ApprovalSummary,
+  FhoDokumentasiItem,
 } from '../types';
 import { LAMONGAN_DESA_GEOJSON } from '../data/lamonganDesaGeoJSON';
 import { INITIAL_PROJECTS, STATS_DATA } from '../data/mockData';
@@ -2441,5 +2447,209 @@ export const apiService = {
       // Backend unreachable
     }
     return null;
+  },
+
+  // ── ALUR PERSETUJUAN (B: APBD, A: Revisi Jadwal, C: Bukti Perbaikan FHO) ──
+
+  async getApprovalSummary(): Promise<ApprovalSummary> {
+    const res = await fetch(`${BASE_URL}/persetujuan/ringkasan`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat ringkasan persetujuan.');
+    }
+    return await res.json();
+  },
+
+  async submitApbdPengajuan(
+    projectId: number,
+    payload: {
+      anggaran?: number;
+      sumber_dana?: string;
+      nomor_kontrak_lpse?: string;
+      alasan: string;
+    }
+  ): Promise<ApbdPengajuanItem> {
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/apbd/pengajuan`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal mengirim pengajuan perubahan APBD.');
+    }
+    return await res.json();
+  },
+
+  async listApbdPengajuan(params?: { status?: string; proyek_id?: number }): Promise<ApbdPengajuanItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.proyek_id) qs.set('proyek_id', String(params.proyek_id));
+    const url = `${BASE_URL}/apbd/pengajuan${qs.toString() ? `?${qs.toString()}` : ''}`;
+    const res = await fetch(url, { headers: getAuthHeaders() });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat daftar pengajuan APBD.');
+    }
+    return await res.json();
+  },
+
+  async decideApbdPengajuan(
+    id: number,
+    payload: { keputusan: 'setujui' | 'tolak'; alasan?: string }
+  ): Promise<ApbdPengajuanItem> {
+    const res = await fetch(`${BASE_URL}/apbd/pengajuan/${id}/keputusan`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memproses keputusan pengajuan APBD.');
+    }
+    return await res.json();
+  },
+
+  async getApbdPublicHistory(projectId: number): Promise<ApbdRiwayatPublikItem[]> {
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/apbd/riwayat-publik`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  },
+
+  async submitRevisiJadwalPengajuan(
+    projectId: number,
+    payload: { target_baru: string; alasan: string; lampiran?: File | null }
+  ): Promise<RevisiJadwalPengajuanItem> {
+    const token = safeGetLocalStorage('civictrack_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const fd = new FormData();
+    fd.append('target_baru', payload.target_baru);
+    fd.append('alasan', payload.alasan);
+    if (payload.lampiran) {
+      fd.append('lampiran', payload.lampiran);
+    }
+
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/revisi-jadwal/pengajuan`, {
+      method: 'POST',
+      headers,
+      body: fd,
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal mengirim pengajuan revisi jadwal.');
+    }
+    return await res.json();
+  },
+
+  async listRevisiJadwalPengajuan(params?: { status?: string; proyek_id?: number }): Promise<RevisiJadwalPengajuanItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.proyek_id) qs.set('proyek_id', String(params.proyek_id));
+    const url = `${BASE_URL}/revisi-jadwal/pengajuan${qs.toString() ? `?${qs.toString()}` : ''}`;
+    const res = await fetch(url, { headers: getAuthHeaders() });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memuat daftar pengajuan revisi jadwal.');
+    }
+    return await res.json();
+  },
+
+  async decideRevisiJadwalPengajuan(
+    id: number,
+    payload: { keputusan: 'setujui' | 'tolak'; alasan?: string }
+  ): Promise<RevisiJadwalPengajuanItem> {
+    const res = await fetch(`${BASE_URL}/revisi-jadwal/pengajuan/${id}/keputusan`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memproses keputusan revisi jadwal.');
+    }
+    return await res.json();
+  },
+
+  async getRevisiJadwalPublic(projectId: number): Promise<RevisiJadwalPublikItem[]> {
+    const res = await fetch(`${BASE_URL}/proyek/${projectId}/revisi-jadwal/publik`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  },
+
+  async scheduleFhoRepair(evalId: number, catatan: string): Promise<{ id: number; status: string; catatan: string }> {
+    const res = await fetch(`${BASE_URL}/evaluasi/${evalId}/jadwal`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ catatan }),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal menjadwalkan perbaikan FHO.');
+    }
+    return await res.json();
+  },
+
+  async submitFhoAfterProof(
+    evalId: number,
+    payload: { catatan: string; file: File }
+  ): Promise<{ id: number; status: string; url_file: string; perbaikan_selesai_at: string }> {
+    const token = safeGetLocalStorage('civictrack_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const fd = new FormData();
+    fd.append('catatan', payload.catatan);
+    fd.append('file', payload.file);
+
+    const res = await fetch(`${BASE_URL}/evaluasi/${evalId}/bukti-sesudah`, {
+      method: 'POST',
+      headers,
+      body: fd,
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal mengunggah foto sesudah perbaikan FHO.');
+    }
+    return await res.json();
+  },
+
+  async confirmFhoByReporter(
+    evalId: number,
+    payload: { keputusan: 'sudah_beres' | 'belum_beres'; alasan?: string }
+  ): Promise<{ id: number; status: string; konfirmasi_warga: string; alasan_warga: string }> {
+    const res = await fetch(`${BASE_URL}/evaluasi/${evalId}/konfirmasi-warga`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal mengirim konfirmasi hasil perbaikan.');
+    }
+    return await res.json();
+  },
+
+  async decideFhoByPimpinan(
+    evalId: number,
+    payload: { keputusan: 'tutup' | 'kembalikan'; alasan?: string }
+  ): Promise<{ id: number; status: string }> {
+    const res = await fetch(`${BASE_URL}/evaluasi/${evalId}/keputusan-pimpinan`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      await handleApiError(res, 'Gagal memproses keputusan penutupan FHO.');
+    }
+    return await res.json();
+  },
+
+  async getFhoDokumentasi(evalId: number): Promise<FhoDokumentasiItem[]> {
+    const res = await fetch(`${BASE_URL}/evaluasi/${evalId}/dokumentasi`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
   },
 };

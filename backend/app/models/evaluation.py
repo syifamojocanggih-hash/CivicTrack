@@ -12,6 +12,10 @@ class EvaluasiStatus(str, enum.Enum):
     terverifikasi_perlu_tindak_lanjut = "terverifikasi_perlu_tindak_lanjut"
     selesai_ditindaklanjuti = "selesai_ditindaklanjuti"
     ditolak_tidak_terbukti = "ditolak_tidak_terbukti"
+    dilaporkan = "dilaporkan"
+    dijadwalkan = "dijadwalkan"
+    perbaikan_selesai = "perbaikan_selesai"
+    ditutup = "ditutup"
 
 class EvaluasiPembangunan(Base):
     __tablename__ = "evaluasi_pembangunan"
@@ -27,6 +31,10 @@ class EvaluasiPembangunan(Base):
     status = Column(Enum(EvaluasiStatus), nullable=False, default=EvaluasiStatus.menunggu_verifikasi, index=True)
     tanggal_verifikasi = Column(Date, nullable=True)
     ditinjau_oleh = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    perbaikan_selesai_at = Column(DateTime, nullable=True)
+    konfirmasi_warga = Column(String(20), nullable=True)  # 'sudah_beres' | 'belum_beres'
+    alasan_warga = Column(Text, nullable=True)
+    konfirmasi_warga_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
@@ -43,6 +51,7 @@ class DokumentasiEvaluasi(Base):
     evaluasi_id = Column(BigInteger, ForeignKey("evaluasi_pembangunan.id", ondelete="CASCADE"), nullable=False, index=True)
     tipe_media = Column(Enum(MediaType), nullable=False)
     url_file = Column(String(500), nullable=False)
+    jenis_bukti = Column(String(20), nullable=False, default="sebelum", server_default="sebelum")
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
     evaluasi = relationship("EvaluasiPembangunan", back_populates="dokumentasi_list")

@@ -32,6 +32,7 @@ import {
 import { getProjectTimelineStages } from '../utils/projectConsistency';
 import { ProjectLocationMiniMap } from './ProjectLocationMiniMap';
 import { ProjectSCurveCard } from './ProjectSCurveCard';
+import { ProjectApprovedChanges } from './map/ProjectApprovedChanges';
 
 interface ProjectDetailModalProps {
   project: ProyekItem | null;
@@ -738,6 +739,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                     </div>
                   )}
                 </div>
+                <ProjectApprovedChanges projectId={project.id} />
               </div>
 
               {/* Kontrak & penanggung jawab */}

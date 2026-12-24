@@ -25,6 +25,7 @@ import { apiService } from '../../services/api';
 import { PrintPreviewModal } from '../print/PrintPreviewModal';
 import { SuratTeguranDocument } from '../print/SuratTeguranDocument';
 import { RaporEvaluasiDocument } from '../print/RaporEvaluasiDocument';
+import { ProjectApprovalActions } from './ProjectApprovalActions';
 
 type PrintDocState =
   | { type: 'surat'; title: string; data: SuratTeguranData }
@@ -1464,6 +1465,16 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Alur Persetujuan B (APBD) & A (Revisi Jadwal) */}
+              <ProjectApprovalActions
+                projectId={selectedDinasProject.id}
+                projectName={selectedDinasProject.nama_proyek}
+                currentAnggaran={selectedDinasProject.anggaran}
+                currentSumberDana={selectedDinasProject.sumber_dana}
+                currentNomorKontrak={selectedDinasProject.nomor_kontrak_lpse}
+                currentTargetSelesai={selectedDinasProject.estimasi_selesai}
+              />
             </div>
           );
         })() : (

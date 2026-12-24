@@ -281,10 +281,10 @@ describe('PimpinanDashboard', () => {
       />
     );
 
-    // Live OPD rows + Dynamic Early Warning from suspended project (appears in both EWS card and OPD table)
-    expect((await screen.findAllByText('Dinas PU Bina Marga Dinamis')).length).toBeGreaterThanOrEqual(2);
+    // Live OPD rows + Dynamic Early Warning from suspended project (appears in both grouped attention row and OPD table)
+    expect((await screen.findAllByText(/Dinas PU Bina Marga Dinamis/i)).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Dinas Lingkungan Hidup Dinamis')).toBeInTheDocument();
-    expect(screen.getByText(/Rehabilitasi Jembatan Dinamis \(Ditangguhkan\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Rehabilitasi Jembatan Dinamis/i })).toBeInTheDocument();
     expect(screen.getByText('Tabel Komparasi Efektivitas 2 Organisasi Perangkat Daerah (OPD)')).toBeInTheDocument();
 
     // Dynamic AI Sentiment counts (3 total samples: 2 positive [1 review>=4 + 1 report selesai], 1 negative [1 report menunggu])

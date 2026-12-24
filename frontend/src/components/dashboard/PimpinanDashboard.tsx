@@ -32,6 +32,8 @@ import type {
 import { MiniMapOverview } from './MiniMapOverview';
 import { DelayMonitoringPanel } from './DelayMonitoringPanel';
 import { VisionMonitoring } from './VisionMonitoring';
+import { PimpinanApprovalPanel } from './PimpinanApprovalPanel';
+import { FhoWorkflowPanel } from './FhoWorkflowPanel';
 import { apiService } from '../../services/api';
 
 interface PimpinanDashboardProps {
@@ -58,8 +60,9 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   onOpenMapExplorer,
 }) => {
   const activeTab = (activeSection as any) || 'kinerja_dinas';
-  const isKinerjaGroup = ['kinerja_dinas', 'overview', 'lead_time', 'sebaran_wilayah'].includes(activeTab);
-  const isAiGroup = ['vision_monitoring', 'sentimen_ai'].includes(activeTab);
+  const isKinerjaGroup = ['kinerja_dinas', 'overview', 'lead_time', 'sebaran_wilayah', 'persetujuan'].includes(activeTab);
+  const isAiGroup = ['vision_monitoring', 'sentimen_ai', 'evaluasi'].includes(activeTab);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
 
   // Live stats from API
   const [wilayahStats, setWilayahStats] = useState<WilayahStatItem[]>([]);
@@ -84,8 +87,12 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       typeof apiService.getAllReviews === 'function' ? apiService.getAllReviews() : Promise.resolve([]),
       typeof apiService.getEvaluations === 'function' ? apiService.getEvaluations() : Promise.resolve([]),
       typeof apiService.getPimpinanAnalytics === 'function' ? apiService.getPimpinanAnalytics() : Promise.resolve(null),
+      typeof apiService.getApprovalSummary === 'function' ? apiService.getApprovalSummary().catch(() => null) : Promise.resolve(null),
     ])
-      .then(([wStats, rStats, ltStats, reportsRes, reviewsRes, evalsRes, analyticsRes]) => {
+      .then(([wStats, rStats, ltStats, reportsRes, reviewsRes, evalsRes, analyticsRes, approvalSum]) => {
+        if (approvalSum) {
+          setPendingApprovalCount(approvalSum.apbd_menunggu + approvalSum.revisi_jadwal_menunggu);
+        }
         if (wStats && Array.isArray(wStats)) {
           setWilayahStats(wStats);
         }
@@ -544,81 +551,177 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         </div>
       </div>
 
-      {/* ── EARLY WARNING SYSTEM (EWS) ── */}
-      <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-5 space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-[#8A5300]" />
-              <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
-                Early Warning System (Peringatan Dini Proyek Kritis)
-              </h3>
-            </div>
-            <p className="text-[11px] text-[#525C6D] mt-0.5">Berdasarkan aturan keterlambatan jadwal vs realisasi</p>
-          </div>
-          <span className="text-[11px] font-semibold bg-[#FFEFCC] text-[#8A5300] px-2.5 py-0.5 rounded-full tabular-nums">
-            {alertsList.length} Atensi Terdeteksi
-          </span>
-        </div>
+      {/* ── PROYEK YANG PERLU PERHATIAN (EWS GROUPED ROWS) ── */}
+      {(() => {
+        const formatIdPct = (n: number) =>
+          Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
 
-        {alertsList.length === 0 ? (
-          <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Seluruh proyek berjalan sesuai rencana tanpa peringatan keterlambatan atau evaluasi kritis.</span>
-          </div>
-        ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {alertsList.map((alert: any) => {
-            const isCritical = alert.level === 'critical';
-            const isWarning = alert.level === 'warning';
-            return (
+        const shortenDinas = (raw: string) => {
+          const clean = (raw || 'OPD')
+            .replace(/\s*kabupaten\s+lamongan\s*/gi, '')
+            .replace(/\s*kab\.\s*lamongan\s*/gi, '')
+            .trim();
+          if (/^dinas\s+pekerjaan\s+umum\s+bina\s+marga$/i.test(clean)) return 'PU Bina Marga';
+          if (/^dinas\s+pekerjaan\s+umum\s+sumber\s+daya\s+air$/i.test(clean)) return 'PU SDA';
+          if (/^dinas\s+pekerjaan\s+umum\s+cipta\s+karya$/i.test(clean)) return 'PU Cipta Karya';
+          return clean;
+        };
+
+        const parseAlertRow = (alert: any) => {
+          const desc = String(alert.deskripsi || '');
+          const m = desc.match(/aktual\s+([\d.,]+)%\s+vs\s+rencana\s+([\d.,]+)%(?:\s*\(selisih\s+([\d.,]+)%\))?/i);
+          const aktual = m ? parseFloat(m[1].replace(',', '.')) : null;
+          const rencana = m ? parseFloat(m[2].replace(',', '.')) : null;
+          const selisih = m
+            ? m[3]
+              ? parseFloat(m[3].replace(',', '.'))
+              : Math.max(0, (rencana ?? 0) - (aktual ?? 0))
+            : null;
+          const cleanTitle = String(alert.title || '')
+            .replace(/\s*\((Terlambat|Berisiko|Ditangguhkan|Melewati Target)\)\s*$/i, '')
+            .trim();
+          return {
+            ...alert,
+            cleanTitle,
+            shortDinas: shortenDinas(String(alert.dinas || '')),
+            aktual,
+            rencana,
+            selisih,
+          };
+        };
+
+        const parsedRows = alertsList.map(parseAlertRow);
+        const sortByGapDesc = (a: any, b: any) => (b.selisih ?? -1) - (a.selisih ?? -1);
+        const lateRows = parsedRows.filter((r: any) => r.level === 'critical').sort(sortByGapDesc);
+        const riskRows = parsedRows.filter((r: any) => r.level !== 'critical').sort(sortByGapDesc);
+
+        const renderGroup = (
+          rows: any[],
+          tone: 'late' | 'risk',
+          heading: string,
+          actionText: string
+        ) => {
+          if (rows.length === 0) return null;
+          const isLateTone = tone === 'late';
+          return (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
               <div
-                key={alert.id}
-                className={`p-4 rounded-xl border space-y-2 flex flex-col justify-between ${
-                  isCritical
-                    ? 'bg-[#FDEDEC] border-[#FADBD8]'
-                    : isWarning
-                    ? 'bg-[#FEF3E7] border-[#FBD8B3]'
-                    : 'bg-[#EBF4FB] border-[#c5def2]'
+                className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  isLateTone
+                    ? 'bg-[#FEF2F2] text-[#B91C1C] border-b border-[#FEE2E2]'
+                    : 'bg-[#FFFBEB] text-[#92400E] border-b border-[#FEF3C7]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
-                    <span className={isCritical ? 'text-[#E74C3C]' : isWarning ? 'text-[#9A4C08]' : 'text-[#184C78]'}>
-                      {alert.dinas}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-white font-mono">
-                      Urgensi: {alert.skor_urgensi}/5
-                    </span>
-                  </div>
-                  <h4 className="font-bold text-xs text-[#212529] mt-1.5 leading-snug">
-                    {alert.title}
-                  </h4>
-                  <p className="text-[11px] text-[#495057] mt-1 leading-relaxed">
-                    {alert.deskripsi}
-                  </p>
-                </div>
-
-                <div className="p-2.5 bg-white/80 rounded-lg text-[11px] border border-white">
-                  <strong className="text-[#184C78]">Rekomendasi Tindakan:</strong> {alert.rekomendasi}
-                </div>
+                <span className="font-bold">
+                  {heading} ({rows.length})
+                </span>
+                <span className="text-slate-600">
+                  <strong className="text-slate-800">Tindakan:</strong> {actionText}
+                </span>
               </div>
-            );
-          })}
-        </div>
-        )}
-      </div>
+              <div className="divide-y divide-slate-100">
+                {rows.map((row: any) => {
+                  const hasBar = row.aktual !== null && row.rencana !== null;
+                  const barColor = isLateTone ? 'bg-[#B91C1C]' : 'bg-[#9A5B13]';
+                  const gapColor = isLateTone ? 'text-[#991B1B]' : 'text-[#92400E]';
+                  return (
+                    <div
+                      key={row.id}
+                      className="px-4 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_88px] gap-3 items-center"
+                    >
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-slate-900 leading-snug break-words">
+                          {row.cleanTitle}
+                        </h4>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {row.shortDinas} · urgensi {row.skor_urgensi}/5
+                        </p>
+                      </div>
+
+                      {hasBar ? (
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                            <span className="text-slate-600">
+                              Aktual <strong className="text-slate-900">{formatIdPct(row.aktual)}%</strong>
+                            </span>
+                            <span className="text-slate-500">
+                              Rencana <strong className="text-slate-700">{formatIdPct(row.rencana)}%</strong>
+                            </span>
+                          </div>
+                          <div className="relative h-2 rounded-full bg-slate-100 overflow-visible">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{ width: `${Math.max(0, Math.min(100, row.aktual))}%` }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-0.5 w-[2px] h-3 rounded-full bg-slate-800"
+                              style={{ left: `${Math.max(0, Math.min(100, row.rencana))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-600 leading-relaxed">{row.deskripsi}</p>
+                      )}
+
+                      <div className={`text-left md:text-right font-heading text-lg font-extrabold tabular-nums ${gapColor}`}>
+                        {row.selisih !== null ? `-${formatIdPct(row.selisih)}%` : `Skor ${row.skor_urgensi}/5`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <section aria-label="Proyek yang perlu perhatian" className="space-y-3">
+            <div>
+              <h3 className="font-heading font-extrabold text-lg text-[#0B1220]">
+                Proyek yang perlu perhatian
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {alertsList.length} dari {projects.length} proyek, selisih jadwal terbesar di atas
+              </p>
+            </div>
+
+            {alertsList.length === 0 ? (
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Seluruh proyek berjalan sesuai rencana tanpa peringatan keterlambatan atau evaluasi kritis.</span>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {renderGroup(
+                  lateRows,
+                  'late',
+                  'Terlambat',
+                  'terbitkan teguran ke kontraktor dan audit jadwal lapangan'
+                )}
+                {renderGroup(
+                  riskRows,
+                  'risk',
+                  'Berisiko',
+                  'tingkatkan pengawasan mingguan'
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
       {/* ── SECTION 1: MATRIKS KINERJA DINAS ── */}
-      {/* Sub-tab strip untuk Ringkasan & Kinerja (gabungan OPD, Lead Time, Sebaran Wilayah) */}
+      {/* Sub-tab strip untuk Ringkasan & Kinerja (gabungan OPD, Lead Time, Sebaran Wilayah, Persetujuan) */}
       {isKinerjaGroup && onSelectSection && (
-        <div className="bg-white border border-slate-200 rounded-xl p-1.5 inline-flex flex-wrap gap-1 w-full sm:w-auto">
+        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
           {([
             { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD' },
             { id: 'lead_time', label: 'Lead Time Advantage' },
             { id: 'sebaran_wilayah', label: 'Sebaran Wilayah' },
-          ]).map((tab) => {
+            { id: 'persetujuan', label: 'Persetujuan', badge: pendingApprovalCount },
+          ] as Array<{ id: string; label: string; badge?: number }>).map((tab) => {
             const isActive = activeTab === tab.id || (tab.id === 'kinerja_dinas' && activeTab === 'overview');
             return (
               <button
@@ -626,13 +729,22 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelectSection(tab.id)}
-                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#0D3050] text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'border-[#0D3050] text-[#0D3050]'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {tab.label}
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold ${
+                      isActive ? 'bg-[#0D3050] text-white' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -641,11 +753,11 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* Sub-tab strip untuk Evaluasi & Vision AI (gabungan Vision AI, Sentimen, Cacat FHO) */}
       {isAiGroup && onSelectSection && (
-        <div className="bg-white border border-slate-200 rounded-xl p-1.5 inline-flex flex-wrap gap-1 w-full sm:w-auto">
+        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
           {([
             { id: 'vision_monitoring', label: 'Pemantauan Vision AI' },
-            { id: 'sentimen_ai', label: 'Analisis Aspirasi (AI)' },
-            { id: 'evaluasi', label: 'Evaluasi Cacat (FHO)' },
+            { id: 'sentimen_ai', label: 'Analisis aspirasi (AI)' },
+            { id: 'evaluasi', label: 'Evaluasi cacat (FHO)' },
           ]).map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -654,10 +766,10 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelectSection(tab.id)}
-                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#0D3050] text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'border-[#0D3050] text-[#0D3050]'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 }`}
               >
                 {tab.label}
@@ -667,7 +779,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         </div>
       )}
 
-      {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'sentimen_ai', 'vision_monitoring', 'laporan_eksekutif'].includes(activeTab)) && (
+      {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'persetujuan', 'sentimen_ai', 'vision_monitoring', 'evaluasi', 'laporan_eksekutif'].includes(activeTab)) && (
         <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
           <div className="p-4 border-b border-[#DCE0E6] flex items-center justify-between">
             <div>
@@ -1354,6 +1466,57 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
               </p>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── TAB CONTENT: PERSETUJUAN (B: APBD & A: REVISI JADWAL) ── */}
+      {activeTab === 'persetujuan' && (
+        <PimpinanApprovalPanel onPendingCountChange={setPendingApprovalCount} />
+      )}
+
+      {/* ── TAB CONTENT: EVALUASI CACAT (FHO) — REVIEW SEBELUM/SESUDAH ── */}
+      {activeTab === 'evaluasi' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
+            <h3 className="text-base sm:text-lg font-bold text-[#0F2A47]">
+              Evaluasi Cacat &amp; Bukti Perbaikan (FHO)
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Tinjau foto sebelum dan sesudah perbaikan beserta konfirmasi warga pelapor sebelum menutup atau mengembalikan laporan.
+            </p>
+          </div>
+          {liveEvaluations.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              Belum ada laporan evaluasi cacat (FHO).
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {liveEvaluations.map((ev) => (
+                <article key={`pim-fho-${ev.id}`} className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-[#0F2A47]">
+                        {ev.nama_proyek || `Proyek #${ev.proyek_id}`}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {ev.kategori_masalah} · Pelapor: {ev.pelapor?.nama || 'Warga'}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 capitalize">
+                      {(ev.status || '').replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700">{ev.deskripsi}</p>
+                  <FhoWorkflowPanel
+                    evaluasiId={ev.id}
+                    status={ev.status}
+                    role="pimpinan_instansi"
+                    onUpdated={() => fetchLiveStats()}
+                  />
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

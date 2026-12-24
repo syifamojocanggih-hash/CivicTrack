@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, ScanEye } from 'lucide-react';
 import { apiService } from '../../services/api';
 import type { VisionFinding } from '../../types';
 import { DecisionBadge, Decisions, Findings, decisionLabels, reviewTime } from './VisionFindings';
@@ -47,20 +46,19 @@ export function VisionMonitoring() {
     >
       <div className="flex flex-wrap justify-between gap-3 items-center">
         <div>
-          <h3 className="font-heading text-lg font-extrabold text-[#0D3050] flex items-center gap-2">
-            <ScanEye size={21} aria-hidden /> Pemantauan Bukti Proyek (Vision AI)
+          <h3 className="font-heading text-base sm:text-lg font-extrabold text-[#0B1220]">
+            Pemantauan bukti proyek
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Hasil Vision AI yang sesuai dengan tahap dan progres terkini di seluruh kategori proyek.
+            Hasil Vision AI sesuai tahap dan progres terkini
           </p>
         </div>
         <button
           type="button"
           disabled={loading}
           onClick={() => setRevision((n) => n + 1)}
-          className="inline-flex gap-2 items-center rounded-xl px-4 min-h-[44px] text-[#0D3050] bg-white border border-slate-300 hover:bg-slate-50 font-semibold text-xs cursor-pointer disabled:opacity-60"
+          className="inline-flex gap-2 items-center rounded-lg px-4 min-h-[44px] text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 font-semibold text-xs cursor-pointer disabled:opacity-60"
         >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden />
           <span>Muat ulang temuan</span>
         </button>
       </div>
@@ -73,23 +71,32 @@ export function VisionMonitoring() {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(filterLabels) as Filter[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={key === filter}
-                onClick={() => setFilter(key)}
-                className="min-h-[40px] rounded-xl px-3.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 aria-pressed:bg-[#0D3050] aria-pressed:text-white cursor-pointer transition-colors"
-              >
-                {filterLabels[key]} · {key === 'semua' ? rows.length : rows.filter((r) => statusOf(r) === key).length}
-              </button>
-            ))}
+          <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
+            {(Object.keys(filterLabels) as Filter[]).map((key) => {
+              const count = key === 'semua' ? rows.length : rows.filter((r) => statusOf(r) === key).length;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={key === filter}
+                  onClick={() => setFilter(key)}
+                  className="min-h-[44px] px-3.5 text-xs font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer text-slate-500 border-transparent hover:text-slate-900 aria-pressed:text-[#0D3050] aria-pressed:border-[#0D3050]"
+                >
+                  {filterLabels[key]} ({count})
+                </button>
+              );
+            })}
           </div>
 
-          <p role="status" className="text-xs text-slate-500">
-            {filtered.length ? `${filtered.length} foto · ${filterLabels[filter]}` : 'Belum ada foto untuk pilihan ini.'}
-          </p>
+          {filtered.length === 0 ? (
+            <div role="status" className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-8 text-center text-xs text-slate-500">
+              Belum ada foto untuk pilihan ini.
+            </div>
+          ) : (
+            <p role="status" className="text-xs text-slate-500">
+              {filtered.length} foto · {filterLabels[filter]}
+            </p>
+          )}
 
           <div className="divide-y divide-slate-200">
             {filtered.map(({ analisis: row, nama_proyek, judul, url_file, dinas }) => (

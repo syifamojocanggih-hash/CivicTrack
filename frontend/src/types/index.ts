@@ -360,6 +360,10 @@ export interface RatingSummaryResponseItem {
 }
 
 export type EvaluasiStatusType =
+  | 'dilaporkan'
+  | 'dijadwalkan'
+  | 'perbaikan_selesai'
+  | 'ditutup'
   | 'menunggu_verifikasi'
   | 'dalam_peninjauan_ulang'
   | 'terverifikasi_perlu_tindak_lanjut'
@@ -871,5 +875,79 @@ export interface LaporanStatusLogItem {
   diubah_oleh: number | null;
   nama_petugas: string;
   created_at: string;
+}
+
+// ── ALUR PERSETUJUAN (B: APBD, A: Revisi Jadwal, C: Bukti Perbaikan FHO) ──
+export type ApprovalStatus = 'menunggu' | 'disetujui' | 'ditolak';
+
+export interface ApbdPengajuanItem {
+  id: number;
+  proyek_id: number;
+  nama_proyek?: string | null;
+  diajukan_oleh: number;
+  nama_pengaju?: string | null;
+  perubahan_json: Record<string, { lama: string | number | null; baru: string | number | null }>;
+  alasan: string;
+  status: ApprovalStatus;
+  diputuskan_oleh?: number | null;
+  nama_pemutus?: string | null;
+  alasan_keputusan?: string | null;
+  diputuskan_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RevisiJadwalPengajuanItem {
+  id: number;
+  proyek_id: number;
+  nama_proyek?: string | null;
+  diajukan_oleh: number;
+  nama_pengaju?: string | null;
+  target_lama: string;
+  target_baru: string;
+  alasan: string;
+  lampiran_url?: string | null;
+  status: ApprovalStatus;
+  diputuskan_oleh?: number | null;
+  nama_pemutus?: string | null;
+  alasan_keputusan?: string | null;
+  diputuskan_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RevisiJadwalPublikItem {
+  id: number;
+  proyek_id: number;
+  target_lama: string;
+  target_baru: string;
+  alasan: string;
+  ringkasan: string;
+  diputuskan_at?: string | null;
+}
+
+export interface ApbdRiwayatPublikItem {
+  id: number;
+  proyek_id: number;
+  perubahan_json: Record<string, { lama: string | number | null; baru: string | number | null }>;
+  alasan: string;
+  instansi: string;
+  diputuskan_at?: string | null;
+}
+
+export interface ApprovalSummary {
+  apbd_menunggu: number;
+  revisi_jadwal_menunggu: number;
+  fho_menunggu_pimpinan: number;
+  total_menunggu: number;
+}
+
+export interface FhoDokumentasiItem {
+  id: number;
+  evaluasi_id: number;
+  tipe_media: 'foto' | 'video';
+  url_file: string;
+  jenis_bukti?: 'sebelum' | 'sesudah' | string | null;
+  created_at?: string;
 }
 

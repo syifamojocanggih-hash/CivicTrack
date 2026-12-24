@@ -42,6 +42,7 @@ import type {
 import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
 import { AduanDetailView } from './AduanDetailView';
+import { FhoWorkflowPanel } from './FhoWorkflowPanel';
 import { LamonganRouteFinder } from '../LamonganRouteFinder';
 import { formatRelativeTimeJakarta } from '../../utils/dateFormat';
 import { calculateDistanceKm } from '../../utils/spatial';
@@ -3269,6 +3270,22 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                       </p>
                     </div>
                   )}
+
+                  <FhoWorkflowPanel
+                    evaluasiId={item.id}
+                    status={item.status_verifikasi}
+                    role="warga"
+                    isReporter={item.user_id === currentUser.id}
+                    onUpdated={(newStatus) => {
+                      setEvaluasiList((prev) =>
+                        prev.map((ev) =>
+                          ev.id === item.id
+                            ? { ...ev, status_verifikasi: newStatus as any }
+                            : ev
+                        )
+                      );
+                    }}
+                  />
 
                   {/* Audit Trail Timeline Button & View (evaluasi_status_log) */}
                   <div className="mt-6 pt-4 border-t border-[#E5E7EB] flex items-center justify-between gap-3">
