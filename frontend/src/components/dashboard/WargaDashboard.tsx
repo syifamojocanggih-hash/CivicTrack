@@ -1976,9 +1976,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
             )}
 
             {/* ── METRIC CARDS ── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {/* 1. Proyek diikuti */}
-              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#184C78]/30 transition-colors">
+              <div className="relative min-w-0 overflow-hidden bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-3 sm:gap-4 hover:border-[#184C78]/30 transition-colors">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 64 64"
@@ -1986,14 +1986,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 >
                   <path d="M18 4h28v56l-14-10-14 10V4z" fill="#D97706" />
                 </svg>
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-[#0B1220]">Proyek diikuti</div>
-                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] min-[375px]:text-xs font-semibold text-[#0B1220] leading-snug">Proyek diikuti</div>
+                    <div className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
                       {subscribedList.length}
                     </div>
                   </div>
-                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-10 h-9 min-[375px]:w-12 min-[375px]:h-10 sm:w-16 sm:h-14 shrink-0">
                     <path d="M6 14l16-6v36L6 50V14z" fill="#EBF4FB" />
                     <path d="M22 8l18 6v36l-18-6V8z" fill="#DCE8F5" />
                     <path d="M40 14l18-6v36l-18 6V14z" fill="#EBF4FB" />
@@ -2011,14 +2011,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => (onOpenMapExplorer ? onOpenMapExplorer() : onSelectSection && onSelectSection('langganan'))}
-                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                  className="relative z-10 w-full min-h-[38px] py-2 px-3 sm:px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Cari proyek
                 </button>
               </div>
 
               {/* 2. Laporan terkirim */}
-              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#D97706]/30 transition-colors">
+              <div className="relative min-w-0 overflow-hidden bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-3 sm:gap-4 hover:border-[#D97706]/30 transition-colors">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 80 64"
@@ -2027,14 +2027,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                   <rect x="4" y="10" width="52" height="36" rx="8" fill="#D97706" />
                   <path d="M16 46v12l12-12H16z" fill="#D97706" />
                 </svg>
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-[#0B1220]">Laporan terkirim</div>
-                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] min-[375px]:text-xs font-semibold text-[#0B1220] leading-snug">Laporan terkirim</div>
+                    <div className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
                       {laporanList.length}
                     </div>
                   </div>
-                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-10 h-9 min-[375px]:w-12 min-[375px]:h-10 sm:w-16 sm:h-14 shrink-0">
                     <rect x="20" y="6" width="36" height="24" rx="6" fill="#EAB308" />
                     <path d="M46 30v8l-8-8h8z" fill="#EAB308" />
                     <rect x="8" y="18" width="38" height="24" rx="6" fill="#FEF3C7" stroke="#FDE68A" strokeWidth="1" />
@@ -2047,14 +2047,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsNewReportModalOpen(true)}
-                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                  className="relative z-10 w-full min-h-[38px] py-2 px-3 sm:px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Buat laporan
                 </button>
               </div>
 
               {/* 3. Rating diberikan */}
-              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#1A9E6E]/30 transition-colors">
+              <div className="relative min-w-0 overflow-hidden bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-3 sm:gap-4 hover:border-[#1A9E6E]/30 transition-colors">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 64 64"
@@ -2065,14 +2065,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                     fill="#EAB308"
                   />
                 </svg>
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-[#0B1220]">Rating diberikan</div>
-                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] min-[375px]:text-xs font-semibold text-[#0B1220] leading-snug">Rating diberikan</div>
+                    <div className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
                       {ratingList.length}
                     </div>
                   </div>
-                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-10 h-9 min-[375px]:w-12 min-[375px]:h-10 sm:w-16 sm:h-14 shrink-0">
                     <path
                       d="M36 4l5.4 10.9L53.4 16.6 44.7 25.1 46.8 37 36 31.3 25.2 37l2.1-11.9-8.7-8.5 12-1.7L36 4z"
                       fill="#EAB308"
@@ -2090,14 +2090,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectSection && onSelectSection('rating')}
-                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                  className="relative z-10 w-full min-h-[38px] py-2 px-3 sm:px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Lihat rating
                 </button>
               </div>
 
               {/* 4. Evaluasi cacat fisik */}
-              <div className="relative overflow-hidden bg-white p-4 sm:p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-4 hover:border-[#E74C3C]/30 transition-colors">
+              <div className="relative min-w-0 overflow-hidden bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-[20px] border border-[rgba(11,18,32,0.08)] flex flex-col justify-between gap-3 sm:gap-4 hover:border-[#E74C3C]/30 transition-colors">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 64 64"
@@ -2106,14 +2106,14 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                   <path d="M24 8h16l10 46H14L24 8z" fill="#991B1B" />
                   <rect x="6" y="52" width="52" height="6" rx="3" fill="#991B1B" />
                 </svg>
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-[#0B1220]">Evaluasi cacat fisik</div>
-                    <div className="text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
+                <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] min-[375px]:text-xs font-semibold text-[#0B1220] leading-snug">Evaluasi cacat fisik</div>
+                    <div className="text-2xl sm:text-3xl font-heading font-extrabold text-[#0B1220] tabular-nums leading-none mt-1.5">
                       {evaluasiList.length}
                     </div>
                   </div>
-                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-16 h-14 shrink-0">
+                  <svg aria-hidden="true" viewBox="0 0 64 56" className="w-10 h-9 min-[375px]:w-12 min-[375px]:h-10 sm:w-16 sm:h-14 shrink-0">
                     <path d="M26 8h12l10 38H16L26 8z" fill="#B91C1C" />
                     <path d="M23.5 19h17l1.8 7H21.7l1.8-7z" fill="#FDE68A" />
                     <path d="M19.8 33h24.4l1.8 7H18l1.8-7z" fill="#FEE2E2" />
@@ -2123,7 +2123,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectSection && onSelectSection('evaluasi')}
-                  className="relative z-10 w-full py-2 px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-xs font-semibold transition-colors cursor-pointer"
+                  className="relative z-10 w-full min-h-[38px] py-2 px-3 sm:px-4 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1220] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Lihat evaluasi
                 </button>
@@ -2834,7 +2834,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
                 {/* Filter Pills + Sort Dropdown */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                     {([
                       { key: 'semua', label: 'Semua' },
                       { key: 'menunggu', label: 'Menunggu' },
@@ -2845,9 +2845,9 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                         key={item.key}
                         type="button"
                         onClick={() => setReportFilter(item.key)}
-                        className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`w-full sm:w-auto min-h-[40px] sm:min-h-[36px] px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center text-center whitespace-nowrap ${
                           reportFilter === item.key
-                            ? 'bg-[#0F2A42] text-white'
+                            ? 'bg-[#184C78] sm:bg-[#0F2A42] text-white'
                             : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
                         }`}
                       >
@@ -3306,11 +3306,11 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
 
             {/* List of Public Ratings (Full Width) */}
             <div className="space-y-3.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-heading font-bold text-base text-[#184C78]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-heading font-bold text-base text-[#184C78] min-w-0 leading-snug">
                   Daftar Ulasan &amp; Indeks Kepuasan Terkini
                 </h2>
-                <span className="text-xs text-[#6C757D] font-medium bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                <span className="text-xs text-[#6C757D] font-medium bg-slate-100 px-3 py-1 rounded-full border border-slate-200 whitespace-nowrap shrink-0 tabular-nums">
                   {ratingList.length} Ulasan Masuk
                 </span>
               </div>

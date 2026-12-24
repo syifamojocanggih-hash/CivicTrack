@@ -198,7 +198,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           ───────────────────────────────────────────────────────────── */}
       <section
         aria-label="Informasi CivicTrack"
-        className="w-full lg:w-1/2 bg-[#184C78] text-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 relative overflow-hidden select-none min-h-[420px] lg:min-h-0 lg:h-full"
+        className="hidden lg:flex w-full lg:w-1/2 bg-[#184C78] text-white flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 relative overflow-hidden select-none lg:min-h-0 lg:h-full"
       >
 
         {/* 1. TOP HEADER: BRAND LOGO */}
@@ -347,7 +347,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       {/* ─────────────────────────────────────────────────────────────
           RIGHT PANEL: CLEAN MINIMALIST UNDERLINE FORM (ZERO OVERFLOW SCROLL ON DESKTOP)
           ───────────────────────────────────────────────────────────── */}
-      <main className="w-full lg:w-1/2 bg-white flex flex-col justify-between p-8 sm:p-10 lg:py-8 lg:px-14 min-h-[500px] lg:min-h-0 lg:h-full">
+      <main className="w-full lg:w-1/2 bg-white flex flex-col justify-between px-5 py-6 sm:p-10 lg:py-8 lg:px-14 min-h-screen lg:min-h-0 lg:h-full">
+        {/* Compact Top Bar on Mobile (direct login without Welcome hero) */}
+        <div className="flex lg:hidden items-center justify-between gap-3 w-full max-w-md mx-auto pb-4 border-b border-slate-100">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="flex items-center text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#184C78] rounded-lg"
+            title="Kembali ke Beranda"
+          >
+            <CivicTrackLogo size="sm" />
+          </button>
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="min-h-[36px] px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#184C78] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Beranda</span>
+          </button>
+        </div>
+
         {/* Top bar with Back button on desktop */}
         <div className="hidden lg:flex items-center justify-between w-full max-w-md mx-auto">
           <button

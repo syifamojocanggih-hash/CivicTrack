@@ -1,7 +1,7 @@
 import enum
 from sqlalchemy import (
     Column, BigInteger, String, Integer, SmallInteger, Numeric,
-    Date, DateTime, Enum, ForeignKey, Text, Boolean, JSON
+    Date, DateTime, Enum, ForeignKey, Text, Boolean, JSON, TypeDecorator
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -68,6 +68,39 @@ class ProyekStatus(str, enum.Enum):
             f"{[s.value for s in cls]}"
         )
 
+class ProyekStatusType(TypeDecorator):
+    """Map DB enum values (including legacy aliases like 'rencana') to ProyekStatus."""
+
+    impl = Enum(
+        "rencana",
+        "direncanakan",
+        "planned",
+        "scheduled",
+        "berjalan",
+        "in_progress",
+        "selesai",
+        "completed",
+        "tertunda",
+        "dalam_peninjauan_ulang",
+        "ditangguhkan",
+        "suspended",
+        name="proyekstatus",
+    )
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if isinstance(value, ProyekStatus):
+            return value.value
+        return ProyekStatus(str(value)).value
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return ProyekStatus(value)
+
+
 class MediaType(str, enum.Enum):
     foto = "foto"
     video = "video"
@@ -85,7 +118,7 @@ class Proyek(Base):
     desa_id = Column(BigInteger, ForeignKey("wilayah_administratif.id", ondelete="SET NULL"), nullable=True, index=True)
     dinas_id = Column(BigInteger, ForeignKey("dinas.id", ondelete="RESTRICT"), nullable=False, index=True)
     anggaran = Column(Numeric(18, 2), nullable=True)
-    status = Column(Enum(ProyekStatus), nullable=False, default=ProyekStatus.berjalan, index=True)
+    status = Column(ProyekStatusType(), nullable=False, default=ProyekStatus.berjalan, index=True)
     progres_persen = Column(SmallInteger, nullable=False, default=0)
     tanggal_mulai = Column(Date, nullable=False)
     estimasi_selesai = Column(Date, nullable=False)

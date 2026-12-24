@@ -23,6 +23,8 @@ import {
   Film,
   Image as ImageIcon,
   Trash2,
+  FolderKanban,
+  Wallet,
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -4926,54 +4928,92 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Unified 5-KPI Horizontal Strip */}
-                  <div className="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
-                    <div className="p-4 sm:p-5">
-                      <div className="text-xs font-medium text-slate-500">Total proyek</div>
-                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                  {/* 5-KPI Statistic Cards (Independent Cards on Mobile/Tablet, Unified Strip on Desktop) */}
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-0 lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200 lg:divide-x lg:divide-slate-200 lg:overflow-hidden">
+                    {/* 1. Total proyek */}
+                    <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 lg:p-5 lg:rounded-none lg:border-0 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">
+                          Total proyek
+                        </div>
+                        <span className="lg:hidden w-7 h-7 rounded-lg bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
+                          <FolderKanban className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="font-heading text-xl sm:text-2xl font-extrabold text-[#0B1220] mt-2 lg:mt-1 tabular-nums leading-tight">
                         {projectList.length}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums leading-snug">
                         {berjalanCount} sedang berjalan
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5">
-                      <div className="text-xs font-medium text-slate-500">Pagu anggaran</div>
-                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                    {/* 2. Pagu anggaran */}
+                    <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 lg:p-5 lg:rounded-none lg:border-0 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">
+                          Pagu anggaran
+                        </div>
+                        <span className="lg:hidden w-7 h-7 rounded-lg bg-[#DFF5E4] text-[#176B39] flex items-center justify-center shrink-0">
+                          <Wallet className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="font-heading text-lg min-[375px]:text-xl sm:text-2xl font-extrabold text-[#0B1220] mt-2 lg:mt-1 tabular-nums leading-tight break-words">
                         Rp {paguM} M
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums leading-snug">
                         Serapan fisik {avgProgress}%
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5">
-                      <div className="text-xs font-medium text-slate-500">Selesai (FHO)</div>
-                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                    {/* 3. Selesai (FHO) */}
+                    <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 lg:p-5 lg:rounded-none lg:border-0 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">
+                          Selesai (FHO)
+                        </div>
+                        <span className="lg:hidden w-7 h-7 rounded-lg bg-[#E6F7F1] text-[#0D7A5F] flex items-center justify-center shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="font-heading text-xl sm:text-2xl font-extrabold text-[#0B1220] mt-2 lg:mt-1 tabular-nums leading-tight">
                         {selesaiCount}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums leading-snug">
                         {tertundaCount} ditangguhkan
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5">
-                      <div className="text-xs font-medium text-slate-500">Aduan warga</div>
-                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                    {/* 4. Aduan warga */}
+                    <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 lg:p-5 lg:rounded-none lg:border-0 min-w-0 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">
+                          Aduan warga
+                        </div>
+                        <span className="lg:hidden w-7 h-7 rounded-lg bg-[#FFEFCC] text-[#8A5300] flex items-center justify-center shrink-0">
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="font-heading text-xl sm:text-2xl font-extrabold text-[#0B1220] mt-2 lg:mt-1 tabular-nums leading-tight">
                         {aduanList.length}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums leading-snug">
                         {aduanMenungguCount} perlu ditanggapi
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5">
-                      <div className="text-xs font-medium text-slate-500">Evaluasi cacat AI</div>
-                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                    {/* 5. Evaluasi cacat AI (Compact Horizontal Card on Mobile/Tablet, Vertical Cell on Desktop) */}
+                    <div className="col-span-2 lg:col-span-1 bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 lg:p-5 lg:rounded-none lg:border-0 min-w-0 grid grid-cols-[auto_1fr_auto] grid-rows-2 items-center gap-x-3 lg:block">
+                      <span className="row-span-2 lg:hidden w-10 h-10 rounded-xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center shrink-0">
+                        <Sparkles className="w-4 h-4" />
+                      </span>
+                      <div className="col-start-2 row-start-1 self-end text-xs font-semibold lg:font-medium text-slate-800 lg:text-slate-500 leading-tight truncate">
+                        Evaluasi cacat AI
+                      </div>
+                      <div className="col-start-3 row-span-2 row-start-1 font-heading text-2xl font-extrabold text-[#0B1220] lg:mt-1 tabular-nums leading-tight">
                         {evaluasiList.length}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1">
+                      <div className="col-start-2 row-start-2 self-start text-[11px] text-slate-500 mt-0.5 lg:mt-1 leading-snug truncate">
                         Masa pemeliharaan
                       </div>
                     </div>
@@ -5321,8 +5361,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               : 'py-4 px-1'
                           }
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3.5 min-w-0">
+                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                            <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
                               <div
                                 className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isDone
                                   ? 'bg-[#E6F7F1] text-[#0D7A5F]'
@@ -5334,12 +5374,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                 {isDone ? <Check className="w-4 h-4 stroke-[2.5]" /> : (stage.nomor_tahap || idx + 1)}
                               </div>
 
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <h4 className="text-sm font-bold text-slate-900 leading-snug break-words">
                                   {stage.nama_tahap}
                                 </h4>
                                 <p
-                                  className={`text-xs mt-0.5 ${isActive ? 'text-amber-700 font-medium' : 'text-slate-500'
+                                  className={`text-xs mt-1 ${isActive ? 'text-amber-700 font-medium' : 'text-slate-500'
                                     }`}
                                 >
                                   {statusText} · Bobot {stage.persentase_bobot}%
@@ -5362,12 +5402,12 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center justify-end sm:justify-start gap-2 shrink-0 pl-11 sm:pl-0 w-full sm:w-auto">
                               {isActive ? (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditStageModal(stage)}
-                                  className="px-4 py-2 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                                  className="flex-1 sm:flex-none min-h-[40px] px-4 py-2 rounded-lg bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors text-center"
                                 >
                                   Perbarui progres
                                 </button>
@@ -5377,7 +5417,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                   onClick={() => handleOpenEditStageModal(stage)}
                                   aria-label={`Edit ${stage.nama_tahap}`}
                                   title="Edit"
-                                  className="p-2 rounded-lg text-slate-500 hover:text-[#0D3050] hover:bg-slate-100 cursor-pointer transition-colors"
+                                  className="min-h-[36px] min-w-[36px] p-2 rounded-lg text-slate-500 hover:text-[#0D3050] hover:bg-slate-100 cursor-pointer transition-colors inline-flex items-center justify-center"
                                 >
                                   <Edit3 className="w-4 h-4" />
                                 </button>
@@ -5386,7 +5426,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteTimelineStage(stage.id)}
-                                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
+                                  className={`min-h-[36px] min-w-[36px] p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors inline-flex items-center justify-center ${
+                                    isActive ? 'min-h-[40px] min-w-[40px] border border-slate-200 sm:border-0 bg-white sm:bg-transparent' : ''
+                                  }`}
                                   title="Hapus Tahapan Ini"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />

@@ -1707,8 +1707,8 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* ── PANEL KIRI: RUTE ALTERNATIF ── */}
-          <div className="w-full lg:w-[372px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[55vh] lg:max-h-none">
-            <div className="p-5 pb-3 shrink-0 space-y-4">
+          <div className="w-full lg:w-[372px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[56dvh] lg:max-h-none overflow-y-auto lg:overflow-hidden">
+            <div className="p-3.5 pb-2 lg:p-5 lg:pb-3 shrink-0 space-y-2.5 lg:space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="modal-ai-route-title"
@@ -1728,7 +1728,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
               </div>
 
               {/* Input Gabungan Origin / Destination + Tombol Tukar */}
-              <form onSubmit={handleReanalyze} className="space-y-3.5">
+              <form onSubmit={handleReanalyze} className="space-y-2.5 lg:space-y-3.5">
                 <div className="flex items-center gap-2.5">
                   <div className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden shadow-2xs">
                     {/* Titik Awal (klik untuk pilih langsung di peta) */}
@@ -1880,7 +1880,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
             )}
 
             {/* Daftar Rute (Scrollable) */}
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            <div className={`divide-y divide-slate-100 lg:flex-1 lg:overflow-y-auto ${visibleRoutes.length > 0 ? 'min-h-[150px] lg:min-h-0' : ''}`}>
               {isAnalyzing && (
                 <div className="px-5 py-4 text-xs text-slate-600 flex items-center gap-2">
                   <div className="w-3.5 h-3.5 border-2 border-[#0D7A5F] border-t-transparent rounded-full animate-spin shrink-0" />
@@ -1992,7 +1992,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
             </div>
 
             {/* Footer Sticky Kiri: Buka di Google Maps & Cari Ulang Rute */}
-            <div className="p-4 pt-3 border-t border-slate-100 bg-white space-y-2 shrink-0">
+            <div className="p-3 pt-2 lg:p-4 lg:pt-3 border-t border-slate-100 bg-white space-y-1.5 lg:space-y-2 shrink-0">
               <a
                 href={getGoogleMapsDirUrl(
                   origin,
@@ -2020,70 +2020,73 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
           </div>
 
           {/* ── PANEL KANAN: PETA INTERAKTIF FULL-HEIGHT ── */}
-          <div className="flex-1 relative min-h-[340px] lg:min-h-0 bg-[#E8EEF3]">
-            <div ref={mapContainerRef} className="w-full h-full min-h-[340px] z-10" />
+          <div className="flex-1 relative min-h-[240px] sm:min-h-[300px] lg:min-h-0 bg-[#E8EEF3]">
+            <div ref={mapContainerRef} className="w-full h-full min-h-[240px] sm:min-h-[300px] z-10" />
 
-            {/* Floating Top-Left: Kartu Info Proyek */}
-            <div className="absolute top-3.5 left-3.5 z-[400] max-w-[260px] sm:max-w-[300px] bg-white rounded-xl shadow-md border border-slate-200/80 px-3.5 py-2.5 pointer-events-auto">
-              <div className="relative flex items-center gap-1">
-                <select
-                  value={currentProj?.id || ''}
-                  onChange={(e) => {
-                    const selectedId = Number(e.target.value);
-                    const found = selectableProjects.find((p) => p.id === selectedId);
-                    if (found) handleSelectProject(found);
-                  }}
-                  aria-label="Pilih Proyek Konstruksi Pemerintah"
-                  className="appearance-none bg-transparent pr-5 text-xs font-extrabold text-slate-900 outline-none cursor-pointer truncate max-w-[240px]"
+            {/* Floating Top Overlay (Responsive flex row agar tidak bertabrakan di layar 320px-430px) */}
+            <div className="absolute top-2.5 sm:top-3.5 inset-x-2.5 sm:inset-x-3.5 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+              {/* Kartu Info Proyek */}
+              <div className="max-w-full sm:max-w-[300px] bg-white/95 backdrop-blur-xs rounded-xl shadow-md border border-slate-200/80 px-3 py-2 sm:px-3.5 sm:py-2.5 pointer-events-auto min-w-0">
+                <div className="relative flex items-center gap-1 min-w-0">
+                  <select
+                    value={currentProj?.id || ''}
+                    onChange={(e) => {
+                      const selectedId = Number(e.target.value);
+                      const found = selectableProjects.find((p) => p.id === selectedId);
+                      if (found) handleSelectProject(found);
+                    }}
+                    aria-label="Pilih Proyek Konstruksi Pemerintah"
+                    className="appearance-none bg-transparent pr-5 text-xs font-extrabold text-slate-900 outline-none cursor-pointer truncate max-w-[200px] sm:max-w-[240px]"
+                  >
+                    {selectableProjects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nama_proyek}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-0 pointer-events-none shrink-0" />
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                  Progres {currentProj?.progres_persen ?? 0}%
+                </div>
+                <div
+                  className={`text-[11px] font-semibold mt-0.5 ${
+                    !isClosureActive ? 'text-[#0D7A5F]' : 'text-rose-600'
+                  }`}
                 >
-                  {selectableProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama_proyek}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-0 pointer-events-none" />
+                  {!isClosureActive
+                    ? isProjectCompleted
+                      ? 'Proyek selesai, jalan dibuka'
+                      : 'Jalan dibuka, tidak ada penutupan'
+                    : 'Penutupan badan jalan aktif'}
+                </div>
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                Progres {currentProj?.progres_persen ?? 0}%
-              </div>
-              <div
-                className={`text-[11px] font-semibold mt-0.5 ${
-                  !isClosureActive ? 'text-[#0D7A5F]' : 'text-rose-600'
-                }`}
-              >
-                {!isClosureActive
-                  ? isProjectCompleted
-                    ? 'Proyek selesai, jalan dibuka'
-                    : 'Jalan dibuka, tidak ada penutupan'
-                  : 'Penutupan badan jalan aktif'}
-              </div>
-            </div>
 
-            {/* Floating Top-Right: Rute tersimpan (dengan icon simpan) + Tombol Tutup */}
-            <div className="absolute top-3.5 right-3.5 z-[400] flex items-center gap-2 pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => setShowSavedRoutesDrawer(!showSavedRoutesDrawer)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold shadow-md border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  showSavedRoutesDrawer
-                    ? 'bg-amber-400 text-slate-900 border-amber-300'
-                    : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200/80'
-                }`}
-                title="Lihat & kelola rute tersimpan Anda"
-              >
-                <Bookmark className={`w-3.5 h-3.5 ${showSavedRoutesDrawer || savedRoutes.length > 0 ? 'fill-current' : ''}`} />
-                <span>Rute tersimpan ({savedRoutes.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-9 h-9 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 shadow-md flex items-center justify-center transition-colors cursor-pointer"
-                title="Tutup Modal"
-                aria-label="Tutup Modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {/* Rute tersimpan (dengan icon simpan) + Tombol Tutup */}
+              <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowSavedRoutesDrawer(!showSavedRoutesDrawer)}
+                  className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow-md border inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    showSavedRoutesDrawer
+                      ? 'bg-amber-400 text-slate-900 border-amber-300'
+                      : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200/80'
+                  }`}
+                  title="Lihat & kelola rute tersimpan Anda"
+                >
+                  <Bookmark className={`w-3.5 h-3.5 shrink-0 ${showSavedRoutesDrawer || savedRoutes.length > 0 ? 'fill-current' : ''}`} />
+                  <span>Rute tersimpan ({savedRoutes.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="hidden lg:flex w-9 h-9 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 shadow-md items-center justify-center transition-colors cursor-pointer"
+                  title="Tutup Modal"
+                  aria-label="Tutup Modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Toast Feedback Simpan Rute */}
@@ -2153,7 +2156,7 @@ export const AIRouteModal: React.FC<AIRouteModalProps> = ({
 
             {/* Banner Mode Pilih Titik di Peta */}
             {pickingMode && (
-              <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[450] bg-slate-900/95 text-white px-4 py-2 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2.5">
+              <div className="absolute bottom-3 sm:bottom-auto sm:top-20 left-1/2 -translate-x-1/2 z-[450] max-w-[calc(100%-1.5rem)] bg-slate-900/95 text-white px-3.5 py-2 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2.5">
                 <span>
                   {pickingMode === 'origin'
                     ? 'Klik lokasi di peta untuk Titik Awal'

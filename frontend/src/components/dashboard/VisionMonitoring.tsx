@@ -71,7 +71,7 @@ export function VisionMonitoring() {
         </p>
       ) : (
         <>
-          <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto overflow-y-hidden">
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto overflow-y-hidden scrollbar-none py-1">
             {(Object.keys(filterLabels) as Filter[]).map((key) => {
               const count = key === 'semua' ? rows.length : rows.filter((r) => statusOf(r) === key).length;
               return (
@@ -80,7 +80,7 @@ export function VisionMonitoring() {
                   type="button"
                   aria-pressed={key === filter}
                   onClick={() => setFilter(key)}
-                  className="min-h-[44px] px-3.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer text-slate-500 border-transparent hover:text-slate-900 aria-pressed:text-[#0D3050] aria-pressed:border-[#0D3050]"
+                  className="shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer border bg-[#F1F5F9] text-slate-700 border-slate-200/80 hover:bg-slate-200/70 hover:text-slate-900 aria-pressed:bg-[#184C78] aria-pressed:text-white aria-pressed:border-[#184C78]"
                 >
                   {filterLabels[key]} ({count})
                 </button>

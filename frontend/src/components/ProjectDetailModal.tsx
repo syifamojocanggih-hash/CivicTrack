@@ -479,54 +479,56 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              {onNavigateToMap && (
+            <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-2 w-full sm:w-auto shrink-0">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                {onNavigateToMap && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToMap(project)}
+                    className="flex-1 sm:flex-none text-center whitespace-nowrap text-xs px-2.5 sm:px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
+                    title="Buka lokasi proyek di Peta Eksplorasi Spasial"
+                  >
+                    Lihat di peta
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => onNavigateToMap(project)}
-                  className="text-xs px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
-                  title="Buka lokasi proyek di Peta Eksplorasi Spasial"
+                  onClick={handleToggleSubscribe}
+                  disabled={isSubscribing}
+                  className={`flex-1 sm:flex-none text-center whitespace-nowrap text-xs px-2.5 sm:px-3.5 py-2 rounded-xl font-semibold border transition-colors cursor-pointer ${isSubscribed
+                    ? 'bg-[#DFF5E4] text-[#176B39] border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
+                    : 'bg-white text-[#0B1220] border-[#DCE0E6] hover:bg-[#F8FAFC]'
+                    } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
+                  title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
                 >
-                  Lihat di peta
+                  {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
                 </button>
-              )}
 
-              <button
-                type="button"
-                onClick={handleToggleSubscribe}
-                disabled={isSubscribing}
-                className={`text-xs px-3.5 py-2 rounded-xl font-semibold border transition-colors cursor-pointer ${isSubscribed
-                  ? 'bg-[#DFF5E4] text-[#176B39] border-[#176B39]/25 hover:bg-[#DFF5E4]/80'
-                  : 'bg-white text-[#0B1220] border-[#DCE0E6] hover:bg-[#F8FAFC]'
-                  } ${isSubscribing ? 'opacity-70 cursor-wait' : ''}`}
-                title={isSubscribed ? 'Berhenti mengikuti notifikasi proyek ini' : 'Ikuti notifikasi pembaruan progres proyek ini'}
-              >
-                {isSubscribing ? 'Memproses...' : isSubscribed ? 'Mengikuti' : 'Ikuti'}
-              </button>
-
-              {!userIsGov && (
-                <>
+                {!userIsGov && (
                   <button
                     type="button"
                     onClick={() => onOpenAIRoute(project.nama_proyek)}
-                    className="text-xs px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none text-center whitespace-nowrap text-xs px-2.5 sm:px-3.5 py-2 rounded-xl font-semibold bg-white hover:bg-[#F8FAFC] text-[#0B1220] border border-[#DCE0E6] transition-colors cursor-pointer"
                     title="Cek & Generate Rute AI Alternatif"
                   >
                     Rute AI
                   </button>
+                )}
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReportCategory('keterlambatan');
-                      setActiveTab('report');
-                    }}
-                    className="text-xs px-4 py-2 rounded-xl font-semibold bg-[#184C78] hover:bg-[#12395b] text-white transition-colors cursor-pointer"
-                    title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
-                  >
-                    Laporkan keterlambatan
-                  </button>
-                </>
+              {!userIsGov && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportCategory('keterlambatan');
+                    setActiveTab('report');
+                  }}
+                  className="self-start sm:self-auto w-fit text-xs px-4 py-2 rounded-xl font-semibold bg-[#184C78] hover:bg-[#12395b] text-white transition-colors cursor-pointer whitespace-nowrap"
+                  title="Laporkan indikasi keterlambatan proyek melalui kanal aduan resmi"
+                >
+                  Laporkan keterlambatan
+                </button>
               )}
             </div>
           </div>
@@ -1152,7 +1154,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                   </div>
 
                   {/* 3-Step Horizontal Bar Stepper */}
-                  <div className="grid grid-cols-3 gap-3 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <div className="space-y-1.5">
                       <div className="h-1 rounded-full bg-[#184C78]" />
                       <div className="text-xs font-bold text-[#0B1220]">1. Terkirim</div>

@@ -515,51 +515,53 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       {mode === 'pimpinan' && keterlambatanStats && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
-                  <th className="py-3 pl-5 pr-2 font-medium">Per dinas</th>
-                  <th className="py-3 px-2.5 font-medium text-center">Tepat</th>
-                  <th className="py-3 px-2.5 font-medium text-center">Risiko</th>
-                  <th className="py-3 pl-2.5 pr-5 font-medium text-center">Telat</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {keterlambatanStats.per_dinas.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-5 text-center text-xs text-slate-500">
-                      Belum ada data proyek dinas.
-                    </td>
+            <div className="max-h-[230px] overflow-y-auto overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-white z-10">
+                  <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                    <th className="py-3 pl-5 pr-2 font-medium">Per dinas</th>
+                    <th className="py-3 px-2.5 font-medium text-center whitespace-nowrap">Tepat</th>
+                    <th className="py-3 px-2.5 font-medium text-center whitespace-nowrap">Risiko</th>
+                    <th className="py-3 pl-2.5 pr-5 font-medium text-center whitespace-nowrap">Telat</th>
                   </tr>
-                ) : keterlambatanStats.per_dinas.map((d) => (
-                  <tr key={d.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[240px] truncate">
-                      {(d.nama || '').replace(/\s*Kabupaten\s+Lamongan\s*/gi, '').trim()}
-                    </td>
-                    <td className="py-3 px-2.5 text-center font-bold tabular-nums text-[#0D7A5F]">
-                      {d.tepat_waktu}
-                    </td>
-                    <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${d.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
-                      {d.berisiko}
-                    </td>
-                    <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums ${d.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
-                      {d.terlambat}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {keterlambatanStats.per_dinas.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-5 text-center text-xs text-slate-500">
+                        Belum ada data proyek dinas.
+                      </td>
+                    </tr>
+                  ) : keterlambatanStats.per_dinas.map((d) => (
+                    <tr key={d.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[160px] sm:max-w-[240px] truncate">
+                        {(d.nama || '').replace(/\s*Kabupaten\s+Lamongan\s*/gi, '').trim()}
+                      </td>
+                      <td className="py-3 px-2.5 text-center font-bold tabular-nums text-[#0D7A5F] whitespace-nowrap">
+                        {d.tepat_waktu}
+                      </td>
+                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums whitespace-nowrap ${d.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
+                        {d.berisiko}
+                      </td>
+                      <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums whitespace-nowrap ${d.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
+                        {d.terlambat}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="max-h-[230px] overflow-y-auto">
+            <div className="max-h-[230px] overflow-y-auto overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-white z-10">
                   <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
                     <th className="py-3 pl-5 pr-2 font-medium">Per kecamatan</th>
-                    <th className="py-3 px-2.5 font-medium text-center">Tepat</th>
-                    <th className="py-3 px-2.5 font-medium text-center">Risiko</th>
-                    <th className="py-3 pl-2.5 pr-5 font-medium text-center">Telat</th>
+                    <th className="py-3 px-2.5 font-medium text-center whitespace-nowrap">Tepat</th>
+                    <th className="py-3 px-2.5 font-medium text-center whitespace-nowrap">Risiko</th>
+                    <th className="py-3 pl-2.5 pr-5 font-medium text-center whitespace-nowrap">Telat</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -571,16 +573,16 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                     </tr>
                   ) : keterlambatanStats.per_kecamatan.map((k) => (
                     <tr key={k.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[240px] truncate">
+                      <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[160px] sm:max-w-[240px] truncate">
                         {k.nama}
                       </td>
-                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${k.tepat_waktu > 0 ? 'text-[#0D7A5F]' : 'text-slate-400'}`}>
+                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums whitespace-nowrap ${k.tepat_waktu > 0 ? 'text-[#0D7A5F]' : 'text-slate-400'}`}>
                         {k.tepat_waktu}
                       </td>
-                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${k.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
+                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums whitespace-nowrap ${k.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
                         {k.berisiko}
                       </td>
-                      <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums ${k.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
+                      <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums whitespace-nowrap ${k.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
                         {k.terlambat}
                       </td>
                     </tr>
@@ -701,9 +703,9 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                   {!unifiedCard && (
-                    <span className={`px-3 py-1 rounded-[6px] text-xs font-semibold ${statusBadgeClass}`}>
+                    <span className={`col-span-2 sm:col-span-1 w-fit px-3 py-1 rounded-[6px] text-xs font-semibold ${statusBadgeClass}`}>
                       {statusLabel}
                     </span>
                   )}
@@ -712,7 +714,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                       type="button"
                       onClick={handleReloadClick}
                       disabled={isLoading}
-                      className="min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                       <span>{isLoading ? 'Memuat...' : 'Muat ulang'}</span>
@@ -723,14 +725,14 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                       <button
                         type="button"
                         onClick={unifiedCard.onEdit}
-                        className="min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer transition-colors"
+                        className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 inline-flex items-center justify-center cursor-pointer transition-colors"
                       >
                         Sunting data
                       </button>
                       <button
                         type="button"
                         onClick={unifiedCard.onDetail}
-                        className="min-h-[40px] px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                        className="col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-[6px] bg-[#0D3050] hover:bg-[#0B2540] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center cursor-pointer transition-colors"
                       >
                         Detail lengkap
                       </button>
@@ -789,23 +791,23 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
                   return (
                     <>
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
                           <div className="text-xs text-slate-500">Realisasi fisik</div>
-                          <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+                          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
                             {aktual}%
                           </div>
                         </div>
-                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
                           <div className="text-xs text-slate-500">Target rencana</div>
-                          <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+                          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
                             {target != null ? `${target}%` : '-'}
                           </div>
                         </div>
-                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
                           <div className="text-xs text-slate-500">Deviasi</div>
                           <div
-                            className={`text-2xl font-extrabold tabular-nums mt-1 ${
+                            className={`text-xl sm:text-2xl font-extrabold tabular-nums mt-1 ${
                               deviasi != null && deviasi < 0
                                 ? 'text-[#B91C1C]'
                                 : deviasi != null && deviasi > 0
@@ -816,9 +818,9 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                             {deviasi != null ? `${deviasi > 0 ? '+' : ''}${deviasi}%` : '-'}
                           </div>
                         </div>
-                        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                        <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
                           <div className="text-xs text-slate-500">Pagu anggaran</div>
-                          <div className="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-1 leading-tight">
+                          <div className="text-[13px] min-[390px]:text-[15px] sm:text-lg xl:text-xl font-extrabold text-slate-900 tabular-nums mt-1 leading-tight break-words">
                             Rp {Number(selectedDinasProject.anggaran || 0).toLocaleString('id-ID')}
                           </div>
                         </div>
@@ -1462,25 +1464,23 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
               )}
 
               {/* Bottom Action Bar */}
-              <div className="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenApbdEdit(selectedDinasProject)}
-                    disabled={isLockedFho}
-                    title={isLockedFho ? 'Proyek selesai (FHO) terkunci untuk audit' : 'Ubah data APBD proyek ini'}
-                    className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                  >
-                    {isLockedFho ? 'Data APBD terkunci (FHO)' : 'Ubah data APBD'}
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+              <div className="border-t border-slate-200 pt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleOpenApbdEdit(selectedDinasProject)}
+                  disabled={isLockedFho}
+                  title={isLockedFho ? 'Proyek selesai (FHO) terkunci untuk audit' : 'Ubah data APBD proyek ini'}
+                  className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors inline-flex items-center justify-center"
+                >
+                  {isLockedFho ? 'Data APBD terkunci (FHO)' : 'Ubah data APBD'}
+                </button>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
                   {canPrintProjectRapor(selectedDinasProject) && (
                     <button
                       type="button"
                       onClick={() => handlePrintRapor(selectedDinasProject.id)}
                       disabled={printLoadingKey === `rapor-${selectedDinasProject.id}`}
-                      className="px-4 py-2 rounded-[6px] border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
+                      className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors inline-flex items-center justify-center"
                     >
                       {printLoadingKey === `rapor-${selectedDinasProject.id}` ? 'Memuat...' : 'Cetak rapor'}
                     </button>
@@ -1488,7 +1488,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowActionPanels((v) => !v)}
-                    className={`px-4 py-2 rounded-[6px] text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                    className={`w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors inline-flex items-center justify-center ${
                       isLate || isRisk
                         ? 'bg-[#0D3050] hover:bg-[#0B2540] text-white'
                         : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-800'
@@ -1627,12 +1627,12 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
             <div className="text-sm font-extrabold text-slate-900">Rapor evaluasi proyek</div>
             <div className="text-xs text-slate-500">Cetak sebagai PDF</div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <select
               aria-label="Pilih Proyek untuk Rapor Evaluasi"
               value={raporProjectId || projects[0]?.id || 0}
               onChange={(e) => setRaporProjectId(Number(e.target.value))}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 max-w-[230px]"
+              className="w-full sm:w-auto sm:max-w-[230px] min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>{p.nama_proyek}</option>
@@ -1642,14 +1642,14 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
               type="button"
               onClick={() => handlePrintRapor(raporProjectId || delayedProjects[0]?.id || projects[0]?.id || 0)}
               disabled={printLoadingKey?.startsWith('rapor-') || projects.length === 0}
-              className="min-h-[40px] px-4 rounded-xl bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs font-bold disabled:opacity-60 cursor-pointer transition-colors whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[40px] px-4 rounded-xl bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs font-bold disabled:opacity-60 cursor-pointer transition-colors whitespace-nowrap"
             >
               {printLoadingKey?.startsWith('rapor-') ? 'Memuat...' : 'Cetak rapor proyek'}
             </button>
             <button
               type="button"
               onClick={() => setShowActionPanels((v) => !v)}
-              className="min-h-[40px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[40px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
             >
               {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
             </button>

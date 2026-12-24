@@ -75,6 +75,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>(DEFAULT_LOCATION);
   const [locationSource, setLocationSource] = useState<'default' | 'detecting' | 'gps'>('default');
+  const touchStartXRef = React.useRef<number | null>(null);
 
   const detectUserLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -386,8 +387,30 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </svg>
             </div>
 
-            {/* 2. Floating Project Card overlapping bottom of map */}
-            <div className="relative z-10 -mt-7 mx-3 bg-white rounded-[20px] p-3.5 border border-[rgba(11,18,32,0.08)]">
+            {/* 2. Floating Project Card overlapping bottom of map (supports horizontal swipe) */}
+            <div
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startX = touchStartXRef.current;
+                touchStartXRef.current = null;
+                const endX = e.changedTouches[0]?.clientX;
+                if (startX == null || endX == null || visibleProjects.length <= 1) return;
+                const delta = endX - startX;
+                if (Math.abs(delta) < 40) return;
+                const currentIdx = Math.max(
+                  0,
+                  visibleProjects.findIndex((p) => p.id === currentHighlight?.id)
+                );
+                const nextIdx =
+                  delta < 0
+                    ? (currentIdx + 1) % visibleProjects.length
+                    : (currentIdx - 1 + visibleProjects.length) % visibleProjects.length;
+                handleMarkerClick(visibleProjects[nextIdx].id);
+              }}
+              className="relative z-10 -mt-7 mx-2.5 sm:mx-3 bg-white rounded-[20px] p-3.5 border border-[rgba(11,18,32,0.08)]"
+            >
               {currentHighlight ? (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -448,7 +471,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenDetailFromMap}
-                    className="w-full py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold rounded-full transition-colors cursor-pointer"
+                    className="w-full min-h-[42px] py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white text-xs font-semibold rounded-full transition-colors cursor-pointer"
                   >
                     Lihat detail proyek
                   </button>
