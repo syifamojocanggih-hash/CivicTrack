@@ -14,8 +14,6 @@ import {
   Sparkles,
   ArrowLeft,
   ArrowRight,
-  User,
-  ShieldCheck,
   RefreshCw,
   Radio,
   Bookmark,
@@ -28,9 +26,7 @@ import {
   Info,
   ChevronLeft,
   ExternalLink,
-  Copy,
   Lock,
-  Key,
   Calendar,
   Bell,
   Camera,
@@ -45,6 +41,7 @@ import { broadcastProjectUpdate } from '../utils/projectConsistency';
 import type { ProyekItem, ProyekKategori, UserProfile, WilayahOptionItem, DokumentasiProyek } from '../types';
 import { apiService } from '../services/api';
 import { CivicTrackLogo } from './CivicTrackLogo';
+import { FieldCredentialsCard } from './FieldCredentialsCard';
 import { WILAYAH_DATA, BUDGET_RANGES, LAMONGAN_KECAMATAN_GEOJSON, LAMONGAN_DESA_GEOJSON } from '../data/geoWilayahData';
 import {
   getRealProjectImage,
@@ -1184,30 +1181,28 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       },
       onEachFeature: (feature: any, layer: any) => {
         const props = feature.properties;
-        const isSelected = selectedKecamatan === props.nama;
 
-        // Sleek Google Maps style district tooltip
+        // Clean minimal district tooltip
+        const kecApbd = (props.anggaranTotal / 1000000000).toFixed(1).replace('.', ',');
         layer.bindTooltip(
-          `<div class="p-2.5 font-heading text-xs min-w-[160px] bg-white rounded-xl shadow-lg border border-slate-100">
-            <div class="flex items-center gap-1.5 pb-1.5 mb-1.5 border-b border-slate-100">
-              <span class="w-2.5 h-2.5 rounded-full ${isSelected ? 'bg-blue-600' : 'bg-[#0369A1]'}"></span>
-              <strong class="text-[#0B2540] font-bold text-xs">${props.nama}</strong>
-            </div>
-            <div class="space-y-1 text-[11px] text-slate-600">
-              <div class="flex justify-between">
-                <span>Total Proyek:</span>
-                <b class="text-slate-900 font-bold">${props.totalProyek} Proyek</b>
+          `<div style="padding:12px 14px;min-width:190px;background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,0.12);border:1px solid #E2E8F0;font-family:inherit;">
+            <div style="font-size:11px;color:#64748B;line-height:1.2;">Kecamatan</div>
+            <div style="font-size:14px;font-weight:800;color:#0B1220;margin-top:2px;line-height:1.25;">${props.nama}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;padding-bottom:10px;border-bottom:1px solid #F1F5F9;">
+              <div>
+                <div style="font-size:10.5px;color:#64748B;">Total proyek</div>
+                <div style="font-size:15px;font-weight:800;color:#0B1220;margin-top:1px;">${props.totalProyek}</div>
               </div>
-              <div class="flex justify-between">
-                <span>Alokasi APBD:</span>
-                <b class="text-[#0369A1] font-bold">Rp ${(props.anggaranTotal / 1000000000).toFixed(1)} M</b>
+              <div style="padding-left:12px;border-left:1px solid #F1F5F9;">
+                <div style="font-size:10.5px;color:#64748B;">Alokasi APBD</div>
+                <div style="font-size:15px;font-weight:800;color:#0B1220;margin-top:1px;white-space:nowrap;">Rp ${kecApbd} M</div>
               </div>
             </div>
-            <div class="mt-1.5 pt-1 border-t border-slate-100 text-[10px] text-blue-600 font-medium">
-              👉 Klik untuk fokus kecamatan ini
+            <div style="margin-top:8px;font-size:11.5px;font-weight:700;color:#0E3A5D;">
+              Fokus ke kecamatan ini
             </div>
           </div>`,
-          { sticky: true, direction: 'top', opacity: 0.98 }
+          { sticky: true, direction: 'top', opacity: 1 }
         );
 
         // Hover & click interaction
@@ -1562,8 +1557,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
       let iconSvg = '';
       let cornerBadgeHtml = '';
       let selectedTopBubbleHtml = '';
-      let tooltipStatusHtml = '';
-      let tooltipCategoryTag = '';
 
       if (isPlanned) {
         // Status planned -> marker biru, ikon kalender, style dashed/transparan
@@ -1579,14 +1572,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         selectedTopBubbleHtml = `
           <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
           <span>📅 Direncanakan • ${proj.nama_wilayah?.split(',')[0] || 'Proyek'}</span>
-        `;
-        tooltipCategoryTag = `
-          <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-          <span class="text-[9.5px] font-extrabold uppercase text-blue-600">Direncanakan</span>
-        `;
-        tooltipStatusHtml = `
-          <span>Status: <b class="font-extrabold text-blue-600">Kontrak LPSE Terbit</b></span>
-          <span class="text-blue-600 font-bold">Rp ${(proj.anggaran / 1000000000).toFixed(1)} M</span>
         `;
       } else if (isScheduled) {
         // Status scheduled -> marker ungu, ikon lonceng, badge "Dimulai dalam X hari"
@@ -1604,14 +1589,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
           <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-ping"></span>
           <span>🔔 Dimulai dalam ${daysLeftCount} hari • ${proj.nama_wilayah?.split(',')[0] || 'Proyek'}</span>
         `;
-        tooltipCategoryTag = `
-          <span class="w-2 h-2 rounded-full bg-purple-600"></span>
-          <span class="text-[9.5px] font-extrabold uppercase text-purple-700">Akan Dimulai</span>
-        `;
-        tooltipStatusHtml = `
-          <span>Status: <b class="font-extrabold text-purple-700">Dimulai dalam ${daysLeftCount} hari</b></span>
-          <span class="text-blue-600 font-bold">Rp ${(proj.anggaran / 1000000000).toFixed(1)} M</span>
-        `;
       } else {
         // Existing statuses (in_progress, completed, suspended)
         const theme = getCategoryTheme(proj.kategori);
@@ -1628,14 +1605,6 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         selectedTopBubbleHtml = `
           <span class="w-1.5 h-1.5 rounded-full ${prog.indicatorDot}"></span>
           <span>${proj.progres_persen}% • ${proj.nama_wilayah?.split(',')[0] || 'Proyek'}</span>
-        `;
-        tooltipCategoryTag = `
-          <span class="w-2 h-2 rounded-full" style="background-color: ${theme.hex}"></span>
-          <span class="text-[9.5px] font-extrabold uppercase text-slate-500">${theme.label}</span>
-        `;
-        tooltipStatusHtml = `
-          <span>Progres: <b class="font-extrabold ${prog.textColor}">${proj.progres_persen}%</b></span>
-          <span class="text-blue-600 font-bold">Rp ${(proj.anggaran / 1000000000).toFixed(1)} M</span>
         `;
       }
 
@@ -1673,24 +1642,43 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
         icon: customIcon,
       });
 
-      // Sleek interactive tooltip for project details
+      // Clean minimal project marker tooltip
       const effCode = getProjectEffectiveCode(proj);
+      const pctVal = Math.max(0, Math.min(100, Number(proj.progres_persen) || 0));
+      const paguM = (Number(proj.anggaran || 0) / 1000000000).toFixed(1).replace('.', ',');
+      const catLabelRaw =
+        isPlanned
+          ? 'Direncanakan'
+          : isScheduled
+            ? 'Akan dimulai'
+            : getCategoryTheme(proj.kategori).label || proj.kategori || 'Proyek';
+      const catLabel =
+        catLabelRaw.charAt(0).toUpperCase() + catLabelRaw.slice(1).toLowerCase();
+      const barColor =
+        proj.status_keterlambatan === 'terlambat'
+          ? '#B91C1C'
+          : proj.status_keterlambatan === 'berisiko'
+            ? '#9A5B13'
+            : proj.status === 'selesai' || pctVal >= 100
+              ? '#0D7A5F'
+              : '#0E3A5D';
+
       marker.bindTooltip(
-        `<div class="p-2.5 font-heading text-xs min-w-[185px] bg-white rounded-xl shadow-md border border-slate-100">
-          <div class="flex items-center justify-between gap-1 pb-1 mb-1 border-b border-slate-100">
-            <div class="flex items-center gap-1">
-              ${tooltipCategoryTag}
+        `<div style="padding:12px 14px;min-width:230px;max-width:270px;background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,0.12);border:1px solid #E2E8F0;font-family:inherit;white-space:normal;">
+          <div style="font-size:11px;color:#64748B;line-height:1.25;">${catLabel} · ${effCode}</div>
+          <div style="font-size:13.5px;font-weight:800;color:#0B1220;margin-top:3px;line-height:1.3;">${proj.nama_proyek}</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-bottom:10px;border-bottom:1px solid #F1F5F9;">
+            <div style="flex:1;height:6px;border-radius:9999px;background:#F1F5F9;overflow:hidden;">
+              <div style="height:100%;width:${pctVal}%;border-radius:9999px;background:${barColor};"></div>
             </div>
-            <span class="font-mono text-[9px] font-bold text-[#184C78] bg-[#EBF4FB] px-1.5 py-0.2 rounded border border-[#c5def2]">
-              ${effCode}
-            </span>
+            <span style="font-size:12.5px;font-weight:800;color:#0B1220;white-space:nowrap;">${pctVal}%</span>
           </div>
-          <strong class="text-slate-900 font-bold text-xs block leading-snug mb-1">${proj.nama_proyek}</strong>
-          <div class="flex justify-between items-center text-[10px] text-slate-600 pt-0.5">
-            ${tooltipStatusHtml}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:11.5px;">
+            <span style="color:#64748B;">Pagu <strong style="color:#0B1220;">Rp ${paguM} M</strong></span>
+            <span style="color:#0E3A5D;font-weight:700;white-space:nowrap;">Lihat detail</span>
           </div>
         </div>`,
-        { direction: 'top', offset: [0, -22], opacity: 0.98 }
+        { direction: 'top', offset: [0, -22], opacity: 1 }
       );
 
       marker.on('click', (e: any) => {
@@ -1740,60 +1728,92 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
   return (
     <div className="fixed inset-0 z-40 bg-[#F8FAFC] flex flex-col font-sans text-[#212529] select-none overflow-hidden">
       {/* ── TOP NAV HEADER ── */}
-      <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#DCE4EC] px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 shadow-xs">
-        {/* Left: Brand & Back (when guest from landing page) */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+      <header className="relative h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 overflow-hidden">
+        {/* Subtle curved line decoration */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 380 80"
+          fill="none"
+          className="pointer-events-none absolute right-[20%] top-0 h-full w-auto opacity-70 hidden md:block"
+        >
+          <path d="M20 -10 C 60 35, 140 60, 380 42" stroke="#E2E8F0" strokeWidth="1.25" />
+          <path d="M75 -10 C 115 45, 195 72, 380 62" stroke="#E2E8F0" strokeWidth="1.25" />
+          <path d="M130 -10 C 170 55, 250 82, 380 78" stroke="#E2E8F0" strokeWidth="1.25" />
+        </svg>
+
+        {/* Left: Brand & Divider & Title */}
+        <div className="relative z-10 flex items-center gap-3 min-w-0">
           {!currentUser && (
             <button
               type="button"
               onClick={onBackToLanding}
-              className="p-2 rounded-full text-[#525C6D] hover:text-[#184C78] hover:bg-[#EEF2F8] transition-colors cursor-pointer"
+              className="p-2 rounded-full text-slate-500 hover:text-[#0E3A5D] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               title="Kembali ke Beranda"
               aria-label="Kembali ke Beranda"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <div className="flex items-center gap-2">
-            <CivicTrackLogo size="sm" subtitle="Peta Spasial Proyek" />
+          <div className="flex items-center gap-3 min-w-0">
+            <CivicTrackLogo size="sm" />
+            <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-slate-200 shrink-0" />
+            <span className="hidden sm:block text-sm font-semibold text-slate-800 whitespace-nowrap truncate">
+              Peta spasial proyek
+            </span>
           </div>
         </div>
 
-        {/* Right: AI Route & User */}
-        <div className="flex items-center gap-2.5">
+        {/* Right: AI Route (non-gov), Dashboard Saya & User */}
+        <div className="relative z-10 flex items-center gap-3 shrink-0">
           {/* Rute Alternatif AI Button (khusus warga & publik, bukan admin pemerintah) */}
           {!userIsGov && (
             <button
+              type="button"
               onClick={() => onOpenAIRoute(currentProject?.nama_proyek || 'Pelebaran Jalan Veteran - Lamongan', currentProject)}
-              className="px-3 py-1.5 bg-gradient-to-r from-[#6D28D9] to-[#184C78] hover:from-[#5B21B6] hover:to-[#0f3252] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-sm flex items-center gap-1.5 transition-all cursor-pointer hover:scale-102"
+              className="min-h-[40px] px-3 bg-white hover:bg-slate-50 text-[#0E3A5D] border border-slate-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               title="Buka Navigasi Rute Alternatif AI"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <Sparkles className="w-3.5 h-3.5 text-[#0E3A5D]" />
               <span className="hidden sm:inline">Rute Alternatif AI</span>
               <span className="sm:hidden">Rute AI</span>
             </button>
           )}
 
           {currentUser ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               {onOpenDashboard && (
                 <button
+                  type="button"
                   onClick={onOpenDashboard}
-                  className="px-3 py-1.5 bg-[#EBF4FB] hover:bg-[#d8eaf7] text-[#184C78] border border-[#c5def2] text-xs font-bold rounded-lg transition-colors cursor-pointer hidden sm:flex items-center gap-1.5"
+                  className="min-h-[40px] px-4 bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap hidden sm:inline-flex items-center"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#2980B9]" />
-                  <span>Dashboard Saya</span>
+                  Dashboard saya
                 </button>
               )}
-              <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-full text-xs font-semibold text-[#184C78]">
-                <User className="w-3.5 h-3.5 text-slate-500" />
-                <span className="max-w-[100px] truncate">{currentUser.nama}</span>
+              <span aria-hidden="true" className="hidden sm:block h-6 w-px bg-slate-200" />
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-slate-100 text-[#0E3A5D] font-heading font-extrabold text-sm flex items-center justify-center shrink-0">
+                  {(currentUser.nama || 'U').trim().charAt(0).toUpperCase()}
+                </div>
+                <div className="hidden md:block leading-tight">
+                  <div className="text-xs sm:text-[13px] font-bold text-slate-900 max-w-[180px] truncate">
+                    {currentUser.nama}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {currentUser.role === 'pimpinan_instansi' || currentUser.role === 'aparatur_pemerintah'
+                      ? 'Pimpinan daerah'
+                      : currentUser.role === 'admin_dinas' || currentUser.role === 'penanggung_jawab'
+                        ? 'Admin dinas'
+                        : 'Warga masyarakat'}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
             <button
+              type="button"
               onClick={() => onOpenAuth('login')}
-              className="px-3.5 py-1.5 bg-[#184C78] hover:bg-[#0f3252] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              className="min-h-[40px] px-4 bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
               Masuk Akun
             </button>
@@ -3142,52 +3162,11 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
 
                 {/* Kredensial Khusus Akses Penanggung Jawab (Khusus Aparatur & Pimpinan) */}
                 {isAparatur && (
-                  <div className="p-3.5 bg-[#F8FAFC] border border-[#DCE0E6] rounded-2xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-bold text-[#184C78] text-xs">
-                        <Key className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Kredensial Akses Lapangan</span>
-                      </div>
-                      <span className="text-[9.5px] bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full font-semibold">
-                        Khusus Aparatur
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200">
-                        <div>
-                          <div className="text-[9.5px] text-slate-400 font-bold uppercase">Kode Proyek</div>
-                          <div className="font-mono font-bold text-xs text-[#184C78] mt-0.5">{effCode}</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(effCode, `Kode Proyek ${effCode}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] rounded-md flex items-center gap-1 cursor-pointer"
-                          title="Salin Kode Proyek"
-                        >
-                          <Copy className="w-3 h-3" />
-                          <span>Salin</span>
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-amber-200">
-                        <div>
-                          <div className="text-[9.5px] text-amber-700 font-bold uppercase flex items-center gap-1">
-                            <Lock className="w-2.5 h-2.5" />
-                            <span>PIN Mandor</span>
-                          </div>
-                          <div className="font-mono font-bold text-xs text-amber-900 mt-0.5">{effPin}</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(effPin, `Password PJ ${effPin}`)}
-                          className="px-2 py-1 text-[10px] font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-md flex items-center gap-1 cursor-pointer"
-                          title="Salin Password Akses Lapangan"
-                        >
-                          <Copy className="w-3 h-3" />
-                          <span>Salin</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <FieldCredentialsCard
+                    kodeProyek={effCode}
+                    pinMandor={effPin}
+                    onCopy={handleCopyText}
+                  />
                 )}
 
                 {/* Progres Proyek */}
@@ -3635,7 +3614,7 @@ export const PublicMapExplorer: React.FC<PublicMapExplorerProps> = ({
                   }}
                   className="w-full py-2.5 bg-[#184C78] hover:bg-[#12395b] text-white font-bold rounded-full text-xs transition-colors cursor-pointer"
                 >
-                  ← Kembali ke Ringkasan Proyek
+                  Kembali ke Ringkasan Proyek
                 </button>
               </div>
             );

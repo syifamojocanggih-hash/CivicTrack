@@ -25,7 +25,6 @@ import {
   CheckCheck,
   Eye,
   EyeOff,
-  Layers,
   Edit3,
   X,
   AlertCircle,
@@ -252,6 +251,8 @@ interface AdminDinasDashboardProps {
   onOpenMapExplorer?: () => void;
   onProjectCreated?: (project: ProyekItem) => void;
   onProjectUpdated?: (project: ProyekItem) => void;
+  createModalOnly?: boolean;
+  onCloseCreateModal?: () => void;
 }
 
 const renderPortal = (modal: React.ReactNode) => {
@@ -268,6 +269,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   onOpenMapExplorer,
   onProjectCreated,
   onProjectUpdated,
+  createModalOnly = false,
+  onCloseCreateModal,
 }) => {
   const activeTab = (activeSection as any) || 'proyek';
 
@@ -275,6 +278,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const [projectList, setProjectList] = useState<ProyekItem[]>(projects);
   const [searchProj, setSearchProj] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('semua');
+  const [focusedMapProjectId, setFocusedMapProjectId] = useState<number | null>(null);
 
   React.useEffect(() => {
     setProjectList(projects);
@@ -386,6 +390,38 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     }));
     setIsNewProjectModalOpen(true);
   };
+
+  // Buka langsung form Input Proyek Baru jika diarahkan dari tombol header Pimpinan
+  const wasCreateModalOpenRef = useRef(false);
+  useEffect(() => {
+    if (createModalOnly) {
+      handleOpenNewProjectModal();
+      return;
+    }
+    const consumeOpenIntent = () => {
+      try {
+        if (sessionStorage.getItem('civictrack_open_new_project') === '1') {
+          sessionStorage.removeItem('civictrack_open_new_project');
+          handleOpenNewProjectModal();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    consumeOpenIntent();
+    window.addEventListener('civictrack_open_new_project', consumeOpenIntent);
+    return () => window.removeEventListener('civictrack_open_new_project', consumeOpenIntent);
+  }, [createModalOnly]);
+
+  useEffect(() => {
+    if (!createModalOnly) return;
+    if (isNewProjectModalOpen) {
+      wasCreateModalOpenRef.current = true;
+    } else if (wasCreateModalOpenRef.current) {
+      wasCreateModalOpenRef.current = false;
+      onCloseCreateModal?.();
+    }
+  }, [createModalOnly, isNewProjectModalOpen, onCloseCreateModal]);
 
   const projectListRef = useRef(projectList);
   useEffect(() => {
@@ -2243,9 +2279,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   }
 
   return (
-    <div className="space-y-6 animate-hero-in">
+    <div className={createModalOnly ? '' : 'space-y-6 animate-hero-in'}>
       {/* Toast Notifikasi Feedback Copy */}
-      {copyFeedback && (
+      {!createModalOnly && copyFeedback && (
         <div className="fixed top-6 right-6 z-50 bg-[#184C78] text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-bounce">
           <CheckCheck className="w-4 h-4 text-emerald-400" />
           <span>{copyFeedback} berhasil disalin ke clipboard!</span>
@@ -2266,23 +2302,28 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         >
           <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
             <div
-              className="relative w-full max-w-lg sm:max-w-2xl lg:max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+              className="relative w-full max-w-lg sm:max-w-2xl lg:max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: Dark Blue #184C78 */}
-              <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <FolderKanban className="w-4 h-4 text-cyan-300" />
-                  </div>
-                  <div>
-                    <h3 id="modal-new-project-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                      Input Data Proyek Pembangunan Baru
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                      Proyek akan langsung terindeks di peta interaktif dan dapat dipantau oleh warga masyarakat.
-                    </p>
-                  </div>
+              {/* Clean White Header with subtle curved lines */}
+              <div className="relative bg-white border-b border-slate-200 px-6 sm:px-8 py-5 flex items-start justify-between gap-4 shrink-0 overflow-hidden">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 360 120"
+                  fill="none"
+                  className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-60"
+                >
+                  <path d="M80 -20 C 110 50, 190 90, 380 65" stroke="#E2E8F0" strokeWidth="1.5" />
+                  <path d="M125 -20 C 155 60, 230 105, 380 90" stroke="#E2E8F0" strokeWidth="1.5" />
+                  <path d="M170 -20 C 200 70, 270 115, 380 112" stroke="#E2E8F0" strokeWidth="1.5" />
+                </svg>
+                <div className="relative z-10">
+                  <h3 id="modal-new-project-title" className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                    Input data proyek baru
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-snug">
+                    Proyek langsung masuk peta interaktif dan dapat dipantau warga
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -2290,7 +2331,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     setIsNewProjectModalOpen(false);
                     setCreateProjError(null);
                   }}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
+                  className="relative z-10 min-w-[36px] min-h-[36px] rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   title="Tutup Modal"
                   aria-label="Tutup Modal"
                 >
@@ -2298,297 +2339,207 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                 </button>
               </div>
 
-              {/* Scrollable Form Body */}
+              {/* Scrollable 2-Column Editorial Form Body */}
               <form onSubmit={handleCreateProject} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                  <div>
-                    <label htmlFor="nama_proyek" className="block font-semibold text-[#184C78] mb-1">Nama Proyek</label>
-                    <input
-                      id="nama_proyek"
-                      type="text"
-                      required
-                      placeholder="Contoh: Peningkatan Jalan Raya Arjuno KM 1–3"
-                      value={newProjectForm.nama_proyek}
-                      onChange={(e) => setNewProjectForm({ ...newProjectForm, nama_proyek: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex-1 overflow-y-auto px-6 sm:px-8 divide-y divide-slate-200 text-xs scrollbar-thin">
+                  {/* SECTION 1: DATA PROYEK */}
+                  <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
                     <div>
-                      <label htmlFor="kategori" className="block font-semibold text-[#184C78] mb-1">Kategori Sektor</label>
-                      <select
-                        id="kategori"
-                        value={newProjectForm.kategori}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, kategori: e.target.value as any })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                      >
-                        <option value="jalan">Jalan Raya &amp; Koridor</option>
-                        <option value="jembatan">Jembatan &amp; Penghubung</option>
-                        <option value="drainase">Drainase &amp; Sanitasi</option>
-                        <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
-                        <option value="taman">Taman &amp; RTH</option>
-                      </select>
+                      <h4 className="text-sm font-extrabold text-slate-900">Data proyek</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Nama, anggaran, jadwal, dan uraian pekerjaan.
+                      </p>
                     </div>
-
-                    <div>
-                      <label htmlFor="anggaran" className="block font-semibold text-[#184C78] mb-1">Pagu Anggaran (Rp)</label>
-                      <input
-                        id="anggaran"
-                        type="number"
-                        required
-                        min={10000000}
-                        step={10000000}
-                        value={newProjectForm.anggaran}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, anggaran: Number(e.target.value) })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Periode Pelaksanaan Proyek */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="tanggal_mulai" className="block font-semibold text-[#184C78] mb-1">
-                        Tanggal Mulai Pelaksanaan
-                      </label>
-                      <input
-                        id="tanggal_mulai"
-                        type="date"
-                        required
-                        value={newProjectForm.tanggal_mulai}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, tanggal_mulai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="estimasi_selesai" className="block font-semibold text-[#184C78] mb-1">
-                        Estimasi Selesai (Target Rampung)
-                      </label>
-                      <input
-                        id="estimasi_selesai"
-                        type="date"
-                        required
-                        min={newProjectForm.tanggal_mulai}
-                        value={newProjectForm.estimasi_selesai}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, estimasi_selesai: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Section Pihak & Tim Penanggung Jawab Proyek (LPSE & Pelaksana Lapangan) */}
-                  <div className="p-4 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-blue-50/70 border border-[#184C78]/25 rounded-2xl space-y-3.5 shadow-2xs">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2 font-bold text-[#184C78] text-xs sm:text-sm">
-                        <Building2 className="w-4 h-4 text-[#184C78]" />
-                        <span>Pihak &amp; Tim Penanggung Jawab Proyek (Sesuai LPSE di Peta)</span>
-                      </div>
-                      <span className="text-[10.5px] bg-[#184C78] text-white px-2.5 py-0.5 rounded-full font-semibold shadow-2xs flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3 text-cyan-300" />
-                        Transparansi Publik
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-snug">
-                      Data penanggung jawab ini akan langsung tercantum pada kartu detail proyek di peta publik warga dan transparansi LPSE.
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      {/* Instansi Pengampu / Dinas Penanggung Jawab */}
-                      <div className="sm:col-span-2">
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Instansi Pengampu (Dinas Penanggung Jawab)</span>
-                          <span className="text-red-600">*</span>
-                        </label>
-                        <select
-                          value={newProjectForm.dinas_id}
-                          onChange={(e) => {
-                            const selId = Number(e.target.value);
-                            const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
-                            setNewProjectForm({
-                              ...newProjectForm,
-                              dinas_id: selId,
-                              nama_dinas: selDinas ? selDinas.nama : newProjectForm.nama_dinas,
-                            });
-                          }}
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] font-medium"
-                        >
-                          {DAFTAR_DINAS_LAMONGAN.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.nama}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Pejabat Pembuat Komitmen (PPK) */}
+                    <div className="space-y-4">
                       <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <User className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Pejabat Pembuat Komitmen (PPK)</span>
+                        <label htmlFor="nama_proyek" className="block font-semibold text-slate-800 mb-1.5">
+                          Nama proyek
                         </label>
                         <input
+                          id="nama_proyek"
                           type="text"
-                          value={newProjectForm.pejabat_pembuat_komitmen}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, pejabat_pembuat_komitmen: e.target.value })
-                          }
-                          placeholder="Contoh: Suyitno, S.T. / Dwi Prasetyo, S.T."
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-
-                      {/* Kontraktor Pelaksana */}
-                      <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Kontraktor Pelaksana (Rekanan Lapangan)</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newProjectForm.kontraktor_pelaksana}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, kontraktor_pelaksana: e.target.value })
-                          }
-                          placeholder="Contoh: PT Surya Bhakti Persada / CV Jaya Abadi"
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-
-                      {/* Konsultan Pengawas */}
-                      <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Konsultan Pengawas / Supervisi</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newProjectForm.konsultan_pengawas}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, konsultan_pengawas: e.target.value })
-                          }
-                          placeholder="Contoh: CV Sinar Karya Konsultan"
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-
-                      {/* Kepala Mandor / Site Manager */}
-                      <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <Wrench className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Kepala Mandor / Site Manager</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newProjectForm.kepala_mandor}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, kepala_mandor: e.target.value })
-                          }
-                          placeholder="Contoh: H. Suwandi (Site Manager) & Suprapto (Mandor)"
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-
-                      {/* Nomor Kontrak LPSE */}
-                      <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Nomor Kontrak LPSE</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newProjectForm.nomor_kontrak_lpse}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, nomor_kontrak_lpse: e.target.value })
-                          }
-                          placeholder="Contoh: 602/SPK-JLN/LAM-JLN-2026-003 (SiRUP-4728195)"
-                          className="w-full p-2.5 font-mono text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-
-                      {/* Sumber Pembiayaan */}
-                      <div>
-                        <label className="text-xs font-semibold text-[#184C78] mb-1 flex items-center gap-1">
-                          <DollarSign className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Sumber Pembiayaan</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newProjectForm.sumber_dana}
-                          onChange={(e) =>
-                            setNewProjectForm({ ...newProjectForm, sumber_dana: e.target.value })
-                          }
-                          placeholder="Contoh: APBD Kab. Lamongan (Alokasi Khusus JAMULA)"
-                          className="w-full p-2.5 text-xs border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Titik Lokasi Peta & Koordinat Spasial (Diposisikan di atas Skala & Cakupan Wilayah) */}
-                  <div className="space-y-3">
-                    <LocationPickerMap
-                      latitude={newProjectForm.latitude}
-                      longitude={newProjectForm.longitude}
-                      onChange={handleMapLocationChange}
-                      kategori={newProjectForm.kategori}
-                      wilayahName={newProjectForm.nama_wilayah}
-                      desaName={newProjectForm.nama_desa}
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="latitude" className="block font-semibold text-[#184C78] mb-1">
-                          Latitude (Lintang)
-                        </label>
-                        <input
-                          id="latitude"
-                          type="number"
-                          step="0.0001"
                           required
-                          value={newProjectForm.latitude}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            handleMapLocationChange({ lat: val, lng: newProjectForm.longitude });
-                          }}
-                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                          placeholder="Contoh: Peningkatan Jalan Raya Arjuno KM 1–3"
+                          value={newProjectForm.nama_proyek}
+                          onChange={(e) => setNewProjectForm({ ...newProjectForm, nama_proyek: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
                         />
                       </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label htmlFor="kategori" className="block font-semibold text-slate-800 mb-1.5">
+                            Kategori sektor
+                          </label>
+                          <select
+                            id="kategori"
+                            value={newProjectForm.kategori}
+                            onChange={(e) => setNewProjectForm({ ...newProjectForm, kategori: e.target.value as any })}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          >
+                            <option value="jalan">Jalan Raya &amp; Koridor</option>
+                            <option value="jembatan">Jembatan &amp; Penghubung</option>
+                            <option value="drainase">Drainase &amp; Sanitasi</option>
+                            <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
+                            <option value="taman">Taman &amp; RTH</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label htmlFor="anggaran" className="block font-semibold text-slate-800 mb-1.5">
+                            Pagu anggaran (Rp)
+                          </label>
+                          <input
+                            id="anggaran"
+                            type="number"
+                            required
+                            min={10000000}
+                            step={10000000}
+                            value={newProjectForm.anggaran}
+                            onChange={(e) => setNewProjectForm({ ...newProjectForm, anggaran: Number(e.target.value) })}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 tabular-nums outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label htmlFor="tanggal_mulai" className="block font-semibold text-slate-800 mb-1.5">
+                            Tanggal mulai
+                          </label>
+                          <input
+                            id="tanggal_mulai"
+                            type="date"
+                            required
+                            value={newProjectForm.tanggal_mulai}
+                            onChange={(e) => setNewProjectForm({ ...newProjectForm, tanggal_mulai: e.target.value })}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="estimasi_selesai" className="block font-semibold text-slate-800 mb-1.5">
+                            Target rampung
+                          </label>
+                          <input
+                            id="estimasi_selesai"
+                            type="date"
+                            required
+                            min={newProjectForm.tanggal_mulai}
+                            value={newProjectForm.estimasi_selesai}
+                            onChange={(e) => setNewProjectForm({ ...newProjectForm, estimasi_selesai: e.target.value })}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                      </div>
+
                       <div>
-                        <label htmlFor="longitude" className="block font-semibold text-[#184C78] mb-1">
-                          Longitude (Bujur)
+                        <label htmlFor="deskripsi" className="block font-semibold text-slate-800 mb-1.5">
+                          Uraian pekerjaan
                         </label>
-                        <input
-                          id="longitude"
-                          type="number"
-                          step="0.0001"
+                        <textarea
+                          id="deskripsi"
+                          rows={3}
                           required
-                          value={newProjectForm.longitude}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            handleMapLocationChange({ lat: newProjectForm.latitude, lng: val });
-                          }}
-                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                          placeholder="Jelaskan ruang lingkup konstruksi"
+                          value={newProjectForm.deskripsi}
+                          onChange={(e) => setNewProjectForm({ ...newProjectForm, deskripsi: e.target.value })}
+                          className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
                         />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">Status pekerjaan</label>
+                          <select
+                            value={newProjectForm.status}
+                            onChange={(e) => {
+                              const newStatus = e.target.value as any;
+                              setNewProjectForm({
+                                ...newProjectForm,
+                                status: newStatus,
+                                progres_persen: newStatus === 'rencana' ? 0 : newProjectForm.progres_persen,
+                              });
+                            }}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          >
+                            <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
+                            <option value="berjalan">Sedang Berjalan</option>
+                            <option value="selesai">Selesai</option>
+                            <option value="ditangguhkan">Ditangguhkan</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">Progres awal (%)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={newProjectForm.progres_persen}
+                            onChange={(e) => setNewProjectForm({ ...newProjectForm, progres_persen: Number(e.target.value) })}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 tabular-nums outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </section>
 
-                  {/* Cakupan Skala Proyek & Lokasi Administratif Berjenjang */}
-                  <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#DCE0E6] space-y-3.5">
+                  {/* SECTION 2: LOKASI */}
+                  <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
                     <div>
-                      <label className="block font-semibold text-[#184C78] mb-1.5 flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Layers className="w-4 h-4 text-[#2980B9]" />
-                          Skala &amp; Cakupan Wilayah Proyek
-                        </span>
-                        <span className="text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Sinkronisasi Otomatis dari Titik Peta
-                        </span>
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <h4 className="text-sm font-extrabold text-slate-900">Lokasi</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Wilayah terisi otomatis dari titik di peta.
+                      </p>
+                    </div>
+                    <div className="space-y-4">
+                      <LocationPickerMap
+                        latitude={newProjectForm.latitude}
+                        longitude={newProjectForm.longitude}
+                        onChange={handleMapLocationChange}
+                        kategori={newProjectForm.kategori}
+                        wilayahName={newProjectForm.nama_wilayah}
+                        desaName={newProjectForm.nama_desa}
+                      />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label htmlFor="latitude" className="block font-semibold text-slate-800 mb-1.5">
+                            Latitude
+                          </label>
+                          <input
+                            id="latitude"
+                            type="number"
+                            step="0.0001"
+                            required
+                            value={newProjectForm.latitude}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              handleMapLocationChange({ lat: val, lng: newProjectForm.longitude });
+                            }}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 tabular-nums outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="longitude" className="block font-semibold text-slate-800 mb-1.5">
+                            Longitude
+                          </label>
+                          <input
+                            id="longitude"
+                            type="number"
+                            step="0.0001"
+                            required
+                            value={newProjectForm.longitude}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              handleMapLocationChange({ lat: newProjectForm.latitude, lng: val });
+                            }}
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 tabular-nums outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <button
                           type="button"
                           onClick={() => {
@@ -2604,27 +2555,27 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               kode_proyek: newCode,
                             });
                           }}
-                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_desa'
-                            ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                            : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                          className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${newProjectForm.skala_proyek === 'skala_desa'
+                            ? 'bg-white border-[#0E3A5D] ring-1 ring-[#0E3A5D]'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
                             }`}
                         >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-xs text-[#184C78]">Skala Desa / Kelurahan</span>
-                            <div
-                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_desa'
-                                ? 'border-[#184C78] bg-[#184C78]'
-                                : 'border-slate-300'
-                                }`}
-                            >
-                              {newProjectForm.skala_proyek === 'skala_desa' && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                              )}
-                            </div>
+                          <div
+                            className={`mt-0.5 w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_desa'
+                              ? 'border-[#0E3A5D]'
+                              : 'border-slate-300'
+                              }`}
+                          >
+                            {newProjectForm.skala_proyek === 'skala_desa' && (
+                              <div className="w-2 h-2 rounded-full bg-[#0E3A5D]" />
+                            )}
                           </div>
-                          <p className="text-[10px] text-[#6C757D] leading-tight">
-                            Fokus pada satu desa/kelurahan spesifik (Format: KEC-DES-XXX)
-                          </p>
+                          <div>
+                            <div className="font-bold text-xs text-slate-900">Skala desa / kelurahan</div>
+                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                              Satu desa atau kelurahan (KEC-DES-XXX)
+                            </p>
+                          </div>
                         </button>
 
                         <button
@@ -2642,336 +2593,365 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                               kode_proyek: newCode,
                             });
                           }}
-                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${newProjectForm.skala_proyek === 'skala_kecamatan'
-                            ? 'bg-white border-[#184C78] shadow-xs ring-2 ring-[#184C78]/10'
-                            : 'bg-white/60 border-[#DCE0E6] hover:bg-white text-[#6C757D]'
+                          className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${newProjectForm.skala_proyek === 'skala_kecamatan'
+                            ? 'bg-white border-[#0E3A5D] ring-1 ring-[#0E3A5D]'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
                             }`}
                         >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-xs text-[#184C78]">Skala Kecamatan (Lintas Desa)</span>
-                            <div
-                              className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_kecamatan'
-                                ? 'border-[#184C78] bg-[#184C78]'
-                                : 'border-slate-300'
-                                }`}
-                            >
-                              {newProjectForm.skala_proyek === 'skala_kecamatan' && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                              )}
-                            </div>
+                          <div
+                            className={`mt-0.5 w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${newProjectForm.skala_proyek === 'skala_kecamatan'
+                              ? 'border-[#0E3A5D]'
+                              : 'border-slate-300'
+                              }`}
+                          >
+                            {newProjectForm.skala_proyek === 'skala_kecamatan' && (
+                              <div className="w-2 h-2 rounded-full bg-[#0E3A5D]" />
+                            )}
                           </div>
-                          <p className="text-[10px] text-[#6C757D] leading-tight">
-                            Infrastruktur koridor/lintas desa se-kecamatan (Format: KEC-XXX)
-                          </p>
+                          <div>
+                            <div className="font-bold text-xs text-slate-900">Skala kecamatan</div>
+                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                              Koridor lintas desa (KEC-XXX)
+                            </p>
+                          </div>
                         </button>
                       </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Pilihan Kecamatan */}
-                      <div>
-                        <label className="block font-semibold text-[#184C78] mb-1">
-                          Kecamatan
-                        </label>
-                        <select
-                          value={newProjectForm.nama_wilayah}
-                          onChange={(e) => {
-                            const selName = e.target.value;
-                            const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === selName);
-                            const newLat = matched ? matched.koordinatPusat[0] : newProjectForm.latitude;
-                            const newLng = matched ? matched.koordinatPusat[1] : newProjectForm.longitude;
-                            const newCode = newProjectForm.skala_proyek === 'skala_kecamatan'
-                              ? generateProjectSerialNumber(selName, undefined, 'skala_kecamatan', projectList)
-                              : generateProjectSerialNumber(selName, newProjectForm.nama_desa, 'skala_desa', projectList);
-                            setNewProjectForm({
-                              ...newProjectForm,
-                              nama_wilayah: selName,
-                              latitude: newLat,
-                              longitude: newLng,
-                              kode_proyek: newCode,
-                            });
-                          }}
-                          className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                        >
-                          {WILAYAH_DATA.kecamatanList.map((k) => (
-                            <option key={k.nama} value={k.nama}>
-                              {k.nama}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Pilihan Desa / Kelurahan */}
-                      <div>
-                        <label className="block font-semibold text-[#184C78] mb-1">
-                          Desa / Kelurahan
-                        </label>
-                        {newProjectForm.skala_proyek === 'skala_desa' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Kecamatan
+                          </label>
                           <select
-                            value={newProjectForm.desa_id || (desaOptions[0]?.id ?? '')}
-                            disabled={isLoadingDesa}
+                            value={newProjectForm.nama_wilayah}
                             onChange={(e) => {
-                              const selId = Number(e.target.value);
-                              const selDesa = desaOptions.find((d) => d.id === selId);
-                              const selName = selDesa ? selDesa.nama_wilayah : 'Kelurahan';
-
-                              // Cari titik koordinat spasial desa tersebut agar peta otomatis bergeser
-                              const desaCoords =
-                                findCoordinatesByDesa(selId, newProjectForm.nama_wilayah) ||
-                                findCoordinatesByDesa(selName, newProjectForm.nama_wilayah);
-
-                              const newLat = desaCoords ? desaCoords[0] : newProjectForm.latitude;
-                              const newLng = desaCoords ? desaCoords[1] : newProjectForm.longitude;
-
-                              const newCode = generateProjectSerialNumber(
-                                newProjectForm.nama_wilayah,
-                                selName,
-                                'skala_desa',
-                                projectList
-                              );
+                              const selName = e.target.value;
+                              const matched = WILAYAH_DATA.kecamatanList.find((k) => k.nama === selName);
+                              const newLat = matched ? matched.koordinatPusat[0] : newProjectForm.latitude;
+                              const newLng = matched ? matched.koordinatPusat[1] : newProjectForm.longitude;
+                              const newCode = newProjectForm.skala_proyek === 'skala_kecamatan'
+                                ? generateProjectSerialNumber(selName, undefined, 'skala_kecamatan', projectList)
+                                : generateProjectSerialNumber(selName, newProjectForm.nama_desa, 'skala_desa', projectList);
                               setNewProjectForm({
                                 ...newProjectForm,
-                                desa_id: selId,
-                                nama_desa: selName,
+                                nama_wilayah: selName,
                                 latitude: newLat,
                                 longitude: newLng,
                                 kode_proyek: newCode,
                               });
                             }}
-                            className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9] disabled:bg-slate-100"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
                           >
-                            {isLoadingDesa ? (
-                              <option value="">Memuat daftar desa...</option>
-                            ) : desaOptions.length > 0 ? (
-                              desaOptions.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  {d.nama_wilayah}
-                                </option>
-                              ))
-                            ) : (
-                              <option value="">Pusat Kecamatan / Ibu Kota</option>
-                            )}
+                            {WILAYAH_DATA.kecamatanList.map((k) => (
+                              <option key={k.nama} value={k.nama}>
+                                {k.nama}
+                              </option>
+                            ))}
                           </select>
-                        ) : (
-                          <div className="p-2.5 bg-slate-100 border border-[#DCE0E6] rounded-lg text-slate-500 italic text-xs flex items-center gap-1.5">
-                            <Layers className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>Cakupan Lintas Wilayah Kecamatan</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Box Kredensial Akses & Nomor Seri Proyek */}
-                  <div className="p-4 bg-gradient-to-br from-[#F5F9FD] to-[#EDF5FC] rounded-2xl border border-[#BDD7EE] space-y-3">
-                    <div className="flex items-center justify-between border-b border-[#D4E4F5] pb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-[#184C78] text-white rounded-lg shadow-xs">
-                          <Key className="w-3.5 h-3.5" />
                         </div>
+
                         <div>
-                          <h4 className="font-heading font-bold text-xs text-[#184C78]">
-                            Nomor Seri Registrasi &amp; Kunci Akses Khusus
-                          </h4>
-                          <p className="text-[10px] text-[#6C757D]">
-                            Kredensial resmi yang dibagikan pimpinan ke penanggung jawab proyek
-                          </p>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Desa / kelurahan
+                          </label>
+                          {newProjectForm.skala_proyek === 'skala_desa' ? (
+                            <select
+                              value={newProjectForm.desa_id || (desaOptions[0]?.id ?? '')}
+                              disabled={isLoadingDesa}
+                              onChange={(e) => {
+                                const selId = Number(e.target.value);
+                                const selDesa = desaOptions.find((d) => d.id === selId);
+                                const selName = selDesa ? selDesa.nama_wilayah : 'Kelurahan';
+                                const desaCoords =
+                                  findCoordinatesByDesa(selId, newProjectForm.nama_wilayah) ||
+                                  findCoordinatesByDesa(selName, newProjectForm.nama_wilayah);
+                                const newLat = desaCoords ? desaCoords[0] : newProjectForm.latitude;
+                                const newLng = desaCoords ? desaCoords[1] : newProjectForm.longitude;
+                                const newCode = generateProjectSerialNumber(
+                                  newProjectForm.nama_wilayah,
+                                  selName,
+                                  'skala_desa',
+                                  projectList
+                                );
+                                setNewProjectForm({
+                                  ...newProjectForm,
+                                  desa_id: selId,
+                                  nama_desa: selName,
+                                  latitude: newLat,
+                                  longitude: newLng,
+                                  kode_proyek: newCode,
+                                });
+                              }}
+                              className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D] disabled:bg-slate-100"
+                            >
+                              {isLoadingDesa ? (
+                                <option value="">Memuat daftar desa...</option>
+                              ) : desaOptions.length > 0 ? (
+                                desaOptions.map((d) => (
+                                  <option key={d.id} value={d.id}>
+                                    {d.nama_wilayah}
+                                  </option>
+                                ))
+                              ) : (
+                                <option value="">Pusat Kecamatan / Ibu Kota</option>
+                              )}
+                            </select>
+                          ) : (
+                            <div className="min-h-[42px] px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-500 text-xs flex items-center">
+                              Cakupan lintas wilayah kecamatan
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold bg-[#EBF4FB] text-[#184C78] px-2 py-0.5 rounded-full border border-[#BDD7EE]">
-                        Otomatisasi Sistem
-                      </span>
                     </div>
+                  </section>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Nomor Seri / Kode Proyek */}
+                  {/* SECTION 3: PENANGGUNG JAWAB */}
+                  <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900">Penanggung jawab</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Tampil di detail proyek pada peta publik sesuai data LPSE.
+                      </p>
+                    </div>
+                    <div className="space-y-3.5">
                       <div>
-                        <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
-                          <span>Kode Seri Proyek</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const refreshed = generateProjectSerialNumber(
-                                newProjectForm.nama_wilayah,
-                                newProjectForm.skala_proyek === 'skala_desa' ? newProjectForm.nama_desa : undefined,
-                                newProjectForm.skala_proyek,
-                                projectList
-                              );
-                              setNewProjectForm({ ...newProjectForm, kode_proyek: refreshed });
-                            }}
-                            className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                            title="Perbarui kode nomor seri secara otomatis"
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                            <span>Generate Ulang</span>
-                          </button>
+                        <label className="block font-semibold text-slate-800 mb-1.5">
+                          Dinas penanggung jawab <span className="text-red-600">*</span>
                         </label>
-                        <div className="relative">
+                        <select
+                          value={newProjectForm.dinas_id}
+                          onChange={(e) => {
+                            const selId = Number(e.target.value);
+                            const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
+                            setNewProjectForm({
+                              ...newProjectForm,
+                              dinas_id: selId,
+                              nama_dinas: selDinas ? selDinas.nama : newProjectForm.nama_dinas,
+                            });
+                          }}
+                          className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                        >
+                          {DAFTAR_DINAS_LAMONGAN.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.nama}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Pejabat Pembuat Komitmen (PPK)
+                          </label>
                           <input
                             type="text"
-                            required
-                            value={newProjectForm.kode_proyek}
+                            value={newProjectForm.pejabat_pembuat_komitmen}
                             onChange={(e) =>
-                              setNewProjectForm({ ...newProjectForm, kode_proyek: e.target.value.toUpperCase() })
+                              setNewProjectForm({ ...newProjectForm, pejabat_pembuat_komitmen: e.target.value })
                             }
-                            placeholder="Contoh: LMG-JTS-001"
-                            className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-[#184C78] bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-[#184C78] focus:ring-1 focus:ring-[#184C78]"
+                            placeholder="Contoh: Suyitno, S.T."
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
                           />
                         </div>
-                        <p className="text-[10px] text-[#6C757D] mt-1">
-                          Menyesuaikan kode kecamatan &amp; desa: {newProjectForm.kode_proyek || '-'}
-                        </p>
-                      </div>
 
-                      {/* Password / Kunci Akses Khusus */}
-                      <div>
-                        <label className="block font-semibold text-[#184C78] mb-1 flex items-center justify-between">
-                          <span>Password / Kunci Akses Khusus</span>
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Kontraktor pelaksana
+                          </label>
+                          <input
+                            type="text"
+                            value={newProjectForm.kontraktor_pelaksana}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, kontraktor_pelaksana: e.target.value })
+                            }
+                            placeholder="Contoh: CV Jaya Abadi"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Konsultan pengawas
+                          </label>
+                          <input
+                            type="text"
+                            value={newProjectForm.konsultan_pengawas}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, konsultan_pengawas: e.target.value })
+                            }
+                            placeholder="Contoh: CV Sinar Karya Konsultan"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Kepala mandor / site manager
+                          </label>
+                          <input
+                            type="text"
+                            value={newProjectForm.kepala_mandor}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, kepala_mandor: e.target.value })
+                            }
+                            placeholder="Contoh: H. Suwandi"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Nomor kontrak LPSE
+                          </label>
+                          <input
+                            type="text"
+                            value={newProjectForm.nomor_kontrak_lpse}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, nomor_kontrak_lpse: e.target.value })
+                            }
+                            placeholder="602/SPK-JLN/LAM-JLN-2026-003"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 font-mono text-xs placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Sumber pembiayaan
+                          </label>
+                          <input
+                            type="text"
+                            value={newProjectForm.sumber_dana}
+                            onChange={(e) =>
+                              setNewProjectForm({ ...newProjectForm, sumber_dana: e.target.value })
+                            }
+                            placeholder="APBD Kab. Lamongan"
+                            className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* SECTION 4: AKSES DAN PUBLIKASI */}
+                  <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900">Akses dan publikasi</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Kode dan kunci dibuat otomatis oleh sistem.
+                      </p>
+                    </div>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Kode seri proyek
+                          </label>
                           <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              required
+                              value={newProjectForm.kode_proyek}
+                              onChange={(e) =>
+                                setNewProjectForm({ ...newProjectForm, kode_proyek: e.target.value.toUpperCase() })
+                              }
+                              placeholder="LMG-JTS-001"
+                              className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 font-mono font-bold text-xs tracking-wider text-slate-900 bg-white border border-slate-200 rounded-xl outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const refreshed = generateProjectSerialNumber(
+                                  newProjectForm.nama_wilayah,
+                                  newProjectForm.skala_proyek === 'skala_desa' ? newProjectForm.nama_desa : undefined,
+                                  newProjectForm.skala_proyek,
+                                  projectList
+                                );
+                                setNewProjectForm({ ...newProjectForm, kode_proyek: refreshed });
+                              }}
+                              className="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                            >
+                              Buat ulang
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Mengikuti kode kecamatan dan desa
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Kunci akses khusus
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              required
+                              value={newProjectForm.kode_akses}
+                              onChange={(e) =>
+                                setNewProjectForm({ ...newProjectForm, kode_akses: e.target.value })
+                              }
+                              placeholder="PJ-44510"
+                              className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 font-mono font-bold text-xs tracking-wider text-slate-900 bg-white border border-slate-200 rounded-xl outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
+                            />
                             <button
                               type="button"
                               onClick={() => {
                                 const newPin = generateRandomAccessKey();
                                 setNewProjectForm({ ...newProjectForm, kode_akses: newPin });
                               }}
-                              className="text-[10.5px] text-[#2980B9] hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                              title="Buat PIN acak baru"
+                              className="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold whitespace-nowrap cursor-pointer"
                             >
-                              <RefreshCw className="w-3 h-3" />
-                              <span>Acak PIN</span>
+                              Acak
                             </button>
                             <button
                               type="button"
                               onClick={() => handleCopyText(newProjectForm.kode_akses, 'Kunci Akses Form')}
-                              className="text-[10.5px] text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer font-normal"
-                              title="Salin Kunci Akses"
+                              className="min-h-[42px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold whitespace-nowrap cursor-pointer"
                             >
-                              {copyFeedback === 'Kunci Akses Form' ? (
-                                <>
-                                  <CheckCheck className="w-3 h-3 text-emerald-600" />
-                                  <span className="text-emerald-700 font-bold">Disalin!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3" />
-                                  <span>Salin</span>
-                                </>
-                              )}
+                              {copyFeedback === 'Kunci Akses Form' ? 'Disalin!' : 'Salin'}
                             </button>
                           </div>
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            required
-                            value={newProjectForm.kode_akses}
-                            onChange={(e) =>
-                              setNewProjectForm({ ...newProjectForm, kode_akses: e.target.value })
-                            }
-                            placeholder="Contoh: PJ-17409"
-                            className="w-full p-2.5 font-mono font-bold text-sm tracking-wider text-emerald-800 bg-white border border-[#BDD7EE] rounded-lg outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-                          />
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Berikan hanya ke penanggung jawab proyek
+                          </p>
                         </div>
-                        <p className="text-[10px] text-[#6C757D] mt-1">
-                          Berikan password ini kepada mandor/kontraktor penanggung jawab
-                        </p>
                       </div>
-                    </div>
-                  </div>
 
-                  <div>
-                    <label htmlFor="deskripsi" className="block font-semibold text-[#184C78] mb-1">Uraian / Deskripsi Pekerjaan</label>
-                    <textarea
-                      id="deskripsi"
-                      rows={3}
-                      required
-                      placeholder="Jelaskan ruang lingkup pengerjaan konstruksi..."
-                      value={newProjectForm.deskripsi}
-                      onChange={(e) => setNewProjectForm({ ...newProjectForm, deskripsi: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Status Pekerjaan</label>
-                      <select
-                        value={newProjectForm.status}
-                        onChange={(e) => {
-                          const newStatus = e.target.value as any;
-                          setNewProjectForm({
-                            ...newProjectForm,
-                            status: newStatus,
-                            progres_persen: newStatus === 'rencana' ? 0 : newProjectForm.progres_persen,
-                          });
-                        }}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
-                      >
-                        <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
-                        <option value="berjalan">Sedang Berjalan</option>
-                        <option value="selesai">Selesai</option>
-                        <option value="ditangguhkan">Ditangguhkan</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Progres Awal (%)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={newProjectForm.progres_persen}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, progres_persen: Number(e.target.value) })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Toggle Publikasikan ke Publik */}
-                  <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl flex items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-[#184C78]" />
-                        <span className="font-semibold text-slate-800 text-xs">Publikasikan ke Publik</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${newProjectForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                          {newProjectForm.is_published ? 'Publik' : 'Draft Internal'}
-                        </span>
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-xs text-slate-900">Publikasikan ke publik</div>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Tampil di peta warga dan memicu notifikasi peringatan dini
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={newProjectForm.is_published}
+                          onChange={(e) => setNewProjectForm({ ...newProjectForm, is_published: e.target.checked })}
+                          className="w-4 h-4 accent-[#0E3A5D] rounded cursor-pointer shrink-0"
+                        />
                       </div>
-                      <p className="text-[10.5px] text-slate-500 leading-snug">
-                        {newProjectForm.is_published
-                          ? 'Proyek akan tampil di peta publik warga dan memicu sistem notifikasi early-warning.'
-                          : 'Proyek tersimpan sebagai draft rahasia internal dinas, tidak memicu notifikasi massal ke warga.'}
-                      </p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={newProjectForm.is_published}
-                        onChange={(e) => setNewProjectForm({ ...newProjectForm, is_published: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#184C78]"></div>
-                    </label>
-                  </div>
 
-                  {createProjError && (
-                    <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
-                      <p className="font-semibold">{createProjError}</p>
+                      {createProjError && (
+                        <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs">
+                          <p className="font-semibold">{createProjError}</p>
+                        </div>
+                      )}
                     </div>
-                  )}
-
+                  </section>
                 </div>
 
-                {/* Sticky Responsive Footer */}
-                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+                {/* Sticky Clean White Footer */}
+                <div className="px-6 sm:px-8 py-4 bg-white border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setIsNewProjectModalOpen(false);
                       setCreateProjError(null);
                     }}
-                    className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
+                    className="w-full sm:w-auto min-h-[42px] px-5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer text-center"
                     disabled={isSubmittingNewProj}
                   >
                     Batal
@@ -2979,10 +2959,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmittingNewProj}
-                    className="w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5"
+                    className="w-full sm:w-auto min-h-[42px] px-6 text-xs font-bold text-white bg-[#0E3A5D] hover:bg-[#0B2C47] rounded-xl transition-colors disabled:opacity-60 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{isSubmittingNewProj ? 'Menyimpan ke Database...' : 'Simpan & Publikasikan'}</span>
+                    {isSubmittingNewProj ? 'Menyimpan...' : 'Simpan & publikasikan'}
                   </button>
                 </div>
               </form>
@@ -5107,6 +5086,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
         )}
 
       {/* ── KONTEN UTAMA DASHBOARD ── */}
+      {!createModalOnly && (
       <div className="space-y-6">
         {/* ── TOP PENANGGUNG JAWAB PROYEK BANNER (hanya di Kelola Data Proyek & Tahapan & Linimasa) ── */}
         {!['dokumentasi', 'aduan', 'evaluasi'].includes(activeTab) && (
@@ -5177,6 +5157,8 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     <MiniMapOverview
                       projects={adminScopedProjects}
                       onOpenMapExplorer={onOpenMapExplorer}
+                      focusedProjectId={focusedMapProjectId}
+                      onResetFocus={() => setFocusedMapProjectId(null)}
                     />
                   )}
 
@@ -5185,6 +5167,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                     projects={adminScopedProjects}
                     reports={aduanList}
                     currentUser={currentUser}
+                    onSelectProject={(pid) => setFocusedMapProjectId(pid)}
                     unifiedCard={
                       currentUser.role === 'penanggung_jawab' && unlockedProject
                         ? (() => {
@@ -6598,6 +6581,7 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

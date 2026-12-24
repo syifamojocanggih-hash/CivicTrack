@@ -1,19 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getJakartaYear } from '../../utils/dateFormat';
 import {
-  Award,
   TrendingUp,
   AlertTriangle,
-  ShieldCheck,
-  DollarSign,
-  Download,
-  Printer,
   Sparkles,
   MapPin,
   Clock,
   Search,
   RefreshCw,
-  FolderKanban,
   Users,
   Bell,
   CheckCircle2,
@@ -43,6 +37,7 @@ interface PimpinanDashboardProps {
   activeSection?: string;
   onSelectSection?: (section: string) => void;
   onOpenMapExplorer?: () => void;
+  embedded?: boolean;
 }
 
 // Helper untuk format skor kinerja agar responsif & konsisten baik angka desimal maupun non-desimal
@@ -58,11 +53,16 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   activeSection,
   onSelectSection,
   onOpenMapExplorer,
+  embedded = false,
 }) => {
   const activeTab = (activeSection as any) || 'kinerja_dinas';
-  const isKinerjaGroup = ['kinerja_dinas', 'overview', 'lead_time', 'sebaran_wilayah', 'persetujuan'].includes(activeTab);
-  const isAiGroup = ['vision_monitoring', 'sentimen_ai', 'evaluasi'].includes(activeTab);
+  const isKinerjaGroup = !embedded && ['kinerja_dinas', 'overview', 'persetujuan'].includes(activeTab);
+  const isAiGroup = !embedded && ['vision_monitoring', 'sentimen_ai', 'evaluasi', 'lead_time'].includes(activeTab);
+  const isLaporanOnly = activeTab === 'laporan_eksekutif';
+  const showExecutiveHeader = !embedded && isKinerjaGroup;
   const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
+  const [laporanSearch, setLaporanSearch] = useState<string>('');
+  const [laporanStatusFilter, setLaporanStatusFilter] = useState<'semua' | 'terlambat' | 'berisiko' | 'sesuai'>('semua');
 
   // Live stats from API
   const [wilayahStats, setWilayahStats] = useState<WilayahStatItem[]>([]);
@@ -437,122 +437,191 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
   return (
     <div className="space-y-6 animate-hero-in">
-      {/* ── TOP EXECUTIVE BANNER ── */}
-      <div className="bg-gradient-to-r from-[#184C78] via-[#0f3252] to-[#1a6fa8] rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      {/* ── TOP EXECUTIVE BANNER (Hanya di Ringkasan & Kinerja) ── */}
+      {showExecutiveHeader && (
+      <div className="bg-[#0E3A5D] rounded-2xl px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
+        {/* Subtle curved line decoration on the right */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 420 180"
+          fill="none"
+          className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-15"
+        >
+          <path d="M90 -20 C 120 70, 210 120, 440 90" stroke="white" strokeWidth="1.5" />
+          <path d="M135 -20 C 165 80, 250 135, 440 118" stroke="white" strokeWidth="1.5" />
+          <path d="M180 -20 C 210 90, 290 150, 440 146" stroke="white" strokeWidth="1.5" />
+          <path d="M225 -20 C 255 100, 330 165, 440 174" stroke="white" strokeWidth="1.5" />
+        </svg>
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="max-w-2xl">
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
               {currentUser.nama}
             </h1>
-            <p className="text-white/80 text-xs sm:text-sm mt-1">
-              Bupati / Walikota / Kepala Bappeda: Pengawasan Makro &amp; Evaluasi Strategis Kebijakan Pembangunan
+            <p className="text-white/80 text-xs sm:text-sm mt-1.5 leading-relaxed">
+              Bupati / Walikota / Kepala Bappeda · Pengawasan makro dan evaluasi kebijakan pembangunan
             </p>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-white/70 mt-3 font-mono">
-              <span>Periode Tahun Anggaran {getJakartaYear()}</span>
-              <span>•</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-white/75 mt-4 tabular-nums">
               <span>
-                Cakupan: {wilayahStats.length > 0 ? `${wilayahStats.length} Kecamatan` : '27 Kecamatan'},{' '}
-                {ringkasanKabupaten ? `${ringkasanKabupaten.total_proyek} Proyek Fisik` : `${projects.length} Proyek Fisik`}
+                Tahun anggaran <strong className="text-white font-bold ml-1">{getJakartaYear()}</strong>
+              </span>
+              <span>
+                Kecamatan <strong className="text-white font-bold ml-1">{wilayahStats.length > 0 ? wilayahStats.length : 27}</strong>
+              </span>
+              <span>
+                Proyek fisik <strong className="text-white font-bold ml-1">{ringkasanKabupaten ? ringkasanKabupaten.total_proyek : projects.length}</strong>
               </span>
             </div>
           </div>
 
-          <div className="flex flex-row md:flex-col gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
-              onClick={() => onSelectSection?.('proyek')}
-              className="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-transform hover:scale-102 cursor-pointer"
-            >
-              <FolderKanban className="w-4 h-4" />
-              <span>Kelola &amp; Input Proyek</span>
-            </button>
-            <button
+              type="button"
               onClick={handleExportCSV}
-              className="px-4 py-2.5 bg-white text-[#184C78] font-bold text-xs rounded-xl shadow-xs hover:bg-slate-100 flex items-center justify-center gap-2 transition-transform hover:scale-102 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-white/5 hover:bg-white/15 border border-white/25 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-4 h-4" />
-              <span>Ekspor Data (CSV)</span>
+              Ekspor CSV
             </button>
             <button
+              type="button"
               onClick={handleExportPDF}
-              className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white font-semibold text-xs rounded-xl backdrop-blur-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-white/5 hover:bg-white/15 border border-white/25 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Printer className="w-4 h-4" />
-              <span>Cetak Laporan PDF</span>
+              Cetak PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('civictrack_open_new_project_modal'));
+              }}
+              className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 text-[#0E3A5D] font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Kelola &amp; input proyek
             </button>
           </div>
         </div>
-
-        {/* Decorative background shape */}
-        <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none -mr-16 -mb-16" />
       </div>
+      )}
 
       {/* ── SPATIAL MINIMAP OVERVIEW WIDGET (GIS PREVIEW) ── */}
-      {onOpenMapExplorer && (
+      {showExecutiveHeader && onOpenMapExplorer && (
         <MiniMapOverview
           projects={projects}
           onOpenMapExplorer={onOpenMapExplorer}
         />
       )}
 
-      {/* ── EXECUTIVE KPI METRICS ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs">
-          <div className="text-xs text-[#6C757D] font-semibold flex items-center justify-between">
-            <span>Total Pagu Daerah</span>
-            <DollarSign className="w-4 h-4 text-[#184C78]" />
-          </div>
-          <div className="text-2xl font-heading font-extrabold text-[#184C78] mt-1.5">
-            Rp {displayTotalPagu} M
-          </div>
-          <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1 flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Est. Serapan: Rp {displayRealisasi} M ({displayRealisasiPersen}%)</span>
-          </div>
-        </div>
+      {/* ── EXECUTIVE KPI METRICS (UNIFIED HORIZONTAL STRIP) ── */}
+      {showExecutiveHeader && (() => {
+        const toComma = (val: string | number) => String(val).replace('.', ',');
+        const serapanPct = Math.max(0, Math.min(100, Number(displayRealisasiPersen) || 0));
+        const ikmNum = Math.max(0, Math.min(5, Number(avgRatingDaerah) || 0));
+        const ikmPct = (ikmNum / 5) * 100;
+        const aduanNum = Math.max(0, Math.min(100, Number(penyelesaianAduanPersen) || 0));
+        const aduanDisplay = Number.isInteger(aduanNum)
+          ? String(aduanNum)
+          : aduanNum.toFixed(1).replace('.', ',');
+        const predikatLabel =
+          ikmNum >= 4.25
+            ? 'Predikat A, sangat baik'
+            : ikmNum >= 3.5
+              ? 'Predikat B, baik'
+              : ikmNum > 0
+                ? 'Predikat C, perlu peningkatan'
+                : 'Belum ada ulasan warga';
 
-        <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs">
-          <div className="text-xs text-[#6C757D] font-semibold flex items-center justify-between">
-            <span>Indeks Kepuasan (IKM)</span>
-            <Award className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5 flex items-baseline gap-1">
-            <span>{avgRatingDaerah}</span>
-            <span className="text-sm font-normal text-[#6C757D]">/ 5.0</span>
-          </div>
-          <div className="text-[11px] text-amber-600 font-semibold mt-1">
-            Predikat: ⭐ Sangat Baik (A)
-          </div>
-        </div>
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+            {/* 1. Total pagu daerah */}
+            <div className="p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-medium text-slate-600">Total pagu daerah</p>
+                <p className="font-heading text-2xl sm:text-[26px] font-extrabold text-[#0B1220] mt-1 tabular-nums leading-tight">
+                  Rp {toComma(displayTotalPagu)} M
+                </p>
+              </div>
+              <div className="mt-3 space-y-2">
+                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#0E3A5D]"
+                    style={{ width: `${serapanPct}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  Estimasi serapan Rp {toComma(displayRealisasi)} M ({toComma(displayRealisasiPersen)}%)
+                </p>
+              </div>
+            </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs">
-          <div className="text-xs text-[#6C757D] font-semibold flex items-center justify-between">
-            <span>Respon Aduan Warga</span>
-            <ShieldCheck className="w-4 h-4 text-[#1A9E6E]" />
-          </div>
-          <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
-            {penyelesaianAduanPersen}%
-          </div>
-          <div className="text-[11px] text-[#6C757D] font-medium mt-1">
-            {totalAduanSelesai} dari {totalAduanDaerah} aduan rampung
-          </div>
-        </div>
+            {/* 2. Indeks kepuasan (IKM) */}
+            <div className="p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-medium text-slate-600">Indeks kepuasan (IKM)</p>
+                <p className="font-heading text-2xl sm:text-[26px] font-extrabold text-[#0B1220] mt-1 tabular-nums leading-tight">
+                  {toComma(avgRatingDaerah)}{' '}
+                  <span className="text-sm font-medium text-slate-500">/ 5</span>
+                </p>
+              </div>
+              <div className="mt-3 space-y-2">
+                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#0E3A5D]"
+                    style={{ width: `${ikmPct}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500">{predikatLabel}</p>
+              </div>
+            </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#DCE0E6] shadow-xs">
-          <div className="text-xs text-[#6C757D] font-semibold flex items-center justify-between">
-            <span>Lead Time Peringatan</span>
-            <Clock className="w-4 h-4 text-[#2980B9]" />
-          </div>
-          <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-            {leadTimeData ? `${leadTimeData.avg_lead_time_hari} Hari` : `${Number(ringkasanKabupaten?.rata_rata_progres || 0).toFixed(0)}% Progres`}
-          </div>
-          <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1">
-            {leadTimeData ? 'Peringatan dini sebelum konstruksi' : 'Rata-rata progres fisik daerah'}
-          </div>
-        </div>
-      </div>
+            {/* 3. Respons aduan warga */}
+            <div className="p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-medium text-slate-600">Respons aduan warga</p>
+                <p className="font-heading text-2xl sm:text-[26px] font-extrabold text-[#0B1220] mt-1 tabular-nums leading-tight">
+                  {aduanDisplay}%
+                </p>
+              </div>
+              <div className="mt-3 space-y-2">
+                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#0D7A5F]"
+                    style={{ width: `${aduanNum}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  {totalAduanSelesai} dari {totalAduanDaerah} aduan selesai
+                </p>
+              </div>
+            </div>
 
-      {/* ── PROYEK YANG PERLU PERHATIAN (EWS GROUPED ROWS) ── */}
-      {(() => {
+            {/* 4. Lead time peringatan */}
+            <div className="p-5 sm:p-6 flex flex-col justify-between">
+              <div>
+                <p className="text-xs font-medium text-slate-600">Lead time peringatan</p>
+                <p className="font-heading text-2xl sm:text-[26px] font-extrabold text-[#0B1220] mt-1 tabular-nums leading-tight">
+                  {leadTimeData ? (
+                    <>
+                      {toComma(leadTimeData.avg_lead_time_hari)}{' '}
+                      <span className="text-sm font-medium text-slate-500">hari</span>
+                    </>
+                  ) : (
+                    <>
+                      {Number(ringkasanKabupaten?.rata_rata_progres || 0).toFixed(0)}%{' '}
+                      <span className="text-sm font-medium text-slate-500">progres</span>
+                    </>
+                  )}
+                </p>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-5">
+                {leadTimeData ? 'Peringatan dini sebelum konstruksi' : 'Rata-rata progres fisik daerah'}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── PROYEK YANG PERLU PERHATIAN (EWS GROUPED ROWS - Disembunyikan di Ringkasan & Kinerja dan Laporan Eksekutif) ── */}
+      {!embedded && !isKinerjaGroup && !isLaporanOnly && (() => {
         const formatIdPct = (n: number) =>
           Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
 
@@ -678,10 +747,10 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         return (
           <section aria-label="Proyek yang perlu perhatian" className="space-y-3">
             <div>
-              <h3 className="font-heading font-extrabold text-lg text-[#0B1220]">
+              <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
                 Proyek yang perlu perhatian
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
                 {alertsList.length} dari {projects.length} proyek, selisih jadwal terbesar di atas
               </p>
             </div>
@@ -713,13 +782,11 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── ACTIVE SECTION VIEW (DRIVEN BY SIDEBAR) ── */}
       {/* ── SECTION 1: MATRIKS KINERJA DINAS ── */}
-      {/* Sub-tab strip untuk Ringkasan & Kinerja (gabungan OPD, Lead Time, Sebaran Wilayah, Persetujuan) */}
+      {/* Sub-tab strip untuk Ringkasan & Kinerja (Matriks Kinerja OPD & Persetujuan) */}
       {isKinerjaGroup && onSelectSection && (
         <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
           {([
             { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD' },
-            { id: 'lead_time', label: 'Lead Time Advantage' },
-            { id: 'sebaran_wilayah', label: 'Sebaran Wilayah' },
             { id: 'persetujuan', label: 'Persetujuan', badge: pendingApprovalCount },
           ] as Array<{ id: string; label: string; badge?: number }>).map((tab) => {
             const isActive = activeTab === tab.id || (tab.id === 'kinerja_dinas' && activeTab === 'overview');
@@ -751,11 +818,12 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         </div>
       )}
 
-      {/* Sub-tab strip untuk Evaluasi & Vision AI (gabungan Vision AI, Sentimen, Cacat FHO) */}
+      {/* Sub-tab strip untuk Evaluasi & Vision AI (Vision AI, Lead Time Advantage, Sentimen, Cacat FHO) */}
       {isAiGroup && onSelectSection && (
         <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
           {([
             { id: 'vision_monitoring', label: 'Pemantauan Vision AI' },
+            { id: 'lead_time', label: 'Lead Time Advantage' },
             { id: 'sentimen_ai', label: 'Analisis aspirasi (AI)' },
             { id: 'evaluasi', label: 'Evaluasi cacat (FHO)' },
           ]).map((tab) => {
@@ -780,98 +848,102 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       )}
 
       {(activeTab === 'kinerja_dinas' || activeTab === 'overview' || !['lead_time', 'sebaran_wilayah', 'persetujuan', 'sentimen_ai', 'vision_monitoring', 'evaluasi', 'laporan_eksekutif'].includes(activeTab)) && (
-        <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-[#DCE0E6] flex items-center justify-between">
-            <div>
-              <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Tabel Komparasi Efektivitas {dinasList.length} Organisasi Perangkat Daerah (OPD)
+        <div className="space-y-5">
+          {/* White Header Card with subtle curved line decoration */}
+          <div className="bg-white border border-slate-200 rounded-2xl px-6 py-5 relative overflow-hidden">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 360 120"
+              fill="none"
+              className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-60"
+            >
+              <path d="M80 -20 C 110 50, 190 90, 380 65" stroke="#E2E8F0" strokeWidth="1.5" />
+              <path d="M125 -20 C 155 60, 230 105, 380 90" stroke="#E2E8F0" strokeWidth="1.5" />
+              <path d="M170 -20 C 200 70, 270 115, 380 112" stroke="#E2E8F0" strokeWidth="1.5" />
+            </svg>
+            <div className="relative z-10">
+              <h3 className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                Matriks kinerja OPD
               </h3>
-              <p className="text-xs text-[#6C757D]">
-                Evaluasi komprehensif serapan anggaran, kepatuhan jadwal, dan kepuasan masyarakat.
+              <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+                Serapan anggaran, kepatuhan jadwal, dan kepuasan masyarakat pada {dinasList.length} dinas
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[820px]">
-              <thead className="bg-[#F5F7FA] text-[#184C78] font-heading font-bold border-b border-[#DCE0E6]">
-                <tr>
-                  <th className="p-3.5 min-w-[200px]">Organisasi Perangkat Daerah</th>
-                  <th className="p-3.5 min-w-[150px]">Kepala Dinas</th>
-                  <th className="p-3.5 text-center whitespace-nowrap min-w-[130px]">Proyek (Total / Selesai)</th>
-                  <th className="p-3.5 min-w-[160px] w-48">Serapan Anggaran</th>
-                  <th className="p-3.5 text-center whitespace-nowrap min-w-[130px]">Penyelesaian Aduan</th>
-                  <th className="p-3.5 text-center whitespace-nowrap min-w-[95px]">Rating Warga</th>
-                  <th className="p-3.5 text-right whitespace-nowrap min-w-[125px]">Skor Kinerja</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DCE0E6]">
-                {dinasList.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="p-6 text-center text-sm text-[#6C757D]">
-                      Belum ada data proyek OPD di database untuk ditampilkan pada Matriks Kinerja.
-                    </td>
+          {/* Clean OPD Table Card */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[760px]">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                    <th className="py-3 pl-6 pr-3 font-medium">Dinas</th>
+                    <th className="py-3 px-3 font-medium whitespace-nowrap">Proyek</th>
+                    <th className="py-3 px-3 font-medium min-w-[180px]">Serapan anggaran</th>
+                    <th className="py-3 px-3 font-medium whitespace-nowrap">Aduan selesai</th>
+                    <th className="py-3 px-3 font-medium whitespace-nowrap">Rating warga</th>
+                    <th className="py-3 pl-3 pr-6 font-medium text-right whitespace-nowrap">Skor / 100</th>
                   </tr>
-                ) : dinasList.map((dinas) => {
-                  const serapanPersen = dinas.total_anggaran > 0 ? ((dinas.realisasi_anggaran / dinas.total_anggaran) * 100).toFixed(0) : '0';
-                  const aduanPersen = dinas.aduan_total > 0 ? ((dinas.aduan_selesai / dinas.aduan_total) * 100).toFixed(0) : '100';
-
-                  return (
-                    <tr key={dinas.id} className="hover:bg-[#F5F7FA]/80 transition-colors">
-                      <td className="p-3.5">
-                        <div className="font-bold text-[#212529]">{dinas.nama_dinas}</div>
-                        <span className="text-[10px] font-bold text-[#184C78] bg-[#EBF4FB] px-1.5 py-0.5 rounded">
-                          {dinas.kode}
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-[#495057]">
-                        {dinas.kepala_dinas}
-                      </td>
-                      <td className="p-3.5 text-center font-semibold text-[#212529] whitespace-nowrap">
-                        {dinas.total_proyek} / <span className="text-[#1A9E6E]">{dinas.proyek_selesai} Selesai</span>
-                        {dinas.proyek_terlambat > 0 && (
-                          <span className="text-[#E74C3C] block text-[10px]">({dinas.proyek_terlambat} Terlambat)</span>
-                        )}
-                      </td>
-                      <td className="p-3.5 w-48">
-                        <div className="flex justify-between text-[11px] font-semibold text-[#184C78] mb-1">
-                          <span>Rp {(dinas.realisasi_anggaran / 1000000000).toFixed(1)}M</span>
-                          <span className="font-bold">{serapanPersen}%</span>
-                        </div>
-                        <div className="w-full bg-[#DCE0E6] h-2 rounded-full overflow-hidden">
-                          <div
-                            className="bg-[#184C78] h-full rounded-full"
-                            style={{ width: `${serapanPersen}%` }}
-                          />
-                        </div>
-                      </td>
-                      <td className="p-3.5 text-center font-bold text-[#184C78] whitespace-nowrap">
-                        <span className="text-[#1A9E6E]">{dinas.aduan_selesai}</span> / {dinas.aduan_total} ({aduanPersen}%)
-                      </td>
-                      <td className="p-3.5 text-center font-bold text-amber-500 whitespace-nowrap">
-                        ⭐ {dinas.rata_rata_rating.toFixed(2)}
-                      </td>
-                      <td className="p-3.5 text-right whitespace-nowrap min-w-[125px]">
-                        <div className="flex items-center justify-end">
-                          <span
-                            className={`inline-flex items-center justify-center whitespace-nowrap px-2.5 sm:px-3 py-1 rounded-full text-xs font-extrabold tracking-tight tabular-nums shadow-2xs border transition-all ${
-                              dinas.skor_kinerja >= 95
-                                ? 'bg-[#E6F7F1] text-[#1A9E6E] border-[#B7EBD8]'
-                                : dinas.skor_kinerja >= 90
-                                ? 'bg-[#EBF4FB] text-[#184C78] border-[#c5def2]'
-                                : 'bg-[#FEF3E7] text-[#E67E22] border-[#FBD8B3]'
-                            }`}
-                          >
-                            <span className="font-black text-xs sm:text-[13px]">{formatSkorKinerja(dinas.skor_kinerja)}</span>
-                            <span className="text-[10px] sm:text-[11px] font-semibold opacity-70 ml-1">/ 100</span>
-                          </span>
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dinasList.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-sm text-slate-500">
+                        Belum ada data proyek OPD di database untuk ditampilkan pada Matriks Kinerja.
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ) : dinasList.map((dinas) => {
+                    const serapanPersenNum = dinas.total_anggaran > 0
+                      ? Math.round((dinas.realisasi_anggaran / dinas.total_anggaran) * 100)
+                      : 0;
+                    const serapanM = (dinas.realisasi_anggaran / 1_000_000_000)
+                      .toFixed(1)
+                      .replace('.', ',');
+                    const cleanDinasName = (dinas.nama_dinas || '')
+                      .replace(/\s*Kabupaten\s+Lamongan\s*/gi, '')
+                      .trim();
+                    const skorStr = formatSkorKinerja(dinas.skor_kinerja).replace('.', ',');
+                    const skorColor = dinas.skor_kinerja >= 80 ? 'text-[#0E3A5D]' : 'text-[#9A5B13]';
+
+                    return (
+                      <tr key={dinas.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-4 pl-6 pr-3 font-bold text-xs sm:text-[13px] text-slate-900 max-w-[300px] leading-snug">
+                          {cleanDinasName}
+                        </td>
+                        <td className="py-4 px-3 text-slate-600 whitespace-nowrap tabular-nums">
+                          {dinas.total_proyek} · {dinas.proyek_selesai} selesai
+                        </td>
+                        <td className="py-4 px-3 w-52">
+                          <div className="flex justify-between text-[11px] mb-1.5 tabular-nums">
+                            <span className="text-slate-600">Rp {serapanM} M</span>
+                            <span className="font-bold text-slate-900">{serapanPersenNum}%</span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className="bg-[#0E3A5D] h-full rounded-full"
+                              style={{ width: `${Math.max(0, Math.min(100, serapanPersenNum))}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="py-4 px-3 text-slate-700 whitespace-nowrap tabular-nums">
+                          {dinas.aduan_total > 0
+                            ? `${dinas.aduan_selesai} dari ${dinas.aduan_total}`
+                            : 'Belum ada'}
+                        </td>
+                        <td className="py-4 px-3 text-slate-700 whitespace-nowrap tabular-nums">
+                          {dinas.rata_rata_rating > 0
+                            ? dinas.rata_rata_rating.toFixed(2).replace('.', ',')
+                            : 'Belum ada'}
+                        </td>
+                        <td className={`py-4 pl-3 pr-6 text-right font-heading text-lg font-extrabold whitespace-nowrap tabular-nums ${skorColor}`}>
+                          {skorStr}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <DelayMonitoringPanel
@@ -884,7 +956,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── TAB CONTENT: LEAD TIME ADVANTAGE & PERINGATAN DINI (FASE 4) ── */}
       {activeTab === 'lead_time' && (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-5 animate-fade-in">
+          <div>
+            <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+              Lead time advantage
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Peringatan dini keterlambatan dan keunggulan transparansi hulu proyek daerah
+            </p>
+          </div>
           {/* Executive Header Banner */}
           <div className="bg-gradient-to-r from-[#184C78] via-[#1E5D94] to-[#2980B9] text-white p-6 rounded-2xl shadow-md relative overflow-hidden">
             <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
@@ -1205,7 +1285,15 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* ── TAB CONTENT 2: SEBARAN WILAYAH & REKAPITULASI AGREGAT ── */}
       {activeTab === 'sebaran_wilayah' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+              Sebaran wilayah
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+              Distribusi proyek fisik dan status pengerjaan di {wilayahStats.length || 27} kecamatan Kabupaten Lamongan
+            </p>
+          </div>
           {/* Top Aggregate Visual Chart & Breakdown */}
           <div className="bg-white p-6 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE0E6] pb-4">
@@ -1525,89 +1613,295 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         <VisionMonitoring />
       )}
 
-      {/* ── TAB CONTENT 4: PUSAT LAPORAN EKSEKUTIF ── */}
-      {activeTab === 'laporan_eksekutif' && (
-        <div className="bg-white rounded-2xl border border-[#DCE0E6] p-6 shadow-xs space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-heading font-bold text-base text-[#184C78]">
-                Pusat Unduh Dokumen &amp; Laporan Berkala Pimpinan
-              </h3>
-              <p className="text-xs text-[#6C757D] mt-0.5">
-                Dokumen resmi siap cetak untuk bahan Rapat Koordinasi Pimpinan Daerah (Rakorpim).
-              </p>
+      {/* ── TAB CONTENT 4: PUSAT LAPORAN EKSEKUTIF PER PROYEK ── */}
+      {activeTab === 'laporan_eksekutif' && (() => {
+        const getStatusKey = (p: ProyekItem): 'terlambat' | 'berisiko' | 'sesuai' => {
+          if (p.status_keterlambatan === 'terlambat') return 'terlambat';
+          if (p.status_keterlambatan === 'berisiko') return 'berisiko';
+          return 'sesuai';
+        };
+
+        const filteredLaporanProjects = projects.filter((p) => {
+          if (laporanStatusFilter !== 'semua' && getStatusKey(p) !== laporanStatusFilter) {
+            return false;
+          }
+          if (!laporanSearch.trim()) return true;
+          const q = laporanSearch.toLowerCase();
+          return (
+            (p.nama_proyek || '').toLowerCase().includes(q) ||
+            (p.nama_dinas || '').toLowerCase().includes(q) ||
+            (p.nama_wilayah || '').toLowerCase().includes(q) ||
+            (p.kode_proyek || '').toLowerCase().includes(q)
+          );
+        });
+
+        const fmtDateShort = (iso?: string | null) => {
+          if (!iso) return '-';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return iso;
+          return d.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+        };
+
+        const shortenOpd = (raw?: string | null) =>
+          (raw || 'OPD')
+            .replace(/\s*Kabupaten\s+Lamongan\s*/gi, '')
+            .replace(/Dinas Pekerjaan Umum Bina Marga/gi, 'Dinas PU Bina Marga')
+            .trim();
+
+        const fmtRp = (n?: number | null) => {
+          const v = Number(n || 0);
+          if (v >= 1_000_000_000) return `Rp ${(v / 1_000_000_000).toFixed(2).replace('.', ',')} M`;
+          if (v >= 1_000_000) return `Rp ${(v / 1_000_000).toFixed(1).replace('.', ',')} Jt`;
+          return `Rp ${v.toLocaleString('id-ID')}`;
+        };
+
+        const downloadProjectCsv = (p: ProyekItem) => {
+          const headers = ['Kode', 'Nama Proyek', 'OPD', 'Wilayah', 'Status', 'Progres (%)', 'Anggaran (Rp)', 'Mulai', 'Target Selesai'];
+          const row = [
+            p.kode_proyek || `PRJ-${p.id}`,
+            `"${(p.nama_proyek || '').replace(/"/g, '""')}"`,
+            `"${(p.nama_dinas || '').replace(/"/g, '""')}"`,
+            `"${(p.nama_wilayah || '').replace(/"/g, '""')}"`,
+            p.status,
+            p.progres_persen ?? 0,
+            p.anggaran ?? 0,
+            p.tanggal_mulai || '',
+            p.estimasi_selesai || '',
+          ];
+          const csv = `${headers.join(',')}\n${row.join(',')}`;
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Laporan_${(p.kode_proyek || `PRJ-${p.id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        const printProjectReport = (p: ProyekItem) => {
+          const win = window.open('', '_blank', 'width=860,height=680');
+          if (!win) return;
+          win.document.write(`<!doctype html><html><head><title>Laporan Proyek - ${p.nama_proyek}</title>
+            <style>body{font-family:Arial,sans-serif;padding:32px;color:#0f172a}h1{font-size:20px;margin:0 0 4px}
+            .meta{color:#475569;font-size:12px;margin-bottom:20px}table{width:100%;border-collapse:collapse;font-size:13px}
+            td{padding:10px 12px;border:1px solid #e2e8f0}td.k{background:#f8fafc;font-weight:bold;width:36%}</style></head>
+            <body><h1>${p.nama_proyek}</h1><div class="meta">Laporan Eksekutif CivicTrack Kabupaten Lamongan · ${new Date().toLocaleDateString('id-ID')}</div>
+            <table>
+              <tr><td class="k">Kode Proyek</td><td>${p.kode_proyek || `PRJ-${p.id}`}</td></tr>
+              <tr><td class="k">Dinas / OPD</td><td>${p.nama_dinas || '-'}</td></tr>
+              <tr><td class="k">Wilayah Kecamatan</td><td>${p.nama_wilayah || '-'}</td></tr>
+              <tr><td class="k">Status</td><td>${p.status}</td></tr>
+              <tr><td class="k">Progres Fisik</td><td>${p.progres_persen ?? 0}%</td></tr>
+              <tr><td class="k">Pagu Anggaran</td><td>${fmtRp(p.anggaran)}</td></tr>
+              <tr><td class="k">Tanggal Mulai</td><td>${p.tanggal_mulai || '-'}</td></tr>
+              <tr><td class="k">Target Selesai</td><td>${p.estimasi_selesai || '-'}</td></tr>
+              <tr><td class="k">Deskripsi</td><td>${p.deskripsi || '-'}</td></tr>
+            </table>
+            <script>window.onload=()=>window.print();</script></body></html>`);
+          win.document.close();
+        };
+
+        return (
+          <div className="space-y-5">
+            {/* Solid Navy Header Banner */}
+            <div className="bg-[#0E3A5D] rounded-2xl px-6 py-5 sm:px-8 sm:py-6 text-white relative overflow-hidden">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 420 140"
+                fill="none"
+                className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-15"
+              >
+                <path d="M90 -20 C 120 60, 210 100, 440 72" stroke="white" strokeWidth="1.5" />
+                <path d="M135 -20 C 165 70, 250 115, 440 98" stroke="white" strokeWidth="1.5" />
+                <path d="M180 -20 C 210 80, 290 130, 440 124" stroke="white" strokeWidth="1.5" />
+              </svg>
+
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-heading text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
+                    Laporan eksekutif
+                  </h3>
+                  <p className="text-white/80 text-xs sm:text-sm mt-1 tabular-nums">
+                    {projects.length} proyek siap diunduh dan dicetak per proyek
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleExportCSV}
+                    className="min-h-[44px] px-4 rounded-xl bg-white/5 hover:bg-white/15 border border-white/25 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Semua CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportPDF}
+                    className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-slate-100 text-[#0E3A5D] text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Cetak semua PDF
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* White Tabbed Table Card */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              {/* Top filter tabs + search bar */}
+              <div className="px-4 sm:px-6 pt-2 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1 overflow-x-auto">
+                  {(
+                    [
+                      { id: 'semua', label: 'Semua' },
+                      { id: 'terlambat', label: 'Terlambat' },
+                      { id: 'berisiko', label: 'Berisiko' },
+                      { id: 'sesuai', label: 'Sesuai jadwal' },
+                    ] as const
+                  ).map((tab) => {
+                    const isActive = laporanStatusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setLaporanStatusFilter(tab.id)}
+                        className={`min-h-[44px] px-3.5 text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-[#0E3A5D] text-[#0E3A5D]'
+                            : 'border-transparent text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pb-2 sm:pb-0 sm:py-2 w-full sm:w-64">
+                  <input
+                    type="text"
+                    value={laporanSearch}
+                    onChange={(e) => setLaporanSearch(e.target.value)}
+                    placeholder="Cari nama proyek, OPD, wilayah"
+                    className="w-full min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0E3A5D]"
+                  />
+                </div>
+              </div>
+
+              {filteredLaporanProjects.length === 0 ? (
+                <div className="p-10 text-center text-sm text-slate-500">
+                  Tidak ada proyek yang cocok dengan filter atau pencarian Anda.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[820px]">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                        <th className="py-3 pl-6 pr-3 font-medium">Proyek</th>
+                        <th className="py-3 px-3 font-medium">Status</th>
+                        <th className="py-3 px-3 font-medium">Realisasi fisik</th>
+                        <th className="py-3 px-3 font-medium text-right">Pagu</th>
+                        <th className="py-3 px-3 font-medium">Target selesai</th>
+                        <th className="py-3 pl-3 pr-6 font-medium text-right">Unduh</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredLaporanProjects.map((proj) => {
+                        const pct = Math.max(0, Math.min(100, Number(proj.progres_persen) || 0));
+                        const isLate = proj.status_keterlambatan === 'terlambat';
+                        const isRisk = proj.status_keterlambatan === 'berisiko';
+                        const isDone = proj.status === 'selesai' || pct >= 100;
+                        const statusText = isDone
+                          ? 'Selesai'
+                          : isLate
+                            ? 'Terlambat'
+                            : isRisk
+                              ? 'Berisiko'
+                              : 'Sesuai jadwal';
+                        const statusCls = isDone
+                          ? 'text-[#0D7A5F]'
+                          : isLate
+                            ? 'text-[#B91C1C]'
+                            : isRisk
+                              ? 'text-[#92400E]'
+                              : 'text-[#0E3A5D]';
+                        const barCls = isDone
+                          ? 'bg-[#0D7A5F]'
+                          : isLate
+                            ? 'bg-[#B91C1C]'
+                            : isRisk
+                              ? 'bg-[#9A5B13]'
+                              : 'bg-[#0E3A5D]';
+
+                        return (
+                          <tr key={`lap-${proj.id}`} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3.5 pl-6 pr-3 max-w-[340px]">
+                              <div className="font-bold text-xs sm:text-[13px] text-slate-900 leading-snug">
+                                {proj.nama_proyek}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                {proj.kode_proyek || `PRJ-LMG-${String(proj.id).padStart(3, '0')}`} · {shortenOpd(proj.nama_dinas)}
+                              </div>
+                            </td>
+                            <td className={`py-3.5 px-3 font-semibold whitespace-nowrap ${statusCls}`}>
+                              {statusText}
+                            </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              <div className="flex items-center gap-3 min-w-[150px]">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${barCls}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="font-bold text-slate-900 tabular-nums w-9 text-right">
+                                  {pct}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3 text-right font-medium text-slate-800 whitespace-nowrap tabular-nums">
+                              {fmtRp(proj.anggaran)}
+                            </td>
+                            <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap tabular-nums">
+                              {fmtDateShort(proj.estimasi_selesai)}
+                            </td>
+                            <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => downloadProjectCsv(proj)}
+                                  className="min-h-[36px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+                                >
+                                  CSV
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => printProjectReport(proj)}
+                                  className="min-h-[36px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+                                >
+                                  PDF
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="px-6 py-3 border-t border-slate-100 text-center text-[11px] text-slate-400 tabular-nums">
+                Menampilkan {filteredLaporanProjects.length} dari {projects.length} proyek
+              </div>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-5 bg-[#F5F7FA] rounded-2xl border border-[#DCE0E6] space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-[#EBF4FB] text-[#184C78] flex items-center justify-center font-bold">
-                PDF
-              </div>
-              <h4 className="font-bold text-sm text-[#212529]">Ringkasan Eksekutif Triwulan I</h4>
-              <p className="text-xs text-[#6C757D]">
-                Laporan komprehensif serapan anggaran, KPI 5 dinas, serta analisis risiko proyek.
-              </p>
-              <button
-                onClick={handleExportPDF}
-                className="w-full py-2 bg-[#184C78] hover:bg-[#0f3252] text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Cetak Ringkasan (PDF)</span>
-              </button>
-            </div>
-
-            <div className="p-5 bg-[#F5F7FA] rounded-2xl border border-[#DCE0E6] space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-[#E6F7F1] text-[#1A9E6E] flex items-center justify-center font-bold">
-                CSV
-              </div>
-              <h4 className="font-bold text-sm text-[#212529]">Dataset Kinerja OPD (Spreadsheet)</h4>
-              <p className="text-xs text-[#6C757D]">
-                Matriks mentah nilai kinerja seluruh dinas untuk olah data internal Bappeda.
-              </p>
-              <button
-                onClick={handleExportCSV}
-                className="w-full py-2 bg-[#1A9E6E] hover:bg-[#147d57] text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Dataset (CSV)</span>
-              </button>
-            </div>
-
-            <div className="p-5 bg-[#F5F7FA] rounded-2xl border border-[#DCE0E6] space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FEF3E7] text-[#E67E22] flex items-center justify-center font-bold">
-                JSON
-              </div>
-              <h4 className="font-bold text-sm text-[#212529]">Ekspor Data Spasial GeoJSON</h4>
-              <p className="text-xs text-[#6C757D]">
-                Layer titik koordinat seluruh proyek pembangunan untuk integrasi GIS daerah.
-              </p>
-              <button
-                onClick={() => {
-                  const geojson = {
-                    type: 'FeatureCollection',
-                    features: projects.map((p) => ({
-                      type: 'Feature',
-                      geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-                      properties: { name: p.nama_proyek, anggaran: p.anggaran, status: p.status },
-                    })),
-                  };
-                  const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `CivicTrack_GeoJSON_${new Date().toISOString().split('T')[0]}.json`;
-                  a.click();
-                }}
-                className="w-full py-2 bg-[#E67E22] hover:bg-[#cf6d17] text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Spasial GeoJSON</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

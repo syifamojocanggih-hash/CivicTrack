@@ -59,6 +59,14 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
     return getDefaultSection(currentUser.role);
   });
 
+  const [showPimpinanCreateModal, setShowPimpinanCreateModal] = useState(false);
+
+  useEffect(() => {
+    const handleOpen = () => setShowPimpinanCreateModal(true);
+    window.addEventListener('civictrack_open_new_project_modal', handleOpen);
+    return () => window.removeEventListener('civictrack_open_new_project_modal', handleOpen);
+  }, []);
+
   useEffect(() => {
     try {
       sessionStorage.setItem('civictrack_active_nav_section', activeNavSection);
@@ -67,6 +75,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
 
   // Reset section only when role actually switches (keep persisted section across reload)
   const prevRoleRef = useRef<UserRole>(currentUser.role);
+
   useEffect(() => {
     if (prevRoleRef.current === currentUser.role) return;
     prevRoleRef.current = currentUser.role;
@@ -189,26 +198,54 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
 
             {/* Role 2: Aparatur Pemerintah & Pimpinan Instansi (Monitoring Eksekutif & Manajemen Proyek) */}
             {(currentUser.role === 'aparatur_pemerintah' || currentUser.role === 'pimpinan_instansi') && (
-              ['proyek', 'linimasa', 'dokumentasi', 'aduan', 'evaluasi'].includes(activeNavSection) ? (
-                <AdminDinasDashboard
-                  currentUser={currentUser}
-                  projects={projects}
-                  onOpenProjectDetail={onOpenProjectDetail}
-                  activeSection={activeNavSection}
-                  onSelectSection={(sec) => setActiveNavSection(sec)}
-                  onOpenMapExplorer={onOpenMapExplorer}
-                  onProjectCreated={onProjectCreated}
-                  onProjectUpdated={onProjectUpdated}
-                />
+              ['proyek', 'linimasa', 'dokumentasi', 'aduan'].includes(activeNavSection) ? (
+                <div className="space-y-8">
+                  <AdminDinasDashboard
+                    currentUser={currentUser}
+                    projects={projects}
+                    onOpenProjectDetail={onOpenProjectDetail}
+                    activeSection={activeNavSection}
+                    onSelectSection={(sec) => setActiveNavSection(sec)}
+                    onOpenMapExplorer={onOpenMapExplorer}
+                    onProjectCreated={onProjectCreated}
+                    onProjectUpdated={onProjectUpdated}
+                  />
+                  {activeNavSection === 'aduan' && (
+                    <PimpinanDashboard
+                      embedded
+                      currentUser={currentUser}
+                      projects={projects}
+                      onOpenProjectDetail={onOpenProjectDetail}
+                      activeSection="sebaran_wilayah"
+                      onSelectSection={(sec) => setActiveNavSection(sec)}
+                    />
+                  )}
+                </div>
               ) : (
-                <PimpinanDashboard
-                  currentUser={currentUser}
-                  projects={projects}
-                  onOpenProjectDetail={onOpenProjectDetail}
-                  activeSection={activeNavSection}
-                  onSelectSection={(sec) => setActiveNavSection(sec)}
-                  onOpenMapExplorer={onOpenMapExplorer}
-                />
+                <>
+                  <PimpinanDashboard
+                    currentUser={currentUser}
+                    projects={projects}
+                    onOpenProjectDetail={onOpenProjectDetail}
+                    activeSection={activeNavSection}
+                    onSelectSection={(sec) => setActiveNavSection(sec)}
+                    onOpenMapExplorer={onOpenMapExplorer}
+                  />
+                  {showPimpinanCreateModal && (
+                    <AdminDinasDashboard
+                      createModalOnly
+                      onCloseCreateModal={() => setShowPimpinanCreateModal(false)}
+                      currentUser={currentUser}
+                      projects={projects}
+                      onOpenProjectDetail={onOpenProjectDetail}
+                      activeSection="proyek"
+                      onSelectSection={(sec) => setActiveNavSection(sec)}
+                      onOpenMapExplorer={onOpenMapExplorer}
+                      onProjectCreated={onProjectCreated}
+                      onProjectUpdated={onProjectUpdated}
+                    />
+                  )}
+                </>
               )
             )}
 

@@ -112,12 +112,12 @@ describe('AdminDinasDashboard Form Validation', () => {
     // Verify Interactive Location Picker Map is present in modal and placed above Skala & Cakupan
     expect(screen.getByText(/Pilih Titik Lokasi Langsung di Peta/i)).toBeInTheDocument();
     expect(screen.getByText(/Klik pada peta atau geser pin/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sinkronisasi Otomatis dari Titik Peta/i)).toBeInTheDocument();
+    expect(screen.getByText(/Wilayah terisi otomatis dari titik di peta/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nama Proyek/i), 'Proyek Test Valid');
     await user.selectOptions(screen.getByLabelText(/Kategori Sektor/i), 'jalan');
     await user.type(screen.getByLabelText(/Pagu Anggaran/i), '500000000');
-    await user.type(screen.getByLabelText(/Deskripsi Pekerjaan/i), 'Deskripsi proyek jalan yang sangat panjang dan valid minimal sepuluh karakter');
+    await user.type(screen.getByLabelText(/Uraian pekerjaan/i), 'Deskripsi proyek jalan yang sangat panjang dan valid minimal sepuluh karakter');
 
     await user.clear(screen.getByLabelText(/Latitude/i));
     await user.type(screen.getByLabelText(/Latitude/i), '-7.1197');

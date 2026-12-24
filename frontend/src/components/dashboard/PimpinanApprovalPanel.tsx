@@ -132,48 +132,36 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header & Filter */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-[#0F2A47]">
-            Persetujuan Perubahan APBD &amp; Revisi Jadwal
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-            Tinjau pengajuan Admin Dinas sebelum perubahan ditayangkan ke publik. Penolakan wajib beralasan minimal 10 karakter.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
-            {(
-              [
-                { id: 'menunggu', label: 'Menunggu' },
-                { id: 'disetujui', label: 'Disetujui' },
-                { id: 'ditolak', label: 'Ditolak' },
-                { id: '', label: 'Semua' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id || 'all'}
-                type="button"
-                onClick={() => setStatusFilter(opt.id)}
-                className={`px-3 min-h-[44px] text-xs font-semibold transition-colors ${
-                  statusFilter === opt.id
-                    ? 'bg-[#1A4B76] text-white'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+    <div className="space-y-4">
+      {/* White Header Card with subtle curved line decoration */}
+      <div className="bg-white border border-slate-200 rounded-2xl px-6 py-5 relative overflow-hidden">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 360 120"
+          fill="none"
+          className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-60"
+        >
+          <path d="M80 -20 C 110 50, 190 90, 380 65" stroke="#E2E8F0" strokeWidth="1.5" />
+          <path d="M125 -20 C 155 60, 230 105, 380 90" stroke="#E2E8F0" strokeWidth="1.5" />
+          <path d="M170 -20 C 200 70, 270 115, 380 112" stroke="#E2E8F0" strokeWidth="1.5" />
+        </svg>
+
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+              Persetujuan perubahan APBD dan revisi jadwal
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Tinjau pengajuan Admin Dinas sebelum ditayangkan ke publik. Penolakan wajib beralasan minimal 10 karakter.
+            </p>
           </div>
           <button
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 shrink-0 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Muat ulang
           </button>
         </div>
@@ -204,31 +192,70 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
         </div>
       )}
 
-      {loading ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
-          Memuat daftar pengajuan...
+      {/* Single White Container with Underline Tabs + 2-Column Split */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        {/* Underline filter tabs */}
+        <div className="px-4 sm:px-6 border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
+          {(
+            [
+              { id: 'menunggu', label: 'Menunggu' },
+              { id: 'disetujui', label: 'Disetujui' },
+              { id: 'ditolak', label: 'Ditolak' },
+              { id: '', label: 'Semua' },
+            ] as const
+          ).map((opt) => {
+            const isActive = statusFilter === opt.id;
+            return (
+              <button
+                key={opt.id || 'all'}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setStatusFilter(opt.id)}
+                className={`px-3.5 min-h-[46px] text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#0E3A5D] text-[#0E3A5D]'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          {/* B: Pengajuan Perubahan APBD */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Banknote className="w-5 h-5 text-[#1A4B76]" />
-              <h3 className="text-sm sm:text-base font-bold text-[#0F2A47]">
-                Perubahan APBD ({apbdList.length})
-              </h3>
-            </div>
 
-            {apbdList.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs sm:text-sm text-slate-500">
-                Tidak ada pengajuan perubahan APBD pada filter ini.
+        {loading ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            Memuat daftar pengajuan...
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+            {/* B: Pengajuan Perubahan APBD */}
+            <section className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Perubahan APBD
+                </h3>
+                <span className="text-xs text-slate-400 tabular-nums">
+                  {apbdList.length} pengajuan
+                </span>
               </div>
-            ) : (
-              apbdList.map((item) => (
-                <article
-                  key={`apbd-${item.id}`}
-                  className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
-                >
+
+              {apbdList.length === 0 ? (
+                <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-[#0E3A5D]">
+                    <Banknote className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    Tidak ada pengajuan perubahan APBD pada filter ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {apbdList.map((item) => (
+                    <article
+                      key={`apbd-${item.id}`}
+                      className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+                    >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-bold text-[#0F2A47]">
@@ -347,29 +374,38 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
                     </div>
                   )}
                 </article>
-              ))
-            )}
-          </section>
+                  ))}
+                </div>
+              )}
+            </section>
 
-          {/* A: Pengajuan Eskalasi & Revisi Jadwal */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#1A4B76]" />
-              <h3 className="text-sm sm:text-base font-bold text-[#0F2A47]">
-                Revisi Jadwal &amp; Eskalasi ({revisiList.length})
-              </h3>
-            </div>
-
-            {revisiList.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs sm:text-sm text-slate-500">
-                Tidak ada pengajuan revisi jadwal pada filter ini.
+            {/* A: Pengajuan Eskalasi & Revisi Jadwal */}
+            <section className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Revisi jadwal dan eskalasi
+                </h3>
+                <span className="text-xs text-slate-400 tabular-nums">
+                  {revisiList.length} pengajuan
+                </span>
               </div>
-            ) : (
-              revisiList.map((item) => (
-                <article
-                  key={`rev-${item.id}`}
-                  className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
-                >
+
+              {revisiList.length === 0 ? (
+                <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-[#0E3A5D]">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    Tidak ada pengajuan revisi jadwal pada filter ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {revisiList.map((item) => (
+                    <article
+                      key={`rev-${item.id}`}
+                      className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+                    >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-bold text-[#0F2A47]">
@@ -463,12 +499,14 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
                       </button>
                     </div>
                   )}
-                </article>
-              ))
-            )}
-          </section>
-        </div>
-      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
 
       {/* Decision Modal */}
       {activeDecision && (

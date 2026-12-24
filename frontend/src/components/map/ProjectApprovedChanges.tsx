@@ -38,8 +38,12 @@ export const ProjectApprovedChanges: React.FC<ProjectApprovedChangesProps> = ({ 
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiService.getRevisiJadwalPublic(projectId),
-      apiService.getApbdPublicHistory(projectId),
+      typeof apiService.getRevisiJadwalPublic === 'function'
+        ? apiService.getRevisiJadwalPublic(projectId)
+        : Promise.resolve([]),
+      typeof apiService.getApbdPublicHistory === 'function'
+        ? apiService.getApbdPublicHistory(projectId)
+        : Promise.resolve([]),
     ]).then(([r, a]) => {
       if (!active) return;
       setRevisi(r);

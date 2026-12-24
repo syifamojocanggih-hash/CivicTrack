@@ -38,6 +38,7 @@ interface DelayMonitoringPanelProps {
   currentUser?: UserProfile | null;
   onRefresh?: () => void;
   onProjectUpdated?: (updated: ProyekItem) => void;
+  onSelectProject?: (projectId: number) => void;
   unifiedCard?: {
     kodeProyek: string;
     statusLabel: string;
@@ -60,6 +61,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
   currentUser,
   onRefresh,
   onProjectUpdated,
+  onSelectProject,
   unifiedCard,
 }) => {
   const [keterlambatanStats, setKeterlambatanStats] = useState<KeterlambatanStatsData | null>(null);
@@ -602,6 +604,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
                           type="button"
                           onClick={() => {
                             setSelectedDinasProjectId(p.id);
+                            onSelectProject?.(p.id);
                             setRaporProjectId(p.id);
                             setEscProjectId(p.id);
                             setSchedProjectId(p.id);

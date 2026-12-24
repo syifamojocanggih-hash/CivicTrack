@@ -98,20 +98,19 @@ describe('PimpinanDashboard', () => {
     );
 
     // Verify table header
-    expect(await screen.findByText('Skor Kinerja')).toBeInTheDocument();
+    expect(await screen.findByText('Skor / 100')).toBeInTheDocument();
 
-    // Verify decimal scores (e.g. 91.8, 96.2, 88.5, 93.4)
-    expect(await screen.findByText('91.8')).toBeInTheDocument();
-    expect(screen.getByText('96.2')).toBeInTheDocument();
-    expect(screen.getByText('88.5')).toBeInTheDocument();
-    expect(screen.getByText('93.4')).toBeInTheDocument();
+    // Verify decimal scores (e.g. 91,8, 96,2, 88,5, 93,4)
+    expect(await screen.findByText('91,8')).toBeInTheDocument();
+    expect(screen.getByText('96,2')).toBeInTheDocument();
+    expect(screen.getByText('88,5')).toBeInTheDocument();
+    expect(screen.getByText('93,4')).toBeInTheDocument();
 
     // Verify non-decimal / integer score (e.g. 95)
     expect(screen.getByText('95')).toBeInTheDocument();
 
-    // Verify max score scale suffix
-    const maxScoreBadges = screen.getAllByText('/ 100');
-    expect(maxScoreBadges.length).toBe(5);
+    // Verify max score scale moved to clean table column header
+    expect(screen.getByText('Skor / 100')).toBeInTheDocument();
   });
 
   it('renders honest empty state when database has 0 projects and never leaks MOCK_DINAS_KINERJA', async () => {
@@ -281,13 +280,13 @@ describe('PimpinanDashboard', () => {
       />
     );
 
-    // Live OPD rows + Dynamic Early Warning from suspended project (appears in both grouped attention row and OPD table)
-    expect((await screen.findAllByText(/Dinas PU Bina Marga Dinamis/i)).length).toBeGreaterThanOrEqual(2);
+    // Live OPD rows on Ringkasan & Kinerja (Proyek yang perlu perhatian intentionally hidden here)
+    expect(await screen.findByText(/Dinas PU Bina Marga Dinamis/i)).toBeInTheDocument();
     expect(screen.getByText('Dinas Lingkungan Hidup Dinamis')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Rehabilitasi Jembatan Dinamis/i })).toBeInTheDocument();
-    expect(screen.getByText('Tabel Komparasi Efektivitas 2 Organisasi Perangkat Daerah (OPD)')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Proyek yang perlu perhatian/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Serapan anggaran, kepatuhan jadwal, dan kepuasan masyarakat pada 2 dinas/i)).toBeInTheDocument();
 
-    // Dynamic AI Sentiment counts (3 total samples: 2 positive [1 review>=4 + 1 report selesai], 1 negative [1 report menunggu])
+    // Dynamic AI Sentiment counts + Proyek yang perlu perhatian visible on Evaluasi & Vision AI group
     rerender(
       <PimpinanDashboard
         currentUser={{ id: 1, role: 'aparatur_pemerintah', nama: 'Aparatur', email: 'a@lamongan.go.id' }}
@@ -295,6 +294,7 @@ describe('PimpinanDashboard', () => {
         activeSection="sentimen_ai"
       />
     );
+    expect(await screen.findByRole('heading', { name: /Rehabilitasi Jembatan Dinamis/i })).toBeInTheDocument();
     expect(await screen.findByText(/Sampel: 3 Ulasan & Aduan Warga/i)).toBeInTheDocument();
     expect(screen.getByText('66.7%')).toBeInTheDocument();
     expect(screen.getByText('33.3%')).toBeInTheDocument();
