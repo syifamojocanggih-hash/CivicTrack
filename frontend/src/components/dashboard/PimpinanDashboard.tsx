@@ -1,16 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getJakartaYear } from '../../utils/dateFormat';
 import {
-  TrendingUp,
-  AlertTriangle,
-  Sparkles,
-  MapPin,
-  Clock,
-  Search,
-  RefreshCw,
-  Users,
-  Bell,
   CheckCircle2,
+  X,
+  ChevronDown,
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -75,6 +68,92 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
   const [isLoadingStats, setIsLoadingStats] = useState<boolean>(true);
   const [searchKecamatan, setSearchKecamatan] = useState<string>('');
   const [filterHanyaAdaProyek, setFilterHanyaAdaProyek] = useState<boolean>(false);
+
+  // State modal "Kirim teguran ke PJ" dari panel Proyek yang perlu perhatian
+  const [teguranTarget, setTeguranTarget] = useState<{
+    proyekId: number;
+    title: string;
+    dinas: string;
+    tone: 'late' | 'risk';
+    aktual: number | null;
+    rencana: number | null;
+    selisih: number | null;
+  } | null>(null);
+  const [teguranJenis, setTeguranJenis] = useState<'teguran_tertulis' | 'teguran_lisan' | 'lainnya'>('teguran_tertulis');
+  const [teguranTenggat, setTeguranTenggat] = useState<string>('');
+  const [teguranCatatan, setTeguranCatatan] = useState<string>('');
+  const [isSubmittingTeguran, setIsSubmittingTeguran] = useState<boolean>(false);
+  const [teguranError, setTeguranError] = useState<string | null>(null);
+  const [teguranSentIds, setTeguranSentIds] = useState<number[]>([]);
+  const [teguranToast, setTeguranToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const openTeguranModal = (row: any, tone: 'late' | 'risk', proyekId: number) => {
+    const defaultDate = new Date();
+    defaultDate.setDate(defaultDate.getDate() + 7);
+    const isoDate = defaultDate.toISOString().split('T')[0];
+    const isLateTone = tone === 'late';
+    const gapText =
+      row.aktual !== null && row.rencana !== null && row.selisih !== null
+        ? ` (aktual ${String(row.aktual).replace('.', ',')}% vs rencana ${String(row.rencana).replace('.', ',')}%, selisih -${String(row.selisih).replace('.', ',')}%)`
+        : '';
+    setTeguranTarget({
+      proyekId,
+      title: row.cleanTitle,
+      dinas: row.shortDinas || 'OPD Penanggung Jawab',
+      tone,
+      aktual: row.aktual,
+      rencana: row.rencana,
+      selisih: row.selisih,
+    });
+    setTeguranJenis(isLateTone ? 'teguran_tertulis' : 'teguran_lisan');
+    setTeguranTenggat(isoDate);
+    setTeguranCatatan(
+      isLateTone
+        ? `Mohon segera lakukan audit jadwal lapangan dan percepatan pelaksanaan pada proyek "${row.cleanTitle}"${gapText}. Sampaikan rencana tindak lanjut paling lambat sesuai tenggat.`
+        : `Mohon tingkatkan pengawasan mingguan pada proyek "${row.cleanTitle}"${gapText} agar selisih progres tidak semakin melebar.`
+    );
+    setTeguranError(null);
+  };
+
+  const closeTeguranModal = () => {
+    if (isSubmittingTeguran) return;
+    setTeguranTarget(null);
+    setTeguranError(null);
+  };
+
+  const handleSubmitTeguran = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teguranTarget) return;
+    const trimmed = teguranCatatan.trim();
+    if (trimmed.length < 5) {
+      setTeguranError('Catatan teguran minimal 5 karakter.');
+      return;
+    }
+    setIsSubmittingTeguran(true);
+    setTeguranError(null);
+    try {
+      await apiService.createEscalation(teguranTarget.proyekId, {
+        jenis: teguranJenis,
+        catatan: trimmed,
+        tenggat_respon: teguranTenggat || null,
+      });
+      setTeguranSentIds((prev) =>
+        prev.includes(teguranTarget.proyekId) ? prev : [...prev, teguranTarget.proyekId]
+      );
+      setTeguranToast({
+        type: 'success',
+        text: `Teguran untuk "${teguranTarget.title}" berhasil dikirim ke PJ.`,
+      });
+      setTeguranTarget(null);
+      window.setTimeout(() => {
+        setTeguranToast((curr) => (curr?.type === 'success' ? null : curr));
+      }, 3500);
+    } catch (err: any) {
+      setTeguranError(err?.message || 'Gagal mengirim teguran ke PJ.');
+    } finally {
+      setIsSubmittingTeguran(false);
+    }
+  };
 
   // Fetch real statistics & feedback feeds from backend
   const fetchLiveStats = () => {
@@ -664,6 +743,21 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         const lateRows = parsedRows.filter((r: any) => r.level === 'critical').sort(sortByGapDesc);
         const riskRows = parsedRows.filter((r: any) => r.level !== 'critical').sort(sortByGapDesc);
 
+        const resolveAlertProjectId = (row: any): number | null => {
+          const rawId = String(row.id ?? '');
+          const projMatch = rawId.match(/^proj-(\d+)$/);
+          if (projMatch) return Number(projMatch[1]);
+          const evalMatch = rawId.match(/^eval-(\d+)$/);
+          if (evalMatch) {
+            const ev = liveEvaluations.find((e) => e.id === Number(evalMatch[1]));
+            if (ev?.proyek_id) return ev.proyek_id;
+          }
+          const byTitle = projects.find(
+            (p) => p.nama_proyek.trim().toLowerCase() === String(row.cleanTitle || '').trim().toLowerCase()
+          );
+          return byTitle ? byTitle.id : null;
+        };
+
         const renderGroup = (
           rows: any[],
           tone: 'late' | 'risk',
@@ -672,70 +766,95 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         ) => {
           if (rows.length === 0) return null;
           const isLateTone = tone === 'late';
+          const headerTextColor = isLateTone ? 'text-[#991B1B]' : 'text-[#8A5311]';
+          const gapColor = isLateTone ? 'text-[#8B231E]' : 'text-[#8A5311]';
+          const gapBarColor = isLateTone ? 'bg-[#9E2A25]' : 'bg-[#9A5B13]';
           return (
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div
-                className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
-                  isLateTone
-                    ? 'bg-[#FEF2F2] text-[#B91C1C] border-b border-[#FEE2E2]'
-                    : 'bg-[#FFFBEB] text-[#92400E] border-b border-[#FEF3C7]'
-                }`}
-              >
-                <span className="font-bold">
-                  {heading} ({rows.length})
+              <div className="px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className={`font-bold ${headerTextColor}`}>
+                  {rows.length} {heading.toLowerCase()}
                 </span>
-                <span className="text-slate-600">
-                  <strong className="text-slate-800">Tindakan:</strong> {actionText}
+                <span className="text-slate-500">
+                  {actionText}
                 </span>
               </div>
               <div className="divide-y divide-slate-100">
                 {rows.map((row: any) => {
                   const hasBar = row.aktual !== null && row.rencana !== null;
-                  const barColor = isLateTone ? 'bg-[#B91C1C]' : 'bg-[#9A5B13]';
-                  const gapColor = isLateTone ? 'text-[#991B1B]' : 'text-[#92400E]';
+                  const aktualClamped = hasBar ? Math.max(0, Math.min(100, row.aktual)) : 0;
+                  const rencanaClamped = hasBar ? Math.max(aktualClamped, Math.min(100, row.rencana)) : 0;
+                  const gapBarWidth = hasBar ? Math.max(0, rencanaClamped - aktualClamped) : 0;
+                  const proyekId = resolveAlertProjectId(row);
+                  const alreadySent = proyekId !== null && teguranSentIds.includes(proyekId);
                   return (
                     <div
                       key={row.id}
-                      className="px-4 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_88px] gap-3 items-center"
+                      className="px-5 py-4 grid grid-cols-1 md:grid-cols-[88px_minmax(0,1.4fr)_minmax(0,1fr)_172px] gap-3.5 md:gap-5 items-center"
                     >
+                      {/* Gap percentage on the left */}
+                      <div className={`font-heading text-xl sm:text-[22px] font-extrabold tabular-nums leading-none ${gapColor}`}>
+                        {row.selisih !== null ? `-${formatIdPct(row.selisih)}%` : `${row.skor_urgensi}/5`}
+                      </div>
+
+                      {/* Project title & OPD */}
                       <div className="min-w-0">
                         <h4 className="text-sm font-bold text-slate-900 leading-snug break-words">
                           {row.cleanTitle}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {row.shortDinas} · urgensi {row.skor_urgensi}/5
+                          {row.shortDinas}, urgensi {row.skor_urgensi}/5
                         </p>
                       </div>
 
+                      {/* Dual-segment progress bar (navy actual + colored gap) */}
                       {hasBar ? (
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                            <span className="text-slate-600">
-                              Aktual <strong className="text-slate-900">{formatIdPct(row.aktual)}%</strong>
-                            </span>
-                            <span className="text-slate-500">
-                              Rencana <strong className="text-slate-700">{formatIdPct(row.rencana)}%</strong>
-                            </span>
-                          </div>
-                          <div className="relative h-2 rounded-full bg-slate-100 overflow-visible">
+                        <div className="min-w-0">
+                          <div className="h-2 rounded-full bg-slate-100 flex overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${barColor}`}
-                              style={{ width: `${Math.max(0, Math.min(100, row.aktual))}%` }}
+                              className="h-full bg-[#0F2A42]"
+                              style={{ width: `${aktualClamped}%` }}
                             />
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-0.5 w-[2px] h-3 rounded-full bg-slate-800"
-                              style={{ left: `${Math.max(0, Math.min(100, row.rencana))}%` }}
-                            />
+                            {gapBarWidth > 0 && (
+                              <div
+                                className={`h-full ${gapBarColor}`}
+                                style={{ width: `${gapBarWidth}%` }}
+                              />
+                            )}
                           </div>
+                          <p className="text-[11px] text-slate-500 mt-1.5 tabular-nums">
+                            Aktual <strong className="text-slate-900">{formatIdPct(row.aktual)}%</strong> dari rencana{' '}
+                            <strong className="text-slate-700">{formatIdPct(row.rencana)}%</strong>
+                          </p>
                         </div>
                       ) : (
                         <p className="text-xs text-slate-600 leading-relaxed">{row.deskripsi}</p>
                       )}
 
-                      <div className={`text-left md:text-right font-heading text-lg font-extrabold tabular-nums ${gapColor}`}>
-                        {row.selisih !== null ? `-${formatIdPct(row.selisih)}%` : `Skor ${row.skor_urgensi}/5`}
-                      </div>
+                      {/* Action button */}
+                      {proyekId !== null && (
+                        <div className="flex md:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => openTeguranModal(row, tone, proyekId)}
+                            className={`min-h-[40px] w-full md:w-[168px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                              alreadySent
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                : isLateTone
+                                  ? 'bg-[#9E2A25] hover:bg-[#82221E] text-white border border-transparent'
+                                  : 'bg-white hover:bg-amber-50 text-[#8A5311] border border-[#C7A06E]'
+                            }`}
+                          >
+                            {alreadySent
+                              ? isLateTone
+                                ? 'Teguran terkirim'
+                                : 'Pengawasan dijadwalkan'
+                              : isLateTone
+                                ? 'Kirim teguran'
+                                : 'Jadwalkan pengawasan'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -745,13 +864,13 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         };
 
         return (
-          <section aria-label="Proyek yang perlu perhatian" className="space-y-3">
+          <section aria-label="Proyek yang perlu perhatian" className="space-y-3.5">
             <div>
               <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
                 Proyek yang perlu perhatian
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
-                {alertsList.length} dari {projects.length} proyek, selisih jadwal terbesar di atas
+                {alertsList.length} dari {projects.length} proyek. Bagian bar berwarna adalah selisih dari rencana.
               </p>
             </div>
 
@@ -761,18 +880,18 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 <span>Seluruh proyek berjalan sesuai rencana tanpa peringatan keterlambatan atau evaluasi kritis.</span>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {renderGroup(
                   lateRows,
                   'late',
                   'Terlambat',
-                  'terbitkan teguran ke kontraktor dan audit jadwal lapangan'
+                  'Terbitkan teguran dan audit jadwal lapangan'
                 )}
                 {renderGroup(
                   riskRows,
                   'risk',
                   'Berisiko',
-                  'tingkatkan pengawasan mingguan'
+                  'Tingkatkan pengawasan mingguan'
                 )}
               </div>
             )}
@@ -784,7 +903,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
       {/* ── SECTION 1: MATRIKS KINERJA DINAS ── */}
       {/* Sub-tab strip untuk Ringkasan & Kinerja (Matriks Kinerja OPD & Persetujuan) */}
       {isKinerjaGroup && onSelectSection && (
-        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
+        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto overflow-y-hidden">
           {([
             { id: 'kinerja_dinas', label: 'Matriks Kinerja OPD' },
             { id: 'persetujuan', label: 'Persetujuan', badge: pendingApprovalCount },
@@ -796,7 +915,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelectSection(tab.id)}
-                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                   isActive
                     ? 'border-[#0D3050] text-[#0D3050]'
                     : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -820,11 +939,11 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
 
       {/* Sub-tab strip untuk Evaluasi & Vision AI (Vision AI, Lead Time Advantage, Sentimen, Cacat FHO) */}
       {isAiGroup && onSelectSection && (
-        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto">
+        <div className="border-b border-slate-200 flex flex-wrap gap-1 overflow-x-auto overflow-y-hidden">
           {([
             { id: 'vision_monitoring', label: 'Pemantauan Vision AI' },
-            { id: 'lead_time', label: 'Lead Time Advantage' },
-            { id: 'sentimen_ai', label: 'Analisis aspirasi (AI)' },
+            { id: 'lead_time', label: 'Lead time' },
+            { id: 'sentimen_ai', label: 'Analisis aspirasi' },
             { id: 'evaluasi', label: 'Evaluasi cacat (FHO)' },
           ]).map((tab) => {
             const isActive = activeTab === tab.id;
@@ -834,7 +953,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelectSection(tab.id)}
-                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'border-[#0D3050] text-[#0D3050]'
                     : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -954,608 +1073,529 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
         </div>
       )}
 
-      {/* ── TAB CONTENT: LEAD TIME ADVANTAGE & PERINGATAN DINI (FASE 4) ── */}
-      {activeTab === 'lead_time' && (
-        <div className="space-y-5 animate-fade-in">
-          <div>
-            <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
-              Lead time advantage
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Peringatan dini keterlambatan dan keunggulan transparansi hulu proyek daerah
-            </p>
-          </div>
-          {/* Executive Header Banner */}
-          <div className="bg-gradient-to-r from-[#184C78] via-[#1E5D94] to-[#2980B9] text-white p-6 rounded-2xl shadow-md relative overflow-hidden">
-            <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* ── TAB CONTENT: LEAD TIME PERINGATAN DINI ── */}
+      {activeTab === 'lead_time' && (() => {
+        const avgLeadTime = leadTimeData?.avg_lead_time_hari ?? 0;
+        const isBelowTarget = avgLeadTime < 14;
+        const formatSignedDays = (val: number) => {
+          const absFormatted = Math.abs(val).toFixed(1).replace('.', ',');
+          if (val < 0) return `−${absFormatted} hari`;
+          if (val > 0) return `${absFormatted} hari`;
+          return `0,0 hari`;
+        };
+        const formatDeviationDays = (val: number) => {
+          const absFormatted = Math.abs(val).toFixed(1).replace('.', ',');
+          if (val > 0) return `+${absFormatted} hari`;
+          if (val < 0) return `−${absFormatted} hari`;
+          return `0,0 hari`;
+        };
+        const deviasiHari = leadTimeData?.tingkat_akurasi_jadwal_hari ?? 0;
+        const deviasiLabel = leadTimeData?.akurasi_status
+          ? `${leadTimeData.akurasi_status.split('(')[0].trim()}, dibanding target SiRUP`
+          : deviasiHari > 14
+            ? 'Tinggi, dibanding target SiRUP'
+            : deviasiHari > 3
+              ? 'Moderat, dibanding target SiRUP'
+              : 'Optimal, dibanding target SiRUP';
+        const trendRows = leadTimeData?.tren_lead_time_per_bulan || [];
+        const topProjects = leadTimeData?.warga_terjangkau_per_proyek || [];
+
+        return (
+          <div className="space-y-4 animate-fade-in">
+            {/* Header Row */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-white border border-white/30 px-3 py-1 rounded-full flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Transparansi Hulu SiRUP &amp; LPSE Lamongan</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-400/30 px-2.5 py-1 rounded-full">
-                    Sistem GIS Peringatan Dini
-                  </span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold font-heading text-white">
-                  Executive Dashboard: Lead Time Advantage
-                </h2>
-                <p className="text-xs sm:text-sm text-cyan-100/90 mt-1 max-w-2xl leading-relaxed">
-                  Platform transparansi yang memberi tahu warga rencana penutupan jalan jauh lebih awal dibanding Google Maps, memanfaatkan data kontrak pengadaan hulu Pemkab Lamongan.
+                <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                  Lead time peringatan dini
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Seberapa awal warga tahu rencana pekerjaan jalan
                 </p>
               </div>
-
               <button
                 type="button"
                 onClick={fetchLiveStats}
-                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer self-start md:self-auto shrink-0"
+                disabled={isLoadingStats}
+                className="min-h-[40px] px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 rounded-lg border border-slate-300 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStats ? 'animate-spin' : ''}`} />
-                <span>Sinkronisasi Data</span>
+                {isLoadingStats ? 'Menyinkronkan...' : 'Sinkronkan data'}
               </button>
             </div>
-          </div>
 
-          {/* 4 Kartu Metrik Utama */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Metrik 1: Rata-rata Lead Time */}
-            <div className="bg-white p-5 rounded-2xl border-2 border-indigo-200 shadow-sm relative overflow-hidden">
-              <div className="text-xs text-[#6C757D] font-bold uppercase tracking-wide flex items-center justify-between">
-                <span>Rata-rata Lead Time</span>
-                <Clock className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-heading font-black text-indigo-900 mt-2">
-                {leadTimeData?.label_hari_peringatan_dini || '18 Hari Peringatan Dini'}
-              </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5 leading-relaxed">
-                Rata-rata warga tahu rencana proyek <strong className="text-indigo-800">{leadTimeData?.avg_lead_time_hari || 18.4} hari</strong> sebelum alat berat mulai mobilisasi ke lapangan.
-              </p>
-            </div>
-
-            {/* Metrik 2: Warga Terjangkau Notifikasi */}
-            <div className="bg-white p-5 rounded-2xl border-2 border-emerald-200 shadow-sm relative overflow-hidden">
-              <div className="text-xs text-[#6C757D] font-bold uppercase tracking-wide flex items-center justify-between">
-                <span>Warga Terjangkau Notifikasi</span>
-                <Users className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-heading font-black text-emerald-900 mt-2">
-                {(leadTimeData?.total_unique_warga_terjangkau || 0).toLocaleString('id-ID')}{' '}
-                <span className="text-sm font-bold text-emerald-700">Warga</span>
-              </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5 leading-relaxed">
-                Total akun warga unik yang telah menerima pesan pengalihan jalur via Web Push &amp; In-App.
-              </p>
-            </div>
-
-            {/* Metrik 3: Tingkat Akurasi Jadwal Dinas */}
-            <div className="bg-white p-5 rounded-2xl border-2 border-amber-200 shadow-sm relative overflow-hidden">
-              <div className="text-xs text-[#6C757D] font-bold uppercase tracking-wide flex items-center justify-between">
-                <span>Akurasi Jadwal Dinas</span>
-                <CheckCircle2 className="w-4 h-4 text-amber-600" />
-              </div>
-              <div className="text-lg sm:text-xl font-heading font-extrabold text-amber-900 mt-2">
-                {leadTimeData?.akurasi_status || 'Optimal (Deviasi 1.2 hari)'}
-              </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5 leading-relaxed">
-                Rata-rata selisih tanggal mulai fisik lapangan vs target kontrak SiRUP: <strong className="text-amber-800">{leadTimeData?.tingkat_akurasi_jadwal_hari || 0} hari</strong>.
-              </p>
-            </div>
-
-            {/* Metrik 4: Notifikasi Rute Overlap Prioritas Tinggi */}
-            <div className="bg-white p-5 rounded-2xl border-2 border-rose-200 shadow-sm relative overflow-hidden">
-              <div className="text-xs text-[#6C757D] font-bold uppercase tracking-wide flex items-center justify-between">
-                <span>Prioritas Tinggi (Overlap)</span>
-                <AlertTriangle className="w-4 h-4 text-rose-600" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-heading font-black text-rose-900 mt-2">
-                {(leadTimeData?.breakdown_priority?.tinggi || 0).toLocaleString('id-ID')}{' '}
-                <span className="text-sm font-bold text-rose-700">Peringatan</span>
-              </div>
-              <p className="text-[11px] text-[#6C757D] mt-1.5 leading-relaxed">
-                Notifikasi rute harian komuter yang beririsan langsung (&le; 100m) dengan zona pekerjaan jalan.
-              </p>
-            </div>
-          </div>
-
-          {/* Chart Tren Lead Time per Bulan & Breakdown Metrik */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Visual Bar Chart: Tren Rata-rata Lead Time per Bulan */}
-            <div className="lg:col-span-2 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-[#DCE0E6] pb-3">
-                <div>
-                  <h3 className="font-heading font-bold text-sm sm:text-base text-[#184C78] flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-[#2980B9]" />
-                    <span>Tren Rata-rata Lead Time Peringatan Dini per Bulan</span>
-                  </h3>
-                  <p className="text-xs text-[#6C757D] mt-0.5">
-                    Evaluasi kesiapan dinas dalam mempublikasikan rencana proyek sebelum tanggal mulai fisik.
-                  </p>
+            {/* Dark Navy Highlight Banner */}
+            <div className="bg-[#0F2A42] text-white rounded-2xl px-6 py-6 sm:px-8 sm:py-7 grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+              <div>
+                <div className="text-[11px] font-medium text-white/70">
+                  Rata-rata lead time
                 </div>
-                <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg shrink-0">
-                  Target: &ge; 14 Hari
-                </span>
-              </div>
-
-              {/* Bar Chart Container */}
-              <div className="pt-4 pb-2">
-                <div className="h-48 flex items-end gap-3 sm:gap-6 justify-between px-2 border-b border-slate-200">
-                  {(leadTimeData?.tren_lead_time_per_bulan || []).map((t, idx) => {
-                    const maxVal = Math.max(
-                      ...((leadTimeData?.tren_lead_time_per_bulan || []).map((x) => x.avg_lead_time_hari)),
-                      30
-                    );
-                    const heightPercent = Math.max(15, Math.min(100, (t.avg_lead_time_hari / maxVal) * 100));
-                    return (
-                      <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                        <span className="text-[11px] font-bold text-indigo-900 group-hover:scale-110 transition-transform">
-                          {t.avg_lead_time_hari}d
-                        </span>
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className="w-full max-w-[42px] bg-gradient-to-t from-indigo-700 via-blue-600 to-cyan-400 rounded-t-xl group-hover:brightness-110 transition-all shadow-sm"
-                          title={`${t.bulan}: Rata-rata ${t.avg_lead_time_hari} hari (${t.jumlah_proyek} proyek)`}
-                        />
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-600 truncate max-w-full mt-1">
-                          {t.bulan}
-                        </span>
-                      </div>
-                    );
-                  })}
+                <div className="font-heading text-3xl sm:text-4xl font-extrabold mt-1 tabular-nums tracking-tight">
+                  {formatSignedDays(avgLeadTime)}
                 </div>
               </div>
-
-              <div className="flex items-center justify-between text-xs text-[#6C757D] pt-1">
-                <span>* Data dihitung dari selisih `tanggal_mulai_rencana - tanggal_input_sistem`.</span>
-                <span className="font-semibold text-emerald-700 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Seluruh proyek terverifikasi SiRUP LPSE
-                </span>
-              </div>
-            </div>
-
-            {/* Breakdown Kanal Target & Prioritas */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-4">
-              <div className="border-b border-[#DCE0E6] pb-3">
-                <h3 className="font-heading font-bold text-sm sm:text-base text-[#184C78] flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-amber-500" />
-                  <span>Komposisi Penargetan &amp; Prioritas</span>
-                </h3>
-                <p className="text-xs text-[#6C757D] mt-0.5">
-                  Distribusi log notifikasi berdasarkan metode deteksi spasial.
+              <div className="md:border-l md:border-white/15 md:pl-8">
+                <div className={`text-sm font-bold ${isBelowTarget ? 'text-amber-400' : 'text-emerald-300'}`}>
+                  {isBelowTarget ? 'Di bawah target minimal 14 hari' : 'Memenuhi target minimal 14 hari'}
+                </div>
+                <p className="text-xs text-white/75 mt-1 leading-relaxed">
+                  {avgLeadTime < 0
+                    ? 'Nilai minus berarti proyek baru diinput setelah tanggal rencana mulai, sehingga peringatannya terlambat.'
+                    : isBelowTarget
+                      ? 'Waktu pemberitahuan awal masih kurang dari 14 hari sebelum tanggal rencana mulai.'
+                      : 'Warga menerima pemberitahuan rencana pekerjaan jalan setidaknya 14 hari sebelum tanggal mulai.'}
                 </p>
               </div>
+            </div>
 
-              <div className="space-y-3">
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                      Radius Pemukiman (Haversine)
-                    </span>
-                    <span className="font-bold text-[#184C78]">
+            {/* Unified 3-Column KPI Strip */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 overflow-hidden">
+              <div className="px-6 py-5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Warga terjangkau
+                </div>
+                <div className="font-heading text-2xl sm:text-[26px] font-extrabold text-slate-900 mt-1 tabular-nums leading-tight">
+                  {(leadTimeData?.total_unique_warga_terjangkau || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Akun unik penerima notifikasi
+                </div>
+              </div>
+
+              <div className="px-6 py-5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Deviasi jadwal dinas
+                </div>
+                <div className="font-heading text-2xl sm:text-[26px] font-extrabold text-slate-900 mt-1 tabular-nums leading-tight">
+                  {formatDeviationDays(deviasiHari)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  {deviasiLabel}
+                </div>
+              </div>
+
+              <div className="px-6 py-5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Prioritas tinggi
+                </div>
+                <div className="font-heading text-2xl sm:text-[26px] font-extrabold text-slate-900 mt-1 tabular-nums leading-tight">
+                  {(leadTimeData?.breakdown_priority?.tinggi || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Rute harian dalam 100 m dari proyek
+                </div>
+              </div>
+            </div>
+
+            {/* Middle Row: Tren per bulan & Notifikasi per metode */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+              {/* Tren per bulan */}
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 flex flex-col">
+                <h4 className="font-heading font-bold text-sm text-slate-900 pb-3 border-b border-slate-100">
+                  Tren per bulan
+                </h4>
+                {trendRows.length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center py-6 text-xs text-slate-500">
+                    Belum ada data tren bulanan yang tercatat.
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-slate-100 flex-1">
+                      {trendRows.map((t, idx) => (
+                        <div
+                          key={idx}
+                          className="py-3.5 flex items-center justify-between gap-4"
+                          title={`${t.bulan}: ${t.jumlah_proyek} proyek`}
+                        >
+                          <span className="text-xs sm:text-sm text-slate-700">
+                            {t.bulan}
+                          </span>
+                          <span className="font-heading text-base sm:text-lg font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
+                            {formatSignedDays(t.avg_lead_time_hari)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {trendRows.length === 1 && (
+                      <p className="text-[11px] text-slate-500 pt-3 border-t border-slate-100">
+                        Baru ada satu bulan data, jadi tren belum terlihat.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Notifikasi per metode */}
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6">
+                <h4 className="font-heading font-bold text-sm text-slate-900 pb-3 border-b border-slate-100">
+                  Notifikasi per metode
+                </h4>
+                <div className="divide-y divide-slate-100">
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-xs sm:text-[13px] text-slate-700">Radius pemukiman</span>
+                    <span className="font-bold text-sm text-slate-900 tabular-nums">
                       {(leadTimeData?.breakdown_target_type?.radius || 0).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          ((leadTimeData?.breakdown_target_type?.radius || 0) /
-                            Math.max(1, leadTimeData?.total_notifikasi_terkirim || 1)) *
-                            100
-                        )}%`,
-                      }}
-                      className="h-full bg-blue-500 rounded-full"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                      Langganan Warga (Follow)
-                    </span>
-                    <span className="font-bold text-[#184C78]">
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-xs sm:text-[13px] text-slate-700">Warga yang mengikuti</span>
+                    <span className="font-bold text-sm text-slate-900 tabular-nums">
                       {(leadTimeData?.breakdown_target_type?.subscription || 0).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          ((leadTimeData?.breakdown_target_type?.subscription || 0) /
-                            Math.max(1, leadTimeData?.total_notifikasi_terkirim || 1)) *
-                            100
-                        )}%`,
-                      }}
-                      className="h-full bg-amber-500 rounded-full"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
-                      Rute Overlap Harian (&le; 100m)
-                    </span>
-                    <span className="font-bold text-rose-700">
+                  <div className="py-3 flex items-center justify-between gap-3">
+                    <span className="text-xs sm:text-[13px] text-slate-700">Rute harian beririsan</span>
+                    <span className="font-bold text-sm text-slate-900 tabular-nums">
                       {(leadTimeData?.breakdown_target_type?.route_overlap || 0).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          ((leadTimeData?.breakdown_target_type?.route_overlap || 0) /
-                            Math.max(1, leadTimeData?.total_notifikasi_terkirim || 1)) *
-                            100
-                        )}%`,
-                      }}
-                      className="h-full bg-rose-600 rounded-full"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Priority Badges */}
-              <div className="pt-3 border-t border-slate-100">
-                <span className="text-[11px] font-bold text-slate-500 block mb-2">Tingkat Urgensi Notifikasi:</span>
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div className="text-xs text-slate-500">Normal</div>
-                    <div className="text-base font-extrabold text-[#184C78] mt-0.5">
-                      {leadTimeData?.breakdown_priority.normal || 0}
-                    </div>
-                  </div>
-                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl">
-                    <div className="text-xs text-red-600 font-semibold">Tinggi (Overlap)</div>
-                    <div className="text-base font-extrabold text-red-700 mt-0.5">
-                      {leadTimeData?.breakdown_priority.tinggi || 0}
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Tabel Jangkauan Warga per Proyek */}
-          <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-[#DCE0E6] flex items-center justify-between">
-              <div>
-                <h3 className="font-heading font-bold text-sm sm:text-base text-[#184C78] flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#2980B9]" />
-                  <span>Daftar Proyek dengan Jangkauan Warga Terbesar</span>
-                </h3>
-                <p className="text-xs text-[#6C757D]">
-                  Monitoring proyek-proyek strategis dengan jangkauan notifikasi peringatan dini tertinggi di Kabupaten Lamongan.
-                </p>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[600px]">
-                <thead className="bg-[#F5F7FA] text-[#184C78] font-heading font-bold border-b border-[#DCE0E6]">
-                  <tr>
-                    <th className="p-3.5">Nama Proyek Konstruksi</th>
-                    <th className="p-3.5 text-center">ID Proyek</th>
-                    <th className="p-3.5 text-right">Warga Unik Terjangkau</th>
-                    <th className="p-3.5 text-center">Status Peringatan Dini</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DCE0E6]">
-                  {(leadTimeData?.warga_terjangkau_per_proyek || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="p-6 text-center text-slate-400">
-                        Belum ada data riwayat notifikasi proyek yang tercatat.
-                      </td>
-                    </tr>
-                  ) : (
-                    (leadTimeData?.warga_terjangkau_per_proyek || []).slice(0, 10).map((proj, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-3.5 font-bold text-[#184C78]">
-                          {proj.nama_proyek}
-                        </td>
-                        <td className="p-3.5 text-center font-mono text-slate-500">
-                          #{proj.proyek_id}
-                        </td>
-                        <td className="p-3.5 text-right font-extrabold text-emerald-700">
-                          {(proj.unique_warga ?? 0).toLocaleString('id-ID')} Warga
-                        </td>
-                        <td className="p-3.5 text-center">
-                          <span className="text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
-                            Aktif Tersebar
-                          </span>
-                        </td>
+            {/* Bottom Card: Proyek dengan jangkauan terbesar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6">
+              <h4 className="font-heading font-bold text-sm text-slate-900 mb-3">
+                Proyek dengan jangkauan terbesar
+              </h4>
+              {topProjects.length === 0 ? (
+                <div className="bg-slate-50 rounded-xl px-4 py-6 text-center text-xs text-slate-500">
+                  Belum ada notifikasi terkirim. Proyek akan muncul di sini setelah warga menerima peringatan pertama.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[460px]">
+                    <thead className="text-[11px] text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2.5 pr-4 font-medium">Proyek</th>
+                        <th className="py-2.5 pl-4 font-medium text-right whitespace-nowrap">Warga terjangkau</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {topProjects.slice(0, 10).map((proj, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 pr-4 font-semibold text-slate-900">
+                            {proj.nama_proyek}
+                          </td>
+                          <td className="py-3 pl-4 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                            {(proj.unique_warga ?? 0).toLocaleString('id-ID')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── TAB CONTENT 2: SEBARAN WILAYAH & REKAPITULASI AGREGAT ── */}
-      {activeTab === 'sebaran_wilayah' && (
-        <div className="space-y-4">
-          <div>
-            <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
-              Sebaran wilayah
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
-              Distribusi proyek fisik dan status pengerjaan di {wilayahStats.length || 27} kecamatan Kabupaten Lamongan
-            </p>
-          </div>
-          {/* Top Aggregate Visual Chart & Breakdown */}
-          <div className="bg-white p-6 rounded-2xl border border-[#DCE0E6] shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE0E6] pb-4">
+      {activeTab === 'sebaran_wilayah' && (() => {
+        const withProjects = wilayahStats.filter((w) => w.total_proyek > 0);
+        const topBudgetKec = [...withProjects].sort((a, b) => Number(b.total_anggaran) - Number(a.total_anggaran))[0];
+        const topProgressKec = [...withProjects].sort((a, b) => (b.rata_rata_progres || 0) - (a.rata_rata_progres || 0))[0];
+        const delayedKec = [...withProjects].sort(
+          (a, b) =>
+            ((b.jumlah_tertunda || 0) + (b.jumlah_dalam_peninjauan_ulang || 0)) -
+            ((a.jumlah_tertunda || 0) + (a.jumlah_dalam_peninjauan_ulang || 0))
+        )[0];
+        const delayedCount = delayedKec
+          ? (delayedKec.jumlah_tertunda || 0) + (delayedKec.jumlah_dalam_peninjauan_ulang || 0)
+          : 0;
+        const fmtM = (val?: number | string | null, digits = 2) =>
+          `Rp ${(Number(val || 0) / 1_000_000_000).toFixed(digits).replace('.', ',')} M`;
+        const cleanKecName = (raw?: string) => (raw || '').replace(/^Kecamatan\s+/i, '').trim() || '-';
+
+        return (
+          <div className="space-y-4">
+            {/* Top Header Row */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
-                <h3 className="font-heading font-bold text-base text-[#184C78] flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-[#2980B9]" />
-                  <span>Rekapitulasi Agregat Proyek per Wilayah Kecamatan (Kabupaten Lamongan)</span>
+                <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                  Sebaran wilayah
                 </h3>
-                <p className="text-xs text-[#6C757D] mt-0.5">
-                  Distribusi sebaran proyek fisik, status pengerjaan, dan alokasi dana APBD di 27 kecamatan Kabupaten Lamongan.
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Proyek fisik APBD di Kabupaten Lamongan
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span className="flex items-center gap-1 text-[#2980B9] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2980B9]" /> Berjalan
-                </span>
-                <span className="flex items-center gap-1 text-[#1A9E6E] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#1A9E6E]" /> Selesai
-                </span>
-                <span className="flex items-center gap-1 text-[#E74C3C] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E74C3C]" /> Tertunda
-                </span>
-                <span className="flex items-center gap-1 text-[#E67E22] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E67E22]" /> Tinjau Ulang
-                </span>
-              </div>
+              <p className="text-xs sm:text-sm text-slate-500 tabular-nums">
+                <strong className="text-slate-900">{withProjects.length}</strong> dari {wilayahStats.length || 27} kecamatan memiliki proyek
+              </p>
             </div>
 
-            {/* Filter and Search Bar for 27 Kecamatan */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-[#F8FAFC] rounded-xl border border-[#DCE0E6]">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-[#6C757D] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Cari kecamatan (mis. Babat, Lamongan Kota)..."
-                  value={searchKecamatan}
-                  onChange={(e) => setSearchKecamatan(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-[#DCE0E6] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#184C78]"
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-1.5 text-xs text-[#495057] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={filterHanyaAdaProyek}
-                    onChange={(e) => setFilterHanyaAdaProyek(e.target.checked)}
-                    className="rounded border-[#DCE0E6] text-[#184C78] focus:ring-0"
-                  />
-                  <span>
-                    Hanya dengan proyek ({wilayahStats.filter((w) => w.total_proyek > 0).length})
-                  </span>
-                </label>
-                <button
-                  onClick={fetchLiveStats}
-                  title="Segarkan data dari server"
-                  className="p-1.5 text-[#184C78] hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStats ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-            </div>
-
-            {isLoadingStats ? (
-              <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-[#184C78] border-t-transparent rounded-full animate-spin" />
-                <span>Memuat data agregat 27 kecamatan dari server...</span>
-              </div>
-            ) : displayedKecamatan.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500 bg-[#F8FAFC] rounded-xl border border-dashed border-[#DCE0E6]">
-                Tidak ada kecamatan yang cocok dengan kriteria pencarian/filter.
-              </div>
-            ) : (
-              /* Visual Bar Charts per Subdistrict (Real Live API Data) */
-              <div className="space-y-4">
-                {displayedKecamatan.map((kec) => {
-                  const totalProyekKec = kec.total_proyek;
-                  const berjalanPct = totalProyekKec > 0 ? ((kec.jumlah_berjalan / totalProyekKec) * 100).toFixed(0) : '0';
-                  const selesaiPct = totalProyekKec > 0 ? ((kec.jumlah_selesai / totalProyekKec) * 100).toFixed(0) : '0';
-                  const ditangguhkanCount = (kec.jumlah_tertunda || 0) + (kec.jumlah_dalam_peninjauan_ulang || 0);
-                  const ditangguhkanPct = totalProyekKec > 0 ? ((ditangguhkanCount / totalProyekKec) * 100).toFixed(0) : '0';
-                  const totalAnggaranMiliar = (Number(kec.total_anggaran) / 1000000000).toFixed(2);
-                  const penyerapanMiliar = (Number(kec.estimasi_penyerapan_anggaran) / 1000000000).toFixed(2);
-
-                  return (
-                    <div key={kec.wilayah_id} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#DCE0E6] space-y-2.5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
-                        <div>
-                          <strong className="text-sm font-bold text-[#184C78]">{kec.nama_wilayah}</strong>
-                          {kec.kode_wilayah && (
-                            <span className="text-[#6C757D] text-[11px] ml-2 font-mono bg-slate-100 px-1.5 py-0.5 rounded">
-                              {kec.kode_wilayah}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 font-semibold text-xs">
-                          <span className="text-slate-700">Total: <strong>{totalProyekKec} Proyek</strong></span>
-                          <span className="text-[#184C78]">Pagu: <strong>Rp {totalAnggaranMiliar} M</strong></span>
-                          <span className="text-emerald-700">Est. Serapan: <strong>Rp {penyerapanMiliar} M</strong></span>
-                          <span className="text-amber-700">Avg Progres: <strong>{kec.rata_rata_progres}%</strong></span>
-                        </div>
-                      </div>
-
-                      {/* Stacked Percentage Bar Chart */}
-                      {totalProyekKec > 0 ? (
-                        <div className="w-full bg-[#E2E8F0] h-3.5 rounded-full overflow-hidden flex shadow-inner">
-                          {kec.jumlah_berjalan > 0 && (
-                            <div
-                              style={{ width: `${berjalanPct}%` }}
-                              className="bg-[#2980B9] h-full transition-all"
-                              title={`Berjalan: ${kec.jumlah_berjalan} Proyek (${berjalanPct}%)`}
-                            />
-                          )}
-                          {kec.jumlah_selesai > 0 && (
-                            <div
-                              style={{ width: `${selesaiPct}%` }}
-                              className="bg-[#1A9E6E] h-full transition-all"
-                              title={`Selesai: ${kec.jumlah_selesai} Proyek (${selesaiPct}%)`}
-                            />
-                          )}
-                          {ditangguhkanCount > 0 && (
-                            <div
-                              style={{ width: `${ditangguhkanPct}%` }}
-                              className="bg-[#E74C3C] h-full transition-all"
-                              title={`Ditangguhkan: ${ditangguhkanCount} Proyek (${ditangguhkanPct}%)`}
-                            />
-                          )}
-                        </div>
-                      ) : (
-                        <div className="w-full bg-slate-200/60 h-2.5 rounded-full" title="Belum ada proyek" />
-                      )}
-
-                      {/* Numeric breakdown badges */}
-                      <div className="flex flex-wrap items-center justify-between text-[11px] text-[#6C757D] pt-1 border-t border-slate-200/60 gap-2">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span>Sedang Berjalan: <strong className="text-[#2980B9] font-bold">{kec.jumlah_berjalan}</strong></span>
-                          <span>Selesai (FHO): <strong className="text-[#1A9E6E] font-bold">{kec.jumlah_selesai}</strong></span>
-                          <span>Ditangguhkan: <strong className={ditangguhkanCount > 0 ? "text-[#E74C3C] font-bold" : "text-slate-500"}>{ditangguhkanCount}</strong></span>
-                        </div>
-                        <span className="text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200 font-mono text-slate-600">
-                          ID Wilayah: {kec.wilayah_id}
-                        </span>
-                      </div>
+            {/* Dark Navy 3-Column Highlight Banner */}
+            {withProjects.length > 0 && (
+              <div className="bg-[#0F2A42] rounded-2xl text-white grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/15 overflow-hidden">
+                <div className="px-6 py-5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-white/70 font-medium">Pagu terbesar</div>
+                    <div className="font-heading text-base font-extrabold mt-1 truncate">
+                      {cleanKecName(topBudgetKec?.nama_wilayah)}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Dynamic Executive Recommendations */}
-          <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)] space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
-                Rekomendasi Kebijakan Pimpinan Daerah Berbasis Data Wilayah
-              </h3>
-              <span className="text-[11px] font-medium text-[#525C6D] bg-[#EEF2F8] px-2.5 py-0.5 rounded-full">
-                Berdasarkan aturan
-              </span>
-            </div>
-            {(() => {
-              const withProjects = wilayahStats.filter((w) => w.total_proyek > 0);
-              const delayedKec = [...withProjects].sort(
-                (a, b) => ((b.jumlah_tertunda || 0) + (b.jumlah_dalam_peninjauan_ulang || 0)) - ((a.jumlah_tertunda || 0) + (a.jumlah_dalam_peninjauan_ulang || 0))
-              )[0];
-              const topProgressKec = [...withProjects].sort(
-                (a, b) => (b.rata_rata_progres || 0) - (a.rata_rata_progres || 0)
-              )[0];
-              const topBudgetKec = [...withProjects].sort(
-                (a, b) => Number(b.total_anggaran) - Number(a.total_anggaran)
-              )[0];
-
-              if (withProjects.length === 0) {
-                return (
-                  <p className="text-xs text-[#6C757D]">
-                    Belum ada data proyek per wilayah kecamatan untuk dianalisis.
-                  </p>
-                );
-              }
-
-              const delayedCount = (delayedKec?.jumlah_tertunda || 0) + (delayedKec?.jumlah_dalam_peninjauan_ulang || 0);
-              const topBudgetM = (Number(topBudgetKec?.total_anggaran || 0) / 1000000000).toFixed(1);
-
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  <div className="p-3.5 bg-[#EBF4FB] rounded-xl border border-[#c5def2] text-[#184C78] space-y-1">
-                    <div className="font-bold">1. Prioritas Pengawasan ({delayedKec?.nama_wilayah}):</div>
-                    <p className="text-[#212529] text-[11px] leading-relaxed">
-                      {delayedCount > 0
-                        ? `Terdapat ${delayedCount} proyek tertunda/peninjauan ulang dari total ${delayedKec.total_proyek} proyek. Perlu koordinasi percepatan teknis.`
-                        : `Seluruh ${delayedKec.total_proyek} proyek aktif di wilayah ini berjalan tanpa status tertunda.`}
-                    </p>
+                    <div className="text-[11px] text-white/65 mt-0.5 tabular-nums">
+                      {topBudgetKec?.total_proyek || 0} proyek pembangunan strategis
+                    </div>
                   </div>
-                  <div className="p-3.5 bg-[#E6F7F1] rounded-xl border border-[#B7EBD8] text-[#0E6243] space-y-1">
-                    <div className="font-bold">2. Capaian Progres Tertinggi ({topProgressKec?.nama_wilayah}):</div>
-                    <p className="text-[#212529] text-[11px] leading-relaxed">
-                      Rata-rata progres fisik mencapai {topProgressKec?.rata_rata_progres}% dengan {topProgressKec?.jumlah_selesai} dari {topProgressKec?.total_proyek} proyek berstatus selesai.
-                    </p>
-                  </div>
-                  <div className="p-3.5 bg-[#FEF3E7] rounded-xl border border-[#FBD8B3] text-[#9A4C08] space-y-1">
-                    <div className="font-bold">3. Fokus Pagu Terbesar ({topBudgetKec?.nama_wilayah}):</div>
-                    <p className="text-[#212529] text-[11px] leading-relaxed">
-                      Mengelola alokasi anggaran terbesar senilai Rp {topBudgetM} M untuk {topBudgetKec?.total_proyek} proyek pembangunan strategis.
-                    </p>
+                  <div className="font-heading text-lg font-extrabold whitespace-nowrap tabular-nums">
+                    {fmtM(topBudgetKec?.total_anggaran, 1)}
                   </div>
                 </div>
-              );
-            })()}
-          </div>
-        </div>
-      )}
 
-      {/* ── TAB CONTENT 3: SENTIMEN & ASPIRASI AI ── */}
-      {activeTab === 'sentimen_ai' && (
-        <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-6 space-y-5">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="px-6 py-5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-white/70 font-medium">Progres tertinggi</div>
+                    <div className="font-heading text-base font-extrabold mt-1 truncate">
+                      {cleanKecName(topProgressKec?.nama_wilayah)}
+                    </div>
+                    <div className="text-[11px] text-white/65 mt-0.5 tabular-nums">
+                      {topProgressKec?.jumlah_selesai || 0} dari {topProgressKec?.total_proyek || 0} proyek selesai
+                    </div>
+                  </div>
+                  <div className="font-heading text-lg font-extrabold whitespace-nowrap tabular-nums">
+                    {Math.round(Number(topProgressKec?.rata_rata_progres || 0))}%
+                  </div>
+                </div>
+
+                <div className="px-6 py-5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-white/70 font-medium">Prioritas pengawasan</div>
+                    <div className="font-heading text-base font-extrabold mt-1 truncate">
+                      {cleanKecName(delayedKec?.nama_wilayah)}
+                    </div>
+                    <div className="text-[11px] text-white/65 mt-0.5 tabular-nums">
+                      {delayedCount > 0
+                        ? `${delayedCount} proyek tertunda dari ${delayedKec?.total_proyek || 0}`
+                        : `${delayedKec?.total_proyek || 0} proyek aktif, tidak tertunda`}
+                    </div>
+                  </div>
+                  <div className="font-heading text-lg font-extrabold whitespace-nowrap tabular-nums">
+                    {Math.round(Number(delayedKec?.rata_rata_progres || 0))}%
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Clean Search + Checkbox Filter Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="w-full sm:w-72">
+                <input
+                  type="text"
+                  placeholder="Cari kecamatan"
+                  value={searchKecamatan}
+                  onChange={(e) => setSearchKecamatan(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0E3A5D]"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={filterHanyaAdaProyek}
+                  onChange={(e) => setFilterHanyaAdaProyek(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 accent-[#0E3A5D] cursor-pointer"
+                />
+                <span>Hanya dengan proyek</span>
+              </label>
+            </div>
+
+            {/* Clean White Table Card */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              {isLoadingStats ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  Memuat data agregat kecamatan...
+                </div>
+              ) : displayedKecamatan.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  Tidak ada kecamatan yang cocok dengan kriteria pencarian atau filter.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[680px]">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                        <th className="py-3 pl-6 pr-3 font-medium">Kecamatan</th>
+                        <th className="py-3 px-3 font-medium min-w-[220px]">Progres fisik</th>
+                        <th className="py-3 px-3 font-medium text-right whitespace-nowrap">Est. serapan</th>
+                        <th className="py-3 pl-3 pr-6 font-medium text-right whitespace-nowrap">Pagu</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {displayedKecamatan.map((kec) => {
+                        const pct = Math.max(0, Math.min(100, Math.round(Number(kec.rata_rata_progres || 0))));
+                        const ditangguhkanCount =
+                          (kec.jumlah_tertunda || 0) + (kec.jumlah_dalam_peninjauan_ulang || 0);
+                        const metaParts: string[] = [];
+                        if (kec.kode_wilayah) metaParts.push(kec.kode_wilayah);
+                        if (kec.total_proyek === 0) {
+                          metaParts.push('0 proyek');
+                        } else if (ditangguhkanCount > 0) {
+                          metaParts.push(`${kec.total_proyek} proyek, ${ditangguhkanCount} tertunda`);
+                        } else if (kec.jumlah_selesai === kec.total_proyek) {
+                          metaParts.push(`${kec.total_proyek} proyek selesai`);
+                        } else {
+                          metaParts.push(`${kec.total_proyek} proyek berjalan`);
+                        }
+
+                        return (
+                          <tr key={kec.wilayah_id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-4 pl-6 pr-3">
+                              <div className="font-bold text-xs sm:text-[13px] text-slate-900">
+                                {cleanKecName(kec.nama_wilayah)}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                                {metaParts.join(', ')}
+                              </div>
+                            </td>
+                            <td className="py-4 px-3">
+                              <div className="flex items-center gap-3">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-[#0E3A5D]"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="font-bold text-slate-900 tabular-nums w-9 text-right">
+                                  {pct}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-4 px-3 text-right text-slate-700 whitespace-nowrap tabular-nums">
+                              {fmtM(kec.estimasi_penyerapan_anggaran, 2)}
+                            </td>
+                            <td className="py-4 pl-3 pr-6 text-right font-bold text-slate-900 whitespace-nowrap tabular-nums">
+                              {fmtM(kec.total_anggaran, 2)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── TAB CONTENT 3: ANALISIS ASPIRASI WARGA ── */}
+      {activeTab === 'sentimen_ai' && (() => {
+        const total = sentimentSummary.totalSampel || 0;
+        const pos = sentimentSummary.positiveCount || 0;
+        const neu = sentimentSummary.neutralCount || 0;
+        const neg = sentimentSummary.negativeCount || 0;
+        const posPct = Math.round(Number(sentimentSummary.positivePct) || 0);
+        const neuPct = Math.round(Number(sentimentSummary.neutralPct) || 0);
+        const negPct = Math.round(Number(sentimentSummary.negativePct) || 0);
+
+        const rows = [
+          {
+            key: 'pos',
+            color: 'bg-[#157A54]',
+            title: 'Positif',
+            desc: 'Bintang 4–5 dan aduan yang sudah selesai ditindaklanjuti',
+            count: pos,
+            pct: posPct,
+          },
+          {
+            key: 'neu',
+            color: 'bg-[#DF9E34]',
+            title: 'Netral atau diproses',
+            desc: 'Bintang 3 dan aduan yang sedang ditangani dinas',
+            count: neu,
+            pct: neuPct,
+          },
+          {
+            key: 'neg',
+            color: 'bg-[#B03A33]',
+            title: 'Butuh atensi',
+            desc: 'Bintang 1–2 dan aduan yang menunggu tanggapan',
+            count: neg,
+            pct: negPct,
+          },
+        ];
+
+        return (
+          <div className="space-y-4 animate-fade-in">
             <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#184C78]" />
-                <h3 className="font-heading font-extrabold text-base text-[#0B1220]">
-                  Analisis Aspirasi Publik &amp; Sentimen Partisipasi
-                </h3>
-              </div>
-              <p className="text-[11px] text-[#525C6D] mt-0.5">Disusun AI &amp; agregasi ulasan warga</p>
+              <h3 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                Aspirasi warga
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+                Ringkasan AI dari {total} ulasan dan aduan
+              </p>
             </div>
-            <span className="text-xs bg-[#EBF4FB] text-[#184C78] font-semibold px-3 py-1 rounded-full tabular-nums">
-              Sampel: {sentimentSummary.totalSampel} Ulasan &amp; Aduan Warga
-            </span>
+
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 space-y-5">
+              <div className="space-y-3">
+                <h4 className="font-heading text-base sm:text-lg font-extrabold text-slate-900 tabular-nums">
+                  {total > 0
+                    ? `${pos} dari ${total} masukan bernada positif`
+                    : 'Belum ada ulasan dan aduan warga'}
+                </h4>
+
+                {/* Segmented Horizontal Bar */}
+                {total > 0 ? (
+                  <div className="h-2.5 flex gap-1 w-full" aria-hidden="true">
+                    {pos > 0 && (
+                      <div
+                        className="h-full bg-[#157A54] rounded-[3px]"
+                        style={{ flexGrow: pos }}
+                      />
+                    )}
+                    {neu > 0 && (
+                      <div
+                        className="h-full bg-[#DF9E34] rounded-[3px]"
+                        style={{ flexGrow: neu }}
+                      />
+                    )}
+                    {neg > 0 && (
+                      <div
+                        className="h-full bg-[#B03A33] rounded-[3px]"
+                        style={{ flexGrow: neg }}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-2.5 w-full rounded-[3px] bg-slate-100" aria-hidden="true" />
+                )}
+              </div>
+
+              {/* Sentiment Breakdown Rows */}
+              <div className="divide-y divide-slate-100">
+                {rows.map((item) => (
+                  <div
+                    key={item.key}
+                    className="py-4 first:pt-2 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4"
+                  >
+                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={`w-2.5 h-2.5 rounded-[3px] shrink-0 mt-1 sm:mt-0 ${item.color}`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold text-slate-900">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-5 sm:gap-8 shrink-0 pl-5 sm:pl-0 tabular-nums">
+                      <span className="text-xs text-slate-500 whitespace-nowrap">
+                        {item.count} dari {total}
+                      </span>
+                      <span className="font-heading text-sm sm:text-base font-extrabold text-slate-900 w-11 text-right whitespace-nowrap">
+                        {item.pct}%
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-[#E6F7F1] rounded-2xl border border-[#B7EBD8] space-y-2">
-              <div className="text-xs font-bold text-[#0E6243] flex items-center justify-between">
-                <span>Sentimen Positif Warga</span>
-                <span className="text-base font-extrabold">{sentimentSummary.positivePct}%</span>
-              </div>
-              <p className="text-xs text-[#212529] leading-relaxed">
-                Tercatat {sentimentSummary.positiveCount} penilaian bintang 4–5 dan laporan pengaduan yang sudah selesai ditindaklanjuti.
-              </p>
-            </div>
-
-            <div className="p-4 bg-[#FEF3E7] rounded-2xl border border-[#FBD8B3] space-y-2">
-              <div className="text-xs font-bold text-[#9A4C08] flex items-center justify-between">
-                <span>Proses / Netral</span>
-                <span className="text-base font-extrabold">{sentimentSummary.neutralPct}%</span>
-              </div>
-              <p className="text-xs text-[#212529] leading-relaxed">
-                Mencakup {sentimentSummary.neutralCount} ulasan netral (bintang 3) serta aduan warga yang sedang dalam penanganan aktif dinas.
-              </p>
-            </div>
-
-            <div className="p-4 bg-[#FDEDEC] rounded-2xl border border-[#FADBD8] space-y-2">
-              <div className="text-xs font-bold text-[#E74C3C] flex items-center justify-between">
-                <span>Butuh Atensi / Negatif</span>
-                <span className="text-base font-extrabold">{sentimentSummary.negativePct}%</span>
-              </div>
-              <p className="text-xs text-[#212529] leading-relaxed">
-                Tercatat {sentimentSummary.negativeCount} ulasan skor 1–2 dan aduan berstatus menunggu tanggapan yang perlu segera ditindaklanjuti.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── TAB CONTENT: PERSETUJUAN (B: APBD & A: REVISI JADWAL) ── */}
       {activeTab === 'persetujuan' && (
@@ -1753,7 +1793,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               {/* Top filter tabs + search bar */}
               <div className="px-4 sm:px-6 pt-2 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-1 overflow-x-auto">
+                <div className="flex items-center gap-1 overflow-x-auto overflow-y-hidden">
                   {(
                     [
                       { id: 'semua', label: 'Semua' },
@@ -1769,7 +1809,7 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
                         type="button"
                         aria-pressed={isActive}
                         onClick={() => setLaporanStatusFilter(tab.id)}
-                        className={`min-h-[44px] px-3.5 text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-3.5 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                           isActive
                             ? 'border-[#0E3A5D] text-[#0E3A5D]'
                             : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -1902,6 +1942,145 @@ export const PimpinanDashboard: React.FC<PimpinanDashboardProps> = ({
           </div>
         );
       })()}
+
+      {/* Toast notifikasi hasil kirim teguran */}
+      {teguranToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-20 md:bottom-auto md:top-5 right-4 left-4 md:left-auto z-[1200] md:max-w-sm rounded-xl border px-4 py-3 shadow-lg flex items-start justify-between gap-3 text-xs font-medium ${
+            teguranToast.type === 'success'
+              ? 'bg-white border-emerald-200 text-emerald-900'
+              : 'bg-white border-red-200 text-red-900'
+          }`}
+        >
+          <span>{teguranToast.text}</span>
+          <button
+            type="button"
+            onClick={() => setTeguranToast(null)}
+            aria-label="Tutup notifikasi"
+            className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Modal kirim teguran ke PJ */}
+      {teguranTarget && (
+        <div
+          className="fixed inset-0 z-[1100] bg-slate-900/45 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="teguran-modal-title"
+          onClick={closeTeguranModal}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {teguranTarget.dinas}
+                </p>
+                <h3
+                  id="teguran-modal-title"
+                  className="font-heading text-base font-extrabold text-slate-900 mt-0.5 leading-snug"
+                >
+                  {teguranTarget.tone === 'late' ? 'Kirim teguran ke PJ' : 'Jadwalkan pengawasan mingguan'}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5 truncate">
+                  {teguranTarget.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeTeguranModal}
+                disabled={isSubmittingTeguran}
+                aria-label="Tutup modal teguran"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitTeguran} className="p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="teguran-jenis" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Jenis teguran
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="teguran-jenis"
+                      value={teguranJenis}
+                      onChange={(e) => setTeguranJenis(e.target.value as 'teguran_tertulis' | 'teguran_lisan' | 'lainnya')}
+                      className="w-full min-h-[42px] appearance-none pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E3A5D]/20 focus:border-[#0E3A5D]"
+                    >
+                      <option value="teguran_tertulis">Teguran tertulis</option>
+                      <option value="teguran_lisan">Teguran lisan</option>
+                      <option value="lainnya">Lainnya</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="teguran-tenggat" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tenggat respon
+                  </label>
+                  <input
+                    id="teguran-tenggat"
+                    type="date"
+                    value={teguranTenggat}
+                    onChange={(e) => setTeguranTenggat(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E3A5D]/20 focus:border-[#0E3A5D]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="teguran-catatan" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Catatan / instruksi teguran
+                </label>
+                <textarea
+                  id="teguran-catatan"
+                  rows={4}
+                  value={teguranCatatan}
+                  onChange={(e) => setTeguranCatatan(e.target.value)}
+                  placeholder="Tuliskan instruksi tindak lanjut untuk PJ / kontraktor..."
+                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E3A5D]/20 focus:border-[#0E3A5D] resize-y"
+                />
+              </div>
+
+              {teguranError && (
+                <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                  {teguranError}
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={closeTeguranModal}
+                  disabled={isSubmittingTeguran}
+                  className="min-h-[42px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingTeguran}
+                  className="min-h-[42px] px-4 rounded-lg bg-[#0E3A5D] hover:bg-[#0B2E4B] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isSubmittingTeguran ? 'Mengirim...' : 'Kirim teguran'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

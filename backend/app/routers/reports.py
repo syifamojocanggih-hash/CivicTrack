@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles, ensure_dinas_ownership
@@ -8,7 +9,13 @@ from app.core.profanity import contains_profanity, sanitize_profanity
 from app.core.limiter import limiter
 from app.models.user import User, UserRole
 from app.models.project import Proyek
-from app.models.report import LaporanMasyarakat, LaporanStatusLog, LaporanStatus, LaporanKategori
+from app.models.report import (
+    LaporanMasyarakat,
+    LaporanStatusLog,
+    LaporanStatus,
+    LaporanKategori,
+    ACTIVE_LAPORAN_STATUSES,
+)
 from app.schemas.report import (
     LaporanCreate,
     LaporanTanggapi,
@@ -49,40 +56,54 @@ def submit_report(
     if not proyek:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proyek tidak ditemukan.")
 
-    # Aturan: 1 proyek hanya boleh 1 pengaduan per warga
-    existing_laporan = db.query(LaporanMasyarakat).filter(
-        LaporanMasyarakat.proyek_id == id,
-        LaporanMasyarakat.user_id == current_user.id
-    ).first()
+    # Aturan: 1 proyek maksimal 1 pengaduan AKTIF (baru/diproses/terverifikasi) per warga
+    existing_laporan = (
+        db.query(LaporanMasyarakat)
+        .filter(
+            LaporanMasyarakat.proyek_id == id,
+            LaporanMasyarakat.user_id == current_user.id,
+            LaporanMasyarakat.status_tindak_lanjut.in_(ACTIVE_LAPORAN_STATUSES),
+        )
+        .first()
+    )
     if existing_laporan:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Anda sudah memiliki pengaduan untuk proyek ini. Silakan gunakan fitur edit pengaduan sebelum ditanggapi oleh dinas."
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Anda sudah memiliki aduan aktif untuk proyek ini. Silakan gunakan fitur edit pengaduan jika belum ditanggapi dinas."
         )
 
-    # Sensor / filter kata kasar
+    # Sensor / filter kata kasar di server untuk judul dan uraian
+    cleaned_judul = sanitize_profanity(req.judul.strip()) if req.judul else None
     cleaned_content = sanitize_profanity(req.isi_laporan.strip())
 
     laporan = LaporanMasyarakat(
         proyek_id=id,
         user_id=current_user.id,
         kategori=req.kategori,
+        judul=cleaned_judul,
         isi_laporan=cleaned_content,
         status_tindak_lanjut=LaporanStatus.baru
     )
     db.add(laporan)
-    db.flush()
-    db.add(
-        LaporanStatusLog(
-            laporan_id=laporan.id,
-            status_dari=None,
-            status_ke=LaporanStatus.baru.value,
-            catatan_tanggapan="Aduan warga diterima sistem dan menunggu telaah dinas terkait.",
-            diubah_oleh=current_user.id,
-            nama_petugas=current_user.nama or "Warga",
+    try:
+        db.flush()
+        db.add(
+            LaporanStatusLog(
+                laporan_id=laporan.id,
+                status_dari=None,
+                status_ke=LaporanStatus.baru.value,
+                catatan_tanggapan="Aduan warga diterima sistem dan menunggu telaah dinas terkait.",
+                diubah_oleh=current_user.id,
+                nama_petugas=current_user.nama or "Warga",
+            )
         )
-    )
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Anda sudah memiliki aduan aktif untuk proyek ini. Silakan muat ulang halaman.",
+        )
     db.refresh(laporan)
 
     return laporan
@@ -118,6 +139,49 @@ def get_project_reports(id: int, db: Session = Depends(get_db)):
     ).filter(
         LaporanMasyarakat.proyek_id == id
     ).order_by(LaporanMasyarakat.created_at.desc()).all()
+
+@router.get("/laporan/saya", response_model=List[LaporanResponse])
+def get_my_reports(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Mengambil seluruh aduan milik pengguna yang sedang login."""
+    return (
+        db.query(LaporanMasyarakat)
+        .options(
+            joinedload(LaporanMasyarakat.proyek),
+            joinedload(LaporanMasyarakat.pelapor),
+            joinedload(LaporanMasyarakat.penanggap),
+        )
+        .filter(LaporanMasyarakat.user_id == current_user.id)
+        .order_by(LaporanMasyarakat.created_at.desc(), LaporanMasyarakat.id.desc())
+        .all()
+    )
+
+
+@router.get("/proyek/{id}/laporan/aktif-saya", response_model=Optional[LaporanResponse])
+def get_my_active_report_for_project(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Cek apakah pengguna yang sedang login memiliki aduan aktif pada proyek tertentu."""
+    return (
+        db.query(LaporanMasyarakat)
+        .options(
+            joinedload(LaporanMasyarakat.proyek),
+            joinedload(LaporanMasyarakat.pelapor),
+            joinedload(LaporanMasyarakat.penanggap),
+        )
+        .filter(
+            LaporanMasyarakat.proyek_id == id,
+            LaporanMasyarakat.user_id == current_user.id,
+            LaporanMasyarakat.status_tindak_lanjut.in_(ACTIVE_LAPORAN_STATUSES),
+        )
+        .order_by(LaporanMasyarakat.created_at.desc(), LaporanMasyarakat.id.desc())
+        .first()
+    )
+
 
 @router.get("/laporan/{report_id}", response_model=LaporanResponse)
 def get_report_detail(report_id: int, db: Session = Depends(get_db)):
@@ -165,6 +229,10 @@ def update_report(
 
     cleaned_content = sanitize_profanity(req.isi_laporan.strip())
     laporan.isi_laporan = cleaned_content
+    if req.judul is not None:
+        laporan.judul = sanitize_profanity(req.judul.strip()) if req.judul.strip() else None
+    if req.kategori is not None:
+        laporan.kategori = req.kategori
 
     db.commit()
     db.refresh(laporan)

@@ -6,7 +6,22 @@ from app.schemas.auth import PublicUserBrief
 
 class LaporanCreate(BaseModel):
     kategori: LaporanKategori = LaporanKategori.umum
+    judul: Optional[str] = Field(None, max_length=160, description="Judul ringkas laporan (opsional untuk kompatibilitas lama)")
     isi_laporan: str = Field(..., max_length=2000, description="Isi laporan/keluhan masyarakat")
+
+    @field_validator("judul")
+    @classmethod
+    def validate_judul(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            return None
+        if len(clean) < 5:
+            raise ValueError("Judul laporan minimal harus terdiri dari 5 karakter non-spasi.")
+        if len(clean) > 160:
+            raise ValueError("Judul laporan tidak boleh melebihi 160 karakter.")
+        return clean
 
     @field_validator("isi_laporan")
     @classmethod
@@ -59,6 +74,7 @@ class LaporanResponse(BaseModel):
     nama_proyek: Optional[str] = None
     user_id: int
     kategori: LaporanKategori = LaporanKategori.umum
+    judul: Optional[str] = None
     isi_laporan: str
     status_tindak_lanjut: LaporanStatus
     tanggapan_dinas: Optional[str] = None

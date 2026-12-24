@@ -4,7 +4,6 @@ import {
   Bookmark,
   Bell,
   BellOff,
-  MessageSquarePlus,
   Star,
   AlertTriangle,
   CheckCircle2,
@@ -275,10 +274,19 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   // Laporan state
   const [laporanList, setLaporanList] = useState<LaporanAduan[]>([]);
   const [isNewReportModalOpen, setIsNewReportModalOpen] = useState(false);
-  const [reportForm, setReportForm] = useState({
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportForm, setReportForm] = useState<{
+    proyek_id: number;
+    judul: string;
+    isi_laporan: string;
+    kategori: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
+    kategori_aduan: string;
+  }>({
     proyek_id: projects[0]?.id || 1,
     judul: '',
     isi_laporan: '',
+    kategori: 'keselamatan',
     kategori_aduan: 'Dampak Lingkungan & Keselamatan',
   });
   const [reportFilter, setReportFilter] = useState<'semua' | 'menunggu' | 'diproses' | 'selesai'>('semua');
@@ -569,18 +577,44 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     window.addEventListener('civictrack_evaluasi_verified', handleEvaluasiVerified);
     window.addEventListener('civictrack_new_evaluasi', handleNewEvaluasi);
 
-    if (typeof apiService.getAllReports === 'function') {
-      apiService
-        .getAllReports()
-        .then((reports) => {
-          if (Array.isArray(reports)) {
-            setLaporanList(
-              reports.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
-            );
-          }
-        })
-        .catch(() => { });
-    }
+    const loadMyReports = () => {
+      if (typeof apiService.getMyReports === 'function') {
+        apiService
+          .getMyReports()
+          .then((reports) => {
+            if (Array.isArray(reports)) {
+              setLaporanList(reports);
+            }
+          })
+          .catch(() => {
+            if (typeof apiService.getAllReports === 'function') {
+              apiService
+                .getAllReports()
+                .then((reports) => {
+                  if (Array.isArray(reports)) {
+                    setLaporanList(
+                      reports.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+                    );
+                  }
+                })
+                .catch(() => { });
+            }
+          });
+      } else if (typeof apiService.getAllReports === 'function') {
+        apiService
+          .getAllReports()
+          .then((reports) => {
+            if (Array.isArray(reports)) {
+              setLaporanList(
+                reports.filter((item) => !currentUser?.id || Number(item.user_id) === Number(currentUser.id))
+              );
+            }
+          })
+          .catch(() => { });
+      }
+    };
+
+    loadMyReports();
 
     if (typeof apiService.getAllReviews === 'function') {
       apiService
@@ -659,63 +693,121 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     };
   }, []);
 
+  // Map label kategori frontend ke enum LaporanKategori backend
+  const mapKategoriToEnum = (label: string): 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya' => {
+    const lower = (label || '').toLowerCase();
+    if (lower.includes('keselamatan') || lower.includes('lingkungan')) return 'keselamatan';
+    if (lower.includes('jadwal') || lower.includes('akses') || lower.includes('terlambat')) return 'keterlambatan';
+    if (lower.includes('kualitas') || lower.includes('mutu')) return 'kualitas';
+    if (lower.includes('lainnya')) return 'lainnya';
+    return 'umum';
+  };
+
   // Handle submit report
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reportForm.isi_laporan.trim()) return;
+    if (isSubmittingReport) return;
 
     const pId = Number(reportForm.proyek_id);
+    const trimmedJudul = reportForm.judul.trim();
+    const trimmedIsi = reportForm.isi_laporan.trim();
+
+    if (!pId) {
+      setReportError('Pilih proyek terkait terlebih dahulu.');
+      return;
+    }
+    if (trimmedJudul.length < 5) {
+      setReportError('Judul ringkas minimal 5 karakter.');
+      return;
+    }
+    if (trimmedJudul.length > 160) {
+      setReportError('Judul ringkas maksimal 160 karakter.');
+      return;
+    }
+    if (trimmedIsi.length < 10) {
+      setReportError('Uraian laporan minimal 10 karakter.');
+      return;
+    }
+    if (trimmedIsi.length > 2000) {
+      setReportError('Uraian laporan maksimal 2000 karakter.');
+      return;
+    }
+
+    const kategoriEnum = mapKategoriToEnum(reportForm.kategori_aduan);
     const selectedProj = projects.find((p) => p.id === pId);
 
-    try {
-      const fullText = reportForm.judul.trim()
-        ? `${reportForm.judul.trim()}: ${reportForm.isi_laporan.trim()}`
-        : reportForm.isi_laporan.trim();
+    setIsSubmittingReport(true);
+    setReportError(null);
 
+    try {
       const resLaporan = await apiService.submitLaporan(
         pId,
-        { isi_laporan: fullText },
+        {
+          kategori: kategoriEnum,
+          judul: trimmedJudul,
+          isi_laporan: trimmedIsi,
+        },
         {
           nama_proyek: selectedProj?.nama_proyek || 'Proyek Kota',
           nama_pelapor: currentUser.nama,
           email_pelapor: currentUser.email,
-          judul: reportForm.judul || 'Aduan Warga',
+          judul: trimmedJudul,
           kategori_aduan: reportForm.kategori_aduan,
           user_id: currentUser.id,
         }
       );
 
+      // Gunakan data hasil respons server (termasuk teks yang sudah disensor)
       const newLaporan: LaporanAduan = {
         id: resLaporan.id,
-        proyek_id: pId,
-        nama_proyek: selectedProj?.nama_proyek || 'Proyek Kota',
-        user_id: currentUser.id,
-        nama_pelapor: currentUser.nama,
-        email_pelapor: currentUser.email,
-        judul: reportForm.judul || 'Aduan Warga',
-        isi_laporan: reportForm.isi_laporan,
+        proyek_id: resLaporan.proyek_id ?? pId,
+        nama_proyek: resLaporan.nama_proyek || selectedProj?.nama_proyek || 'Proyek Kota',
+        user_id: resLaporan.user_id ?? currentUser.id,
+        nama_pelapor: resLaporan.pelapor?.nama || currentUser.nama,
+        email_pelapor: '',
+        judul: resLaporan.judul || trimmedJudul,
+        isi_laporan: resLaporan.isi_laporan || trimmedIsi,
+        kategori: resLaporan.kategori || kategoriEnum,
         kategori_aduan: reportForm.kategori_aduan,
         status: 'menunggu',
-        tanggal_lapor: new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
+        tanggal_lapor: resLaporan.created_at
+          ? new Date(resLaporan.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
+          : new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
       };
 
-      setLaporanList([newLaporan, ...laporanList]);
+      setLaporanList((prev) => [newLaporan, ...prev.filter((item) => item.id !== newLaporan.id)]);
+      if (typeof apiService.getMyReports === 'function') {
+        apiService.getMyReports().then((rows) => {
+          if (Array.isArray(rows)) setLaporanList(rows);
+        }).catch(() => {});
+      }
       setIsNewReportModalOpen(false);
       setReportForm({
         proyek_id: projects[0]?.id || 1,
         judul: '',
         isi_laporan: '',
+        kategori: 'keselamatan',
         kategori_aduan: 'Dampak Lingkungan & Keselamatan',
       });
     } catch (err: any) {
-      alert(err.message || 'Gagal mengirimkan laporan pengaduan.');
+      setReportError(err?.message || 'Gagal mengirimkan laporan pengaduan.');
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
   // Handle edit unreplied report
   const handleSaveEditAduan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingAduan || !editIsi.trim() || editIsi.trim().length < 10) {
+    if (!editingAduan || isSubmittingEdit) return;
+    const trimmedJudul = editJudul.trim();
+    const trimmedIsi = editIsi.trim();
+
+    if (trimmedJudul && trimmedJudul.length < 5) {
+      setEditError('Judul laporan minimal 5 karakter.');
+      return;
+    }
+    if (trimmedIsi.length < 10) {
       setEditError('Uraian laporan minimal harus 10 karakter.');
       return;
     }
@@ -724,21 +816,24 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
     setEditError(null);
 
     try {
-      const fullText = editJudul.trim() ? `${editJudul.trim()}: ${editIsi.trim()}` : editIsi.trim();
-
-      await apiService.updateLaporan(
+      const kategoriEnum = editingAduan.kategori || mapKategoriToEnum(editingAduan.kategori_aduan);
+      const resUpdated = await apiService.updateLaporan(
         editingAduan.id,
-        { isi_laporan: fullText },
         {
-          judul: editJudul.trim(),
+          kategori: kategoriEnum,
+          judul: trimmedJudul || null,
+          isi_laporan: trimmedIsi,
+        },
+        {
+          judul: trimmedJudul,
           kategori_aduan: editingAduan.kategori_aduan,
         }
       );
 
       const updated: LaporanAduan = {
         ...editingAduan,
-        judul: editJudul.trim() || 'Aduan Warga',
-        isi_laporan: editIsi.trim(),
+        judul: resUpdated?.judul || trimmedJudul || editingAduan.judul,
+        isi_laporan: resUpdated?.isi_laporan || trimmedIsi,
       };
 
       setLaporanList((prev) =>
@@ -746,7 +841,7 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
       );
       setEditingAduan(null);
     } catch (err: any) {
-      setEditError(err.message || 'Gagal memperbarui pengaduan.');
+      setEditError(err?.message || 'Gagal memperbarui pengaduan.');
     } finally {
       setIsSubmittingEdit(false);
     }
@@ -972,8 +1067,15 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
   }
 
   const existingReportForSelected = laporanList.find(
-    (lap) => lap.proyek_id === Number(reportForm.proyek_id)
+    (lap) =>
+      lap.proyek_id === Number(reportForm.proyek_id) &&
+      lap.status !== 'selesai' &&
+      lap.status !== 'ditolak'
   );
+  const canEditExistingReport =
+    !!existingReportForSelected &&
+    existingReportForSelected.status === 'menunggu' &&
+    !existingReportForSelected.tanggapan_dinas;
 
   const renderPortal = (modal: React.ReactNode) => {
     if (typeof document === 'undefined') return null;
@@ -1195,39 +1297,44 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
         </div>
       )}
 
-      {/* ── MODAL 2: KIRIM LAPORAN / TANGGAPAN WARGA (GAYA ETHOL) ── */}
+      {/* ── MODAL 2: LAPOR PROYEK (ADUAN WARGA) ── */}
       {isNewReportModalOpen && renderPortal(
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-report-title"
-          className="fixed inset-0 z-[9999] overflow-y-auto bg-black/65 backdrop-blur-xs animate-fade-in"
-          onClick={() => setIsNewReportModalOpen(false)}
+          className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-900/55 backdrop-blur-xs animate-fade-in"
+          onClick={() => {
+            if (!isSubmittingReport) {
+              setIsNewReportModalOpen(false);
+              setReportError(null);
+            }
+          }}
         >
-          <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
+          <div className="flex min-h-full items-center justify-center p-3 sm:p-5 text-center">
             <div
-              className="relative w-full max-w-lg sm:max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+              className="relative w-full max-w-lg sm:max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-2rem)] animate-fade-in"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: Dark Blue #184C78 */}
-              <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <MessageSquarePlus className="w-4 h-4 text-sky-300" />
-                  </div>
-                  <div>
-                    <h3 id="modal-report-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                      Kirim Laporan / Tanggapan Warga
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                      Laporan akan diteruskan ke dinas teknis terkait dan tercatat secara transparan di dashboard.
-                    </p>
-                  </div>
+              {/* Header: Navy #0F2A42 */}
+              <div className="bg-[#0F2A42] text-white px-6 py-5 flex items-start justify-between gap-4 shrink-0">
+                <div>
+                  <h3 id="modal-report-title" className="font-heading text-xl font-extrabold leading-tight">
+                    Lapor proyek
+                  </h3>
+                  <p className="text-xs text-white/80 mt-1 leading-relaxed">
+                    Diteruskan ke dinas terkait dan tercatat di dashboard.
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsNewReportModalOpen(false)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
+                  onClick={() => {
+                    if (!isSubmittingReport) {
+                      setIsNewReportModalOpen(false);
+                      setReportError(null);
+                    }
+                  }}
+                  className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   title="Tutup Modal"
                   aria-label="Tutup Modal"
                 >
@@ -1235,102 +1342,164 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
                 </button>
               </div>
 
-              {/* Scrollable Form Body */}
+              {/* Scrollable Body */}
               <form onSubmit={handleSubmitReport} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                  {existingReportForSelected && (
-                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-medium space-y-1">
-                      <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Anda Sudah Mengajukan Aduan Pada Proyek Ini</span>
-                      </div>
-                      <p className="leading-relaxed text-[11px]">
-                        Anda telah memiliki aduan: <strong>"{existingReportForSelected.judul}"</strong>. Setiap warga hanya diperkenankan memiliki 1 aduan aktif per proyek. Silakan gunakan fitur <strong>Edit Pengaduan</strong> di riwayat aduan Anda jika belum ditanggapi dinas.
+                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs scrollbar-thin">
+                  <div>
+                    <label htmlFor="lapor-proyek-select" className="block text-xs font-bold text-slate-900 mb-1.5">
+                      Proyek
+                    </label>
+                    <select
+                      id="lapor-proyek-select"
+                      value={reportForm.proyek_id}
+                      onChange={(e) => {
+                        setReportForm({ ...reportForm, proyek_id: Number(e.target.value) });
+                        setReportError(null);
+                      }}
+                      className="w-full min-h-[44px] px-3.5 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0F2A42] text-xs sm:text-sm font-medium text-slate-900"
+                    >
+                      {projects.map((p) => {
+                        const hasActive = laporanList.some(
+                          (lap) => lap.proyek_id === p.id && lap.status !== 'selesai' && lap.status !== 'ditolak'
+                        );
+                        return (
+                          <option key={p.id} value={p.id}>
+                            {p.nama_proyek}{hasActive ? ' (Aduan aktif)' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  {existingReportForSelected ? (
+                    <div className="bg-[#FFF6E5] rounded-2xl p-5 space-y-2.5">
+                      <h4 className="font-heading text-sm font-extrabold text-slate-900">
+                        Anda sudah punya aduan aktif di proyek ini
+                      </h4>
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">
+                        &ldquo;{existingReportForSelected.judul}&rdquo;
                       </p>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {canEditExistingReport
+                          ? 'Satu warga hanya bisa punya satu aduan aktif per proyek. Aduan ini masih bisa diubah selama belum ditanggapi dinas.'
+                          : 'Satu warga hanya bisa punya satu aduan aktif per proyek. Aduan ini sedang ditangani dinas sehingga tidak dapat diubah lagi.'}
+                      </p>
+                      <div className="pt-2">
+                        {canEditExistingReport ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAduan(existingReportForSelected);
+                              setEditJudul(existingReportForSelected.judul || '');
+                              setEditIsi(existingReportForSelected.isi_laporan || '');
+                              setEditError(null);
+                              setIsNewReportModalOpen(false);
+                            }}
+                            className="min-h-[42px] px-5 rounded-xl bg-[#0F2A42] hover:bg-[#173A58] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                          >
+                            Edit aduan saya
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-amber-200 text-xs font-semibold text-amber-800">
+                            Status: {existingReportForSelected.status === 'diproses' ? 'Sedang diproses' : 'Menunggu'}
+                          </span>
+                        )}
+                      </div>
                     </div>
+                  ) : (
+                    <>
+                      {reportError && (
+                        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 font-semibold text-xs">
+                          {reportError}
+                        </div>
+                      )}
+
+                      <div>
+                        <label htmlFor="lapor-kategori-select" className="block text-xs font-bold text-slate-900 mb-1.5">
+                          Kategori laporan
+                        </label>
+                        <select
+                          id="lapor-kategori-select"
+                          value={reportForm.kategori_aduan}
+                          onChange={(e) =>
+                            setReportForm({
+                              ...reportForm,
+                              kategori_aduan: e.target.value,
+                              kategori: mapKategoriToEnum(e.target.value),
+                            })
+                          }
+                          className="w-full min-h-[44px] px-3.5 border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0F2A42] text-xs sm:text-sm font-medium text-slate-900"
+                        >
+                          <option value="Dampak Lingkungan & Keselamatan">Dampak Lingkungan &amp; Keselamatan</option>
+                          <option value="Jadwal & Akses Jalan">Jadwal &amp; Akses Jalan</option>
+                          <option value="Kualitas Mutu Bangunan">Kualitas Mutu Bangunan</option>
+                          <option value="Apresiasi & Fasilitas">Apresiasi &amp; Fasilitas</option>
+                          <option value="Lainnya">Lainnya</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label htmlFor="lapor-judul-input" className="block text-xs font-bold text-slate-900 mb-1.5">
+                          Judul ringkas
+                        </label>
+                        <input
+                          id="lapor-judul-input"
+                          type="text"
+                          required
+                          maxLength={160}
+                          placeholder="Contoh: Rambu keselamatan malam hari perlu ditambah"
+                          value={reportForm.judul}
+                          onChange={(e) => setReportForm({ ...reportForm, judul: e.target.value })}
+                          className="w-full min-h-[44px] px-3.5 border border-slate-300 rounded-xl outline-none focus:border-[#0F2A42] text-xs sm:text-sm text-slate-900"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="lapor-isi-input" className="block text-xs font-bold text-slate-900 mb-1.5">
+                          Uraian detail laporan
+                        </label>
+                        <textarea
+                          id="lapor-isi-input"
+                          rows={4}
+                          required
+                          maxLength={2000}
+                          placeholder="Jelaskan secara runtut kejadian, kendala, atau saran konstruktif yang Anda temukan di lokasi..."
+                          value={reportForm.isi_laporan}
+                          onChange={(e) => setReportForm({ ...reportForm, isi_laporan: e.target.value })}
+                          className="w-full p-3.5 border border-slate-300 rounded-xl outline-none focus:border-[#0F2A42] text-xs sm:text-sm text-slate-900 leading-relaxed"
+                        />
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Kata tidak pantas disaring otomatis di server sebelum laporan disimpan.</span>
+                        </div>
+                      </div>
+                    </>
                   )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Pilih Proyek Terkait</label>
-                      <select
-                        value={reportForm.proyek_id}
-                        onChange={(e) => setReportForm({ ...reportForm, proyek_id: Number(e.target.value) })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl bg-white outline-none focus:border-[#2980B9] text-xs font-medium"
-                      >
-                        {projects.map((p) => {
-                          const alreadyReported = laporanList.some((lap) => lap.proyek_id === p.id);
-                          return (
-                            <option key={p.id} value={p.id}>
-                              {p.nama_proyek} {alreadyReported ? '(⚠️ Sudah Pernah Anda Adukan)' : ''}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-[#184C78] mb-1">Kategori Laporan</label>
-                      <select
-                        value={reportForm.kategori_aduan}
-                        onChange={(e) => setReportForm({ ...reportForm, kategori_aduan: e.target.value })}
-                        className="w-full p-2.5 border border-[#DCE0E6] rounded-xl bg-white outline-none focus:border-[#2980B9] text-xs font-medium"
-                      >
-                        <option value="Dampak Lingkungan & Keselamatan">Dampak Lingkungan & Keselamatan</option>
-                        <option value="Jadwal & Akses Jalan">Jadwal & Akses Jalan</option>
-                        <option value="Kualitas Mutu Bangunan">Kualitas Mutu Bangunan</option>
-                        <option value="Apresiasi & Fasilitas">Apresiasi & Fasilitas</option>
-                        <option value="Lainnya">Lainnya</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Judul Ringkas</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Rambu keselamatan malam hari perlu ditambah"
-                      value={reportForm.judul}
-                      onChange={(e) => setReportForm({ ...reportForm, judul: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-[#184C78] mb-1">Uraian Detail Laporan</label>
-                    <textarea
-                      rows={4}
-                      required
-                      placeholder="Jelaskan secara runtut kejadian, kendala, atau saran konstruktif yang Anda temukan di lokasi..."
-                      value={reportForm.isi_laporan}
-                      onChange={(e) => setReportForm({ ...reportForm, isi_laporan: e.target.value })}
-                      className="w-full p-2.5 border border-[#DCE0E6] rounded-xl outline-none focus:border-[#2980B9] text-xs leading-relaxed"
-                    />
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#6C757D] mt-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Dilengkapi Sensor Otomatis: Kata tidak pantas akan difilter demi etika komunikasi publik.</span>
-                    </div>
-                  </div>
                 </div>
 
-                {/* Sticky Responsive Footer */}
-                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsNewReportModalOpen(false)}
-                    className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!!existingReportForSelected}
-                    className="w-full sm:w-auto px-5 py-2 text-xs font-bold text-white bg-[#184C78] hover:bg-[#12395b] rounded-xl shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-center"
-                  >
-                    {existingReportForSelected ? 'Proyek Sudah Diadukan' : 'Kirim Laporan Sekarang'}
-                  </button>
-                </div>
+                {/* Sticky Footer (only shown when form is visible) */}
+                {!existingReportForSelected && (
+                  <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isSubmittingReport}
+                      onClick={() => {
+                        setIsNewReportModalOpen(false);
+                        setReportError(null);
+                      }}
+                      className="w-full sm:w-auto min-h-[42px] px-4 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmittingReport}
+                      className="w-full sm:w-auto min-h-[42px] px-5 text-xs sm:text-sm font-bold text-white bg-[#0F2A42] hover:bg-[#173A58] rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {isSubmittingReport ? 'Mengirim...' : 'Kirim laporan'}
+                    </button>
+                  </div>
+                )}
               </form>
             </div>
           </div>

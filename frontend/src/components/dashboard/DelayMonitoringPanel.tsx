@@ -292,8 +292,6 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
   const delayedProjects = [...lateProjects, ...riskProjects];
 
-  const maxGap = Math.max(1, ...delayedProjects.map(getGap));
-
   const delayComplaints = reports.filter(
     (r) =>
       (r.kategori === 'keterlambatan' || r.kategori_aduan?.toLowerCase().includes('terlambat')) &&
@@ -516,44 +514,80 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       {/* Ringkasan Agregat Backend untuk Pimpinan (per Dinas & per Kecamatan) */}
       {mode === 'pimpinan' && keterlambatanStats && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-[#184C78]">Rekap Keterlambatan per Dinas</h4>
-            {keterlambatanStats.per_dinas.length === 0 ? (
-              <p className="text-xs text-slate-500">Belum ada data proyek dinas.</p>
-            ) : (
-              <div className="space-y-1.5 text-xs">
-                {keterlambatanStats.per_dinas.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-100">
-                    <span className="font-semibold text-slate-800 truncate max-w-[55%]">{d.nama}</span>
-                    <div className="flex items-center gap-2 text-[11px]">
-                      <span className="text-emerald-700 font-bold">{d.tepat_waktu} Tepat</span>
-                      <span className="text-amber-700 font-bold">{d.berisiko} Risiko</span>
-                      <span className="text-red-700 font-bold">{d.terlambat} Telat</span>
-                    </div>
-                  </div>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                  <th className="py-3 pl-5 pr-2 font-medium">Per dinas</th>
+                  <th className="py-3 px-2.5 font-medium text-center">Tepat</th>
+                  <th className="py-3 px-2.5 font-medium text-center">Risiko</th>
+                  <th className="py-3 pl-2.5 pr-5 font-medium text-center">Telat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {keterlambatanStats.per_dinas.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-5 text-center text-xs text-slate-500">
+                      Belum ada data proyek dinas.
+                    </td>
+                  </tr>
+                ) : keterlambatanStats.per_dinas.map((d) => (
+                  <tr key={d.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[240px] truncate">
+                      {(d.nama || '').replace(/\s*Kabupaten\s+Lamongan\s*/gi, '').trim()}
+                    </td>
+                    <td className="py-3 px-2.5 text-center font-bold tabular-nums text-[#0D7A5F]">
+                      {d.tepat_waktu}
+                    </td>
+                    <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${d.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
+                      {d.berisiko}
+                    </td>
+                    <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums ${d.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
+                      {d.terlambat}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            )}
+              </tbody>
+            </table>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-[#184C78]">Rekap Keterlambatan per Kecamatan</h4>
-            {keterlambatanStats.per_kecamatan.length === 0 ? (
-              <p className="text-xs text-slate-500">Belum ada data wilayah proyek.</p>
-            ) : (
-              <div className="max-h-48 overflow-y-auto space-y-1.5 text-xs pr-1">
-                {keterlambatanStats.per_kecamatan.map((k) => (
-                  <div key={k.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-100">
-                    <span className="font-semibold text-slate-800 truncate max-w-[55%]">{k.nama}</span>
-                    <div className="flex items-center gap-2 text-[11px]">
-                      <span className="text-emerald-700 font-bold">{k.tepat_waktu} Tepat</span>
-                      <span className="text-amber-700 font-bold">{k.berisiko} Risiko</span>
-                      <span className="text-red-700 font-bold">{k.terlambat} Telat</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="max-h-[230px] overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-white z-10">
+                  <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                    <th className="py-3 pl-5 pr-2 font-medium">Per kecamatan</th>
+                    <th className="py-3 px-2.5 font-medium text-center">Tepat</th>
+                    <th className="py-3 px-2.5 font-medium text-center">Risiko</th>
+                    <th className="py-3 pl-2.5 pr-5 font-medium text-center">Telat</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {keterlambatanStats.per_kecamatan.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-5 text-center text-xs text-slate-500">
+                        Belum ada data wilayah proyek.
+                      </td>
+                    </tr>
+                  ) : keterlambatanStats.per_kecamatan.map((k) => (
+                    <tr key={k.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pl-5 pr-2 font-medium text-slate-800 max-w-[240px] truncate">
+                        {k.nama}
+                      </td>
+                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${k.tepat_waktu > 0 ? 'text-[#0D7A5F]' : 'text-slate-400'}`}>
+                        {k.tepat_waktu}
+                      </td>
+                      <td className={`py-3 px-2.5 text-center font-bold tabular-nums ${k.berisiko > 0 ? 'text-[#9A5B13]' : 'text-slate-400'}`}>
+                        {k.berisiko}
+                      </td>
+                      <td className={`py-3 pl-2.5 pr-5 text-center font-bold tabular-nums ${k.terlambat > 0 ? 'text-[#B91C1C]' : 'text-slate-400'}`}>
+                        {k.terlambat}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1487,7 +1521,7 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         )
       )}
 
-      {/* Daftar Proyek Berisiko / Terlambat (Mode Pimpinan - Tidak Diubah) */}
+      {/* Daftar Proyek Berisiko / Terlambat (Mode Pimpinan - Redesigned Clean Rows) */}
       {mode === 'pimpinan' && (delayedProjects.length === 0 ? (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           Tidak ada proyek berstatus berisiko atau terlambat berdasarkan jadwal rencana saat ini.
@@ -1495,35 +1529,42 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
       ) : (
         <div className="space-y-4">
           {lateProjects.length > 0 && (
-            <div className="rounded-2xl bg-[#FEF2F2] p-5 sm:p-6 space-y-4">
-              <div className="text-sm font-bold text-[#B91C1C]">
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-5 py-2.5 bg-[#FEF2F2] border-b border-[#FEE2E2] text-xs font-bold text-[#B91C1C]">
                 {lateProjects.length} terlambat
               </div>
-              <div className="space-y-4">
+              <div className="divide-y divide-slate-100">
                 {lateProjects.map((p) => {
                   const gap = getGap(p);
-                  const barWidth = `${Math.max(12, Math.round((gap / maxGap) * 82))}%`;
-                  const aktual = Math.round(Number(p.progres_persen || 0));
-                  const target = p.progres_rencana != null ? `${Math.round(Number(p.progres_rencana))}%` : '-';
+                  const aktual = Math.max(0, Math.min(100, Math.round(Number(p.progres_persen || 0))));
+                  const hasTarget = p.progres_rencana != null;
+                  const targetNum = hasTarget ? Math.max(0, Math.min(100, Math.round(Number(p.progres_rencana)))) : null;
                   return (
                     <div
                       key={p.id}
-                      className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] items-center gap-2 sm:gap-5"
+                      className="px-5 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_96px_64px] items-center gap-3"
                     >
-                      <div className="text-sm font-bold text-[#0F172A] truncate" title={p.nama_proyek}>
+                      <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate" title={p.nama_proyek}>
                         {p.nama_proyek}
                       </div>
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative h-2 rounded-full bg-slate-100 overflow-visible">
                         <div
-                          className="h-7 rounded-md bg-[#B91C1C] transition-all duration-300 shrink-0"
-                          style={{ width: barWidth }}
+                          className="h-full rounded-full bg-[#B91C1C]"
+                          style={{ width: `${aktual}%` }}
                         />
-                        <span className="text-base font-extrabold text-[#B91C1C] tabular-nums shrink-0">
-                          {gap}%
-                        </span>
+                        {targetNum !== null && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-0.5 w-[2px] h-3 rounded-full bg-slate-800"
+                            style={{ left: `${targetNum}%` }}
+                          />
+                        )}
                       </div>
-                      <div className="text-xs text-[#475569] tabular-nums shrink-0 sm:text-right">
-                        {aktual}% dari {target}
+                      <div className="text-[11px] text-slate-500 tabular-nums md:text-right whitespace-nowrap">
+                        {aktual}% dari {targetNum !== null ? `${targetNum}%` : '-'}
+                      </div>
+                      <div className="text-sm sm:text-base font-extrabold text-[#B91C1C] tabular-nums md:text-right whitespace-nowrap">
+                        -{Math.abs(gap)}%
                       </div>
                     </div>
                   );
@@ -1533,35 +1574,42 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
           )}
 
           {riskProjects.length > 0 && (
-            <div className="rounded-2xl bg-[#FFF9EB] p-5 sm:p-6 space-y-4">
-              <div className="text-sm font-bold text-[#8A5300]">
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-5 py-2.5 bg-[#FFFBEB] border-b border-[#FEF3C7] text-xs font-bold text-[#92400E]">
                 {riskProjects.length} berisiko
               </div>
-              <div className="space-y-4">
+              <div className="divide-y divide-slate-100">
                 {riskProjects.map((p) => {
                   const gap = getGap(p);
-                  const barWidth = `${Math.max(12, Math.round((gap / maxGap) * 82))}%`;
-                  const aktual = Math.round(Number(p.progres_persen || 0));
-                  const target = p.progres_rencana != null ? `${Math.round(Number(p.progres_rencana))}%` : '-';
+                  const aktual = Math.max(0, Math.min(100, Math.round(Number(p.progres_persen || 0))));
+                  const hasTarget = p.progres_rencana != null;
+                  const targetNum = hasTarget ? Math.max(0, Math.min(100, Math.round(Number(p.progres_rencana)))) : null;
                   return (
                     <div
                       key={p.id}
-                      className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] items-center gap-2 sm:gap-5"
+                      className="px-5 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_96px_64px] items-center gap-3"
                     >
-                      <div className="text-sm font-bold text-[#0F172A] truncate" title={p.nama_proyek}>
+                      <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate" title={p.nama_proyek}>
                         {p.nama_proyek}
                       </div>
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative h-2 rounded-full bg-slate-100 overflow-visible">
                         <div
-                          className="h-7 rounded-md bg-[#8A5300] transition-all duration-300 shrink-0"
-                          style={{ width: barWidth }}
+                          className="h-full rounded-full bg-[#9A5B13]"
+                          style={{ width: `${aktual}%` }}
                         />
-                        <span className="text-base font-extrabold text-[#8A5300] tabular-nums shrink-0">
-                          {gap}%
-                        </span>
+                        {targetNum !== null && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-0.5 w-[2px] h-3 rounded-full bg-slate-800"
+                            style={{ left: `${targetNum}%` }}
+                          />
+                        )}
                       </div>
-                      <div className="text-xs text-[#475569] tabular-nums shrink-0 sm:text-right">
-                        {aktual}% dari {target}
+                      <div className="text-[11px] text-slate-500 tabular-nums md:text-right whitespace-nowrap">
+                        {aktual}% dari {targetNum !== null ? `${targetNum}%` : '-'}
+                      </div>
+                      <div className="text-sm sm:text-base font-extrabold text-[#92400E] tabular-nums md:text-right whitespace-nowrap">
+                        -{Math.abs(gap)}%
                       </div>
                     </div>
                   );
@@ -1572,28 +1620,45 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
         </div>
       ))}
 
+      {/* Unified Rapor Evaluasi Proyek Bar (Mode Pimpinan) */}
       {mode === 'pimpinan' && (
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => handlePrintRapor(raporProjectId || delayedProjects[0]?.id || projects[0]?.id || 0)}
-            disabled={printLoadingKey?.startsWith('rapor-') || projects.length === 0}
-            className="px-5 py-2.5 rounded-xl border border-[#DCE0E6] bg-white text-sm font-bold text-[#0F172A] hover:bg-slate-50 disabled:opacity-60 cursor-pointer transition-colors"
-          >
-            {printLoadingKey?.startsWith('rapor-') ? 'Memuat...' : 'Cetak rapor'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowActionPanels((v) => !v)}
-            className="px-5 py-2.5 rounded-xl bg-[#0D3050] hover:bg-[#0B2540] text-white text-sm font-bold cursor-pointer transition-colors"
-          >
-            {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
-          </button>
+        <div className="bg-white rounded-2xl border border-slate-200 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-extrabold text-slate-900">Rapor evaluasi proyek</div>
+            <div className="text-xs text-slate-500">Cetak sebagai PDF</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pilih Proyek untuk Rapor Evaluasi"
+              value={raporProjectId || projects[0]?.id || 0}
+              onChange={(e) => setRaporProjectId(Number(e.target.value))}
+              className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 max-w-[230px]"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.nama_proyek}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handlePrintRapor(raporProjectId || delayedProjects[0]?.id || projects[0]?.id || 0)}
+              disabled={printLoadingKey?.startsWith('rapor-') || projects.length === 0}
+              className="min-h-[40px] px-4 rounded-xl bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs font-bold disabled:opacity-60 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {printLoadingKey?.startsWith('rapor-') ? 'Memuat...' : 'Cetak rapor proyek'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowActionPanels((v) => !v)}
+              className="min-h-[40px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {showActionPanels ? 'Sembunyikan eskalasi & revisi' : 'Buka eskalasi & revisi'}
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Cetak Rapor Evaluasi Proyek (Admin Dinas/OPD & Pimpinan) */}
-      {showActionPanels && (
+      {/* Cetak Rapor Evaluasi Proyek (Mode Dinas only - Pimpinan uses unified bar above) */}
+      {showActionPanels && mode !== 'pimpinan' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#184C78]/20 bg-[#EBF4FB]/60 p-3">
           <div className="text-xs font-bold text-[#184C78]">Cetak Rapor Evaluasi Proyek (PDF)</div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1802,15 +1867,17 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
 
       {/* Riwayat Eskalasi & Revisi Jadwal */}
       {showActionPanels && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <h4 className="text-xs font-bold text-[#184C78]">Riwayat Eskalasi Kontraktor ({escalations.length})</h4>
+      <div className="bg-white rounded-2xl border border-slate-200 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+        <div className="p-5 space-y-2.5">
+          <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+            Riwayat eskalasi kontraktor ({escalations.length})
+          </h4>
           {escalations.length === 0 ? (
             <p className="text-xs text-slate-500">Belum ada eskalasi kontraktor yang tercatat.</p>
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {escalations.map((esc) => (
-                <div key={esc.id} className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs space-y-1">
+                <div key={esc.id} className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-800 truncate">{esc.nama_proyek || `Proyek #${esc.proyek_id}`}</span>
                     {mode === 'dinas' ? (
@@ -1846,13 +1913,15 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
           )}
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div className="p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-bold text-[#184C78]">Riwayat Revisi Jadwal</h4>
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+              Riwayat revisi jadwal
+            </h4>
             <select
               value={selectedProjForRevision}
               onChange={(e) => setSelectedProjForRevision(Number(e.target.value))}
-              className="px-2 py-1 rounded border border-slate-300 bg-white text-[11px] max-w-[190px]"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] max-w-[190px]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>{p.nama_proyek}</option>
@@ -1860,11 +1929,11 @@ export const DelayMonitoringPanel: React.FC<DelayMonitoringPanelProps> = ({
             </select>
           </div>
           {revisions.length === 0 ? (
-            <p className="text-xs text-slate-500">Belum ada revisi jadwal rencana pada proyek terpilih.</p>
+            <p className="text-xs text-slate-500">Belum ada revisi jadwal pada proyek terpilih.</p>
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {revisions.map((rev) => (
-                <div key={rev.id} className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs space-y-0.5">
+                <div key={rev.id} className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-0.5">
                   <div className="font-semibold text-slate-800">{rev.nama_tahap || `Tahap #${rev.tahapan_id}`}</div>
                   <div className="text-[11px] text-slate-600">{rev.tanggal_lama} -&gt; {rev.tanggal_baru}</div>
                   <div className="text-[11px] text-slate-500 italic">{rev.alasan}</div>

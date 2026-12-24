@@ -183,7 +183,7 @@ describe('WargaDashboard', () => {
     // Modal is now open
     const modal = screen.getByRole('dialog');
     expect(modal).toBeInTheDocument();
-    expect(screen.getByText('Kirim Laporan / Tanggapan Warga')).toBeInTheDocument();
+    expect(screen.getByText('Lapor proyek')).toBeInTheDocument();
 
     // Close via X button
     const closeBtn = screen.getByRole('button', { name: /Tutup Modal/i });
@@ -242,7 +242,7 @@ describe('WargaDashboard', () => {
     await user.type(titleInput, 'Lampu penerangan mati di sekitar lokasi');
     await user.type(descInput, 'Mohon agar dipasang lampu penerangan tambahan karena sangat gelap saat malam hari.');
 
-    const submitBtn = screen.getByRole('button', { name: /Kirim Laporan Sekarang/i });
+    const submitBtn = screen.getByRole('button', { name: /Kirim laporan/i });
     await user.click(submitBtn);
 
     await waitFor(() => {

@@ -302,6 +302,7 @@ export interface TahapanResponseItem {
 
 export interface LaporanCreatePayload {
   kategori?: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
+  judul?: string | null;
   isi_laporan: string;
 }
 
@@ -317,6 +318,7 @@ export interface LaporanResponseItem {
   nama_proyek?: string | null;
   user_id: number;
   kategori?: 'umum' | 'keterlambatan' | 'kualitas' | 'keselamatan' | 'lainnya';
+  judul?: string | null;
   isi_laporan: string;
   status_tindak_lanjut: 'baru' | 'diproses' | 'ditanggapi' | 'terverifikasi' | 'ditindaklanjuti' | 'ditolak';
   tanggapan_dinas?: string | null;
@@ -325,13 +327,13 @@ export interface LaporanResponseItem {
   pelapor?: {
     id: number;
     nama: string;
-    email: string;
+    email?: string;
     role: string;
   } | null;
   penanggap?: {
     id: number;
     nama: string;
-    email: string;
+    email?: string;
     role: string;
   } | null;
 }

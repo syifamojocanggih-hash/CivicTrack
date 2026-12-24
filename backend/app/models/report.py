@@ -28,6 +28,17 @@ class LaporanKategori(str, enum.Enum):
     lainnya = "lainnya"
 
 
+# Status aduan yang dihitung masih aktif (belum selesai ditanggapi/ditolak dinas).
+# `ditanggapi` dan `ditindaklanjuti` merupakan status selesai dalam alur CivicTrack
+# (lihat reply_report & mapping frontend), sehingga warga dapat melapor kembali
+# setelah aduan sebelumnya selesai atau ditolak.
+ACTIVE_LAPORAN_STATUSES = (
+    LaporanStatus.baru,
+    LaporanStatus.diproses,
+    LaporanStatus.terverifikasi,
+)
+
+
 class LaporanMasyarakat(Base):
     __tablename__ = "laporan_masyarakat"
 
@@ -35,6 +46,7 @@ class LaporanMasyarakat(Base):
     proyek_id = Column(BigInteger, ForeignKey("proyek.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     kategori = Column(Enum(LaporanKategori), nullable=False, default=LaporanKategori.umum, server_default="umum", index=True)
+    judul = Column(String(160), nullable=True)
     isi_laporan = Column(Text, nullable=False)
     status_tindak_lanjut = Column(Enum(LaporanStatus), nullable=False, default=LaporanStatus.baru)
     tanggapan_dinas = Column(Text, nullable=True)

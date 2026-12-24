@@ -981,14 +981,14 @@ def test_laporan_masyarakat_antispam_and_ratelimit(client):
     # Bersihkan storage limiter untuk pengujian aturan bisnis pengaduan
     limiter._storage.reset()
 
-    # 6. Uji Aturan 1 Proyek 1 Aduan: Coba kirim ulang ke proyek yang sama -> HARUS DITOLAK 400
+    # 6. Uji Aturan 1 Proyek 1 Aduan Aktif: Coba kirim ulang ke proyek yang sama -> HARUS DITOLAK 409 Conflict
     res_duplicate = client.post(
         f"/api/v1/proyek/{pid}/laporan",
         json={"isi_laporan": "Keluhan duplikat pada proyek yang sama yang harus ditolak."},
         headers=warga_headers
     )
-    assert res_duplicate.status_code == 400
-    assert "sudah memiliki pengaduan" in res_duplicate.json()["detail"].lower()
+    assert res_duplicate.status_code == 409
+    assert "sudah memiliki aduan aktif" in res_duplicate.json()["detail"].lower()
 
     # 7. Uji Fitur Edit Aduan sebelum ditanggapi dinas -> HARUS DITERIMA 200
     lap_id = res_valid_1.json()["id"]

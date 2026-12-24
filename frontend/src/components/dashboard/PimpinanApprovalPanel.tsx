@@ -195,7 +195,7 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
       {/* Single White Container with Underline Tabs + 2-Column Split */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         {/* Underline filter tabs */}
-        <div className="px-4 sm:px-6 border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
+        <div className="px-4 sm:px-6 border-b border-slate-200 flex items-center gap-1 overflow-x-auto overflow-y-hidden">
           {(
             [
               { id: 'menunggu', label: 'Menunggu' },
@@ -211,7 +211,7 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setStatusFilter(opt.id)}
-                className={`px-3.5 min-h-[46px] text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-3.5 min-h-[46px] text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? 'border-[#0E3A5D] text-[#0E3A5D]'
                     : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -223,13 +223,8 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
           })}
         </div>
 
-        {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            Memuat daftar pengajuan...
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            {/* B: Pengajuan Perubahan APBD */}
+        <div className={`grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 min-h-[220px] transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
+          {/* B: Pengajuan Perubahan APBD */}
             <section className="p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-slate-900">
@@ -505,7 +500,6 @@ export const PimpinanApprovalPanel: React.FC<PimpinanApprovalPanelProps> = ({
               )}
             </section>
           </div>
-        )}
       </div>
 
       {/* Decision Modal */}

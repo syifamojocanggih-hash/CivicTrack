@@ -2,39 +2,27 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { offsetJakartaDateISO } from '../../utils/dateFormat';
 import {
-  Building2,
-  FolderKanban,
   MessageSquare,
   Wrench,
   Plus,
   CheckCircle2,
   ChevronDown,
   Search,
-  Upload,
-  DollarSign,
-  MapPin,
   Sparkles,
   Check,
   AlertTriangle,
   Clock,
-  Key,
   ShieldCheck,
-  Lock,
   RefreshCw,
-  Copy,
   CheckCheck,
   Eye,
   EyeOff,
   Edit3,
   X,
   AlertCircle,
-  User,
   Film,
-  Camera,
   Image as ImageIcon,
   Trash2,
-  Globe,
-  FileText,
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -279,6 +267,9 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
   const [searchProj, setSearchProj] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('semua');
   const [focusedMapProjectId, setFocusedMapProjectId] = useState<number | null>(null);
+  const [showAllKeys, setShowAllKeys] = useState(false);
+  const [revealedKeyIds, setRevealedKeyIds] = useState<Record<number, boolean>>({});
+  const [showEditPin, setShowEditPin] = useState(false);
 
   React.useEffect(() => {
     setProjectList(projects);
@@ -2986,33 +2977,33 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
           >
             <div className="flex min-h-full items-center justify-center p-2.5 sm:p-4 md:p-6 text-center">
               <div
-                className="relative w-full max-w-lg sm:max-w-2xl lg:max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col text-left border border-[#DCE0E6] my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
+                className="relative w-full max-w-lg sm:max-w-2xl lg:max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col text-left border border-slate-200 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] animate-fade-in"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Header: Dark Blue #184C78 */}
-                <div className="bg-[#184C78] text-white px-5 sm:px-6 py-4 flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                      <Edit3 className="w-4 h-4 text-amber-300" />
+                {/* Clean White Header with subtle curved lines */}
+                <div className="relative bg-white border-b border-slate-200 px-6 sm:px-8 py-5 flex items-start justify-between gap-4 shrink-0 overflow-hidden">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 360 120"
+                    fill="none"
+                    className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-60"
+                  >
+                    <path d="M80 -20 C 110 50, 190 90, 380 65" stroke="#E2E8F0" strokeWidth="1.5" />
+                    <path d="M125 -20 C 155 60, 230 105, 380 90" stroke="#E2E8F0" strokeWidth="1.5" />
+                    <path d="M170 -20 C 200 70, 270 115, 380 112" stroke="#E2E8F0" strokeWidth="1.5" />
+                  </svg>
+                  <div className="relative z-10 min-w-0">
+                    <div className="text-[11px] font-medium text-slate-500 leading-tight">
+                      Sunting data proyek · {editCode}
                     </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 id="modal-edit-project-title" className="font-heading text-base sm:text-lg font-bold leading-tight">
-                          Sunting Data Proyek: {editingProject.nama_proyek}
-                        </h3>
-                        <span className="font-mono text-xs font-bold bg-white/20 px-2 py-0.5 rounded border border-white/30 text-white">
-                          {editCode}
-                        </span>
-                      </div>
-                      <p className="text-[11px] sm:text-xs text-white/80 mt-0.5 leading-tight">
-                        Perbarui spesifikasi teknis, pagu anggaran, jadwal pelaksanaan, dan capaian progres fisik.
-                      </p>
-                    </div>
+                    <h3 id="modal-edit-project-title" className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-snug mt-0.5 break-words">
+                      {editingProject.nama_proyek}
+                    </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditingProject(null)}
-                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-3"
+                    className="relative z-10 min-w-[36px] min-h-[36px] rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     title="Tutup Modal"
                     aria-label="Tutup Modal"
                   >
@@ -3020,552 +3011,531 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
                   </button>
                 </div>
 
-                {/* Scrollable Form Body */}
+                {/* Scrollable 2-Column Editorial Form Body */}
                 <form onSubmit={handleUpdateProject} className="flex flex-col flex-1 overflow-hidden min-h-0">
-                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
-                    {editError && (
-                      <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-start gap-2">
-                        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                        <div>
-                          <strong className="block font-semibold">Validasi Gagal</strong>
-                          <span>{editError}</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Banner Proyek Selesai - Data Terkunci */}
-                    {isProjectCompleted && (
-                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-xs flex items-start gap-2.5">
-                        <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                        <div>
-                          <div className="font-bold text-emerald-950 flex items-center gap-2">
-                            <span>Proyek Berstatus Selesai (FHO / PHO)</span>
-                            <span className="bg-emerald-100 text-emerald-800 font-mono text-[10px] px-2 py-0.5 rounded border border-emerald-300">
-                              Data Inti Terkunci
-                            </span>
+                  <div className="flex-1 overflow-y-auto px-6 sm:px-8 divide-y divide-slate-200 text-xs scrollbar-thin">
+                    {(editError || isProjectCompleted) && (
+                      <div className="py-4 space-y-3">
+                        {editError && (
+                          <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-start gap-2">
+                            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block font-semibold">Validasi Gagal</strong>
+                              <span>{editError}</span>
+                            </div>
                           </div>
-                          <p className="text-emerald-800 text-[11px] mt-0.5 leading-relaxed">
-                            Pagu anggaran, nama proyek, kategori sektor, dan jadwal pelaksanaan dikunci demi kepatuhan audit LPSE &amp; BPK RI karena proyek telah selesai 100%.
-                          </p>
-                        </div>
+                        )}
+                        {isProjectCompleted && (
+                          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-xs flex items-start gap-2.5">
+                            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                            <div>
+                              <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-2">
+                                <span>Proyek Berstatus Selesai (FHO / PHO)</span>
+                                <span className="bg-emerald-100 text-emerald-800 font-mono text-[10px] px-2 py-0.5 rounded border border-emerald-300">
+                                  Data Inti Terkunci
+                                </span>
+                              </div>
+                              <p className="text-emerald-800 text-[11px] mt-0.5 leading-relaxed">
+                                Pagu anggaran, nama proyek, kategori sektor, dan jadwal pelaksanaan dikunci demi kepatuhan audit LPSE &amp; BPK RI karena proyek telah selesai 100%.
+                              </p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {/* Bagian Kredensial Akses Penanggung Jawab Proyek (Request 3) */}
-                    <div className="p-3.5 bg-gradient-to-r from-[#184C78]/5 via-[#184C78]/10 to-amber-500/10 border border-[#184C78]/20 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-bold text-[#184C78] text-xs">
-                          <Key className="w-3.5 h-3.5 text-amber-600" />
-                          <span>Kredensial Login Penanggung Jawab Proyek (PJ)</span>
-                        </div>
-                        <span className="text-[10px] text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-full font-semibold border border-[#c5def2]">
-                          Akses Khusus Dinas &amp; Rekanan
-                        </span>
+                    {/* SECTION 1: DATA PROYEK */}
+                    <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                      <div>
+                        <h4 className="text-sm font-extrabold text-slate-900">Data proyek</h4>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          Spesifikasi, anggaran, jadwal, dan capaian fisik.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-slate-600 leading-snug">
-                        Kombinasi Kode Proyek dan Password / PIN ini digunakan oleh pihak penanggung jawab untuk login pada Portal Penanggung Jawab Proyek.
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        <div className="flex items-center justify-between p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs">
+                      <div className="space-y-4">
+                        <div>
+                          <label htmlFor="edit_nama_proyek" className="block font-semibold text-slate-800 mb-1.5">
+                            Nama proyek {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci)</span>}
+                          </label>
+                          <input
+                            id="edit_nama_proyek"
+                            type="text"
+                            required
+                            disabled={isProjectCompleted}
+                            value={editForm.nama_proyek}
+                            onChange={(e) => setEditForm({ ...editForm, nama_proyek: e.target.value })}
+                            className={`w-full min-h-[42px] px-3.5 py-2 border rounded-xl outline-none transition-colors ${isProjectCompleted
+                              ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                              : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                              }`}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
-                            <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Kode Proyek</div>
-                            <div className="font-mono font-bold text-xs text-[#184C78] mt-0.5">{editCode}</div>
+                            <label htmlFor="edit_kategori" className="block font-semibold text-slate-800 mb-1.5">
+                              Kategori sektor
+                            </label>
+                            <div className="relative">
+                              <select
+                                id="edit_kategori"
+                                disabled={isProjectCompleted}
+                                value={editForm.kategori}
+                                onChange={(e) => setEditForm({ ...editForm, kategori: e.target.value as ProyekKategori })}
+                                className={`w-full min-h-[42px] pl-3.5 pr-9 py-2 border rounded-xl outline-none appearance-none transition-colors ${isProjectCompleted
+                                  ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                                  : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                  }`}
+                              >
+                                <option value="jalan">Jalan Raya &amp; Koridor</option>
+                                <option value="jembatan">Jembatan &amp; Penghubung</option>
+                                <option value="drainase">Drainase &amp; Saluran Air</option>
+                                <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
+                                <option value="taman">Taman &amp; Lanskap</option>
+                              </select>
+                              <ChevronDown aria-hidden="true" className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label htmlFor="edit_anggaran" className="block font-semibold text-slate-800 mb-1.5">
+                              Pagu anggaran (Rp)
+                            </label>
+                            <input
+                              id="edit_anggaran"
+                              type="number"
+                              required
+                              min={0}
+                              disabled={isProjectCompleted}
+                              value={editForm.anggaran}
+                              onChange={(e) => setEditForm({ ...editForm, anggaran: Number(e.target.value) })}
+                              className={`w-full min-h-[42px] px-3.5 py-2 border rounded-xl tabular-nums outline-none transition-colors ${isProjectCompleted
+                                ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                                : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label htmlFor="edit_tanggal_mulai" className="block font-semibold text-slate-800 mb-1.5">
+                              Tanggal mulai
+                            </label>
+                            <input
+                              id="edit_tanggal_mulai"
+                              type="date"
+                              required
+                              disabled={isProjectCompleted}
+                              value={editForm.tanggal_mulai}
+                              onChange={(e) => setEditForm({ ...editForm, tanggal_mulai: e.target.value })}
+                              className={`w-full min-h-[42px] px-3.5 py-2 border rounded-xl outline-none transition-colors ${isProjectCompleted
+                                ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                                : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="edit_estimasi_selesai" className="block font-semibold text-slate-800 mb-1.5">
+                              Estimasi selesai
+                            </label>
+                            <input
+                              id="edit_estimasi_selesai"
+                              type="date"
+                              required
+                              disabled={isProjectCompleted}
+                              value={editForm.estimasi_selesai}
+                              onChange={(e) => setEditForm({ ...editForm, estimasi_selesai: e.target.value })}
+                              className={`w-full min-h-[42px] px-3.5 py-2 border rounded-xl outline-none transition-colors ${isProjectCompleted
+                                ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                                : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label htmlFor="edit_status" className="block font-semibold text-slate-800 mb-1.5">
+                              Status proyek
+                            </label>
+                            <div className="relative">
+                              <select
+                                id="edit_status"
+                                disabled={isProjectCompleted}
+                                value={editForm.status}
+                                onChange={(e) => {
+                                  const newStatus = e.target.value as ProyekStatus;
+                                  setEditForm({
+                                    ...editForm,
+                                    status: newStatus,
+                                    progres_persen: newStatus === 'rencana' ? 0 : editForm.progres_persen,
+                                  });
+                                }}
+                                className={`w-full min-h-[42px] pl-3.5 pr-9 py-2 border rounded-xl outline-none appearance-none transition-colors ${isProjectCompleted
+                                  ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
+                                  : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                  }`}
+                              >
+                                <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
+                                <option value="berjalan">Sedang Berjalan</option>
+                                <option value="selesai">Selesai (FHO)</option>
+                                <option value="ditangguhkan">Ditangguhkan / Tertunda</option>
+                              </select>
+                              <ChevronDown aria-hidden="true" className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label htmlFor="edit_progres_persen" className="block font-semibold text-slate-800 mb-1.5">
+                              Progres fisik (%)
+                            </label>
+                            <input
+                              id="edit_progres_persen"
+                              type="number"
+                              min={0}
+                              max={100}
+                              required
+                              disabled={isProjectCompleted}
+                              value={editForm.progres_persen}
+                              onChange={(e) => setEditForm({ ...editForm, progres_persen: Number(e.target.value) })}
+                              className={`w-full min-h-[42px] px-3.5 py-2 border rounded-xl tabular-nums outline-none transition-colors ${isProjectCompleted
+                                ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
+                                : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                              Saat ini {editingProject.progres_persen}%
+                            </p>
+                          </div>
+                        </div>
+
+                        {!isProjectCompleted && editForm.progres_persen < editingProject.progres_persen && (
+                          <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                            <div className="flex items-center gap-1.5 font-bold text-amber-800 text-[11px]">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span>Penurunan progres fisik terdeteksi ({editingProject.progres_persen}% → {editForm.progres_persen}%)</span>
+                            </div>
+                            <p className="text-[11px] text-amber-900 leading-snug">
+                              Penurunan persentase progres wajib menyertakan alasan minimal 10 karakter untuk riwayat audit trail.
+                            </p>
+                            <div>
+                              <label htmlFor="edit_catatan_perubahan" className="block font-semibold text-amber-900 mb-1">
+                                Alasan penurunan progres <span className="text-red-600">*</span>
+                              </label>
+                              <textarea
+                                id="edit_catatan_perubahan"
+                                rows={2}
+                                required
+                                placeholder="Contoh: Revisi volume lapangan, perbaikan struktur cor beton yang retak..."
+                                value={editForm.catatan_perubahan}
+                                onChange={(e) => setEditForm({ ...editForm, catatan_perubahan: e.target.value })}
+                                className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* SECTION 2: PENANGGUNG JAWAB */}
+                    <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                      <div>
+                        <h4 className="text-sm font-extrabold text-slate-900">Penanggung jawab</h4>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          Tampil di peta publik sesuai data LPSE.
+                        </p>
+                      </div>
+                      <div className="space-y-3.5">
+                        <div>
+                          <label className="block font-semibold text-slate-800 mb-1.5">
+                            Dinas penanggung jawab
+                          </label>
+                          <div className="relative">
+                            <select
+                              disabled={isProjectCompleted}
+                              value={editForm.dinas_id}
+                              onChange={(e) => {
+                                const selId = Number(e.target.value);
+                                const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
+                                setEditForm({
+                                  ...editForm,
+                                  dinas_id: selId,
+                                  nama_dinas: selDinas ? selDinas.nama : editForm.nama_dinas,
+                                });
+                              }}
+                              className={`w-full min-h-[42px] pl-3.5 pr-9 py-2 text-xs border rounded-xl outline-none appearance-none font-medium ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            >
+                              {DAFTAR_DINAS_LAMONGAN.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.nama}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown aria-hidden="true" className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Pejabat Pembuat Komitmen (PPK)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.pejabat_pembuat_komitmen}
+                              onChange={(e) => setEditForm({ ...editForm, pejabat_pembuat_komitmen: e.target.value })}
+                              placeholder="Contoh: Dwi Prasetyo, S.T."
+                              className={`w-full min-h-[42px] px-3.5 py-2 text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Kontraktor pelaksana
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.kontraktor_pelaksana}
+                              onChange={(e) => setEditForm({ ...editForm, kontraktor_pelaksana: e.target.value })}
+                              placeholder="Contoh: CV Jaya Abadi Konstruksi"
+                              className={`w-full min-h-[42px] px-3.5 py-2 text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Konsultan pengawas
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.konsultan_pengawas}
+                              onChange={(e) => setEditForm({ ...editForm, konsultan_pengawas: e.target.value })}
+                              placeholder="Contoh: CV Multi Rekayasa Graha"
+                              className={`w-full min-h-[42px] px-3.5 py-2 text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Kepala mandor / site manager
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.kepala_mandor}
+                              onChange={(e) => setEditForm({ ...editForm, kepala_mandor: e.target.value })}
+                              placeholder="Contoh: Budi Hermawan & Suharno"
+                              className={`w-full min-h-[42px] px-3.5 py-2 text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Nomor kontrak LPSE
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.nomor_kontrak_lpse}
+                              onChange={(e) => setEditForm({ ...editForm, nomor_kontrak_lpse: e.target.value })}
+                              placeholder="640/SPK-DRA/LAM-DRA-2026-004"
+                              className={`w-full min-h-[42px] px-3.5 py-2 font-mono text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-800 mb-1.5">
+                              Sumber pembiayaan
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isProjectCompleted}
+                              value={editForm.sumber_dana}
+                              onChange={(e) => setEditForm({ ...editForm, sumber_dana: e.target.value })}
+                              placeholder="APBD Kab. Lamongan"
+                              className={`w-full min-h-[42px] px-3.5 py-2 text-xs border rounded-xl outline-none ${isProjectCompleted ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-900 focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]'
+                                }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* SECTION 3: FOTO UTAMA */}
+                    <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                      <div>
+                        <h4 className="text-sm font-extrabold text-slate-900">Foto utama</h4>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          Banner saat proyek diklik di peta. Tanpa foto, peta menampilkan gambar pengganti.
+                        </p>
+                      </div>
+                      <div>
+                        <input
+                          type="file"
+                          ref={editPhotoInputRef}
+                          accept="image/jpeg,image/png,image/webp,image/jpg"
+                          onChange={handleEditPhotoSelect}
+                          className="hidden"
+                        />
+
+                        {editForm.foto_url ? (
+                          <div className="space-y-2">
+                            <div className="relative rounded-xl overflow-hidden border border-slate-200 h-40 bg-slate-900 group">
+                              <img
+                                src={editForm.foto_url}
+                                alt="Pratinjau Foto Proyek"
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => editPhotoInputRef.current?.click()}
+                                  className="px-3.5 py-2 bg-white text-slate-900 text-xs font-bold rounded-xl hover:bg-slate-100 cursor-pointer"
+                                >
+                                  Ganti foto
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleRemoveEditPhoto}
+                                  className="px-3.5 py-2 bg-red-600 text-white text-xs font-bold rounded-xl hover:bg-red-700 cursor-pointer"
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => editPhotoInputRef.current?.click()}
+                            className="w-full border border-dashed border-slate-300 hover:border-[#0E3A5D] bg-slate-50/60 hover:bg-slate-50 rounded-xl px-4 py-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors"
+                          >
+                            <div className="font-bold text-xs sm:text-sm text-slate-900">
+                              Pilih dan unggah foto lapangan
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              JPG, PNG, atau WebP, maksimal 8 MB
+                            </p>
+                          </button>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* SECTION 4: AKSES DAN PUBLIKASI */}
+                    <section className="py-6 grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 md:gap-8">
+                      <div>
+                        <h4 className="text-sm font-extrabold text-slate-900">Akses dan publikasi</h4>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          Dipakai penanggung jawab untuk masuk ke portalnya.
+                        </p>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        <div className="pb-3.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-slate-500">Kode proyek</div>
+                            <div className="font-mono font-extrabold text-xs sm:text-sm tracking-wider text-slate-900 mt-0.5 truncate">
+                              {editCode}
+                            </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopyText(editCode, `Kode Proyek ${editCode}`)}
-                            className="px-2 py-1 text-[11px] font-semibold text-[#184C78] bg-[#EBF4FB] hover:bg-[#d8eaf7] border border-[#c5def2] rounded-md flex items-center gap-1 transition-colors cursor-pointer"
                             title="Salin Kode Proyek"
+                            className="min-h-[38px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-900 cursor-pointer shrink-0"
                           >
-                            <Copy className="w-3 h-3" />
-                            <span>Salin</span>
+                            Salin
                           </button>
                         </div>
-                        <div className="flex items-center justify-between p-2.5 bg-white rounded-lg border border-amber-200 shadow-2xs">
-                          <div>
-                            <div className="text-[10px] text-amber-800 font-semibold uppercase tracking-wider flex items-center gap-1">
-                              <Lock className="w-3 h-3 text-amber-600" />
-                              <span>Password / Kunci Akses (PIN PJ)</span>
-                            </div>
-                            <div className="font-mono font-bold text-xs text-amber-900 mt-0.5">{editPin}</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyText(editPin, `Password PJ ${editPin}`)}
-                            className="px-2 py-1 text-[11px] font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
-                            title="Salin Password Akses Penanggung Jawab"
-                          >
-                            <Copy className="w-3 h-3" />
-                            <span>Salin</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* Bagian Pihak & Tim Penanggung Jawab Proyek Sesuai Peta */}
-                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-800 text-xs">
-                          <Building2 className="w-3.5 h-3.5 text-[#184C78]" />
-                          <span>Pihak &amp; Tim Penanggung Jawab Proyek (Sesuai LPSE di Peta)</span>
-                        </div>
-                        <span className="text-[10px] bg-white text-slate-700 px-2 py-0.5 rounded border border-slate-300 font-mono font-bold">
-                          Transparansi LPSE
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                        <div className="sm:col-span-2">
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <Building2 className="w-3 h-3 text-[#184C78]" />
-                            <span>Instansi Pengampu (Dinas Penanggung Jawab)</span>
-                          </label>
-                          <select
-                            disabled={isProjectCompleted}
-                            value={editForm.dinas_id}
-                            onChange={(e) => {
-                              const selId = Number(e.target.value);
-                              const selDinas = DAFTAR_DINAS_LAMONGAN.find((d) => d.id === selId);
-                              setEditForm({
-                                ...editForm,
-                                dinas_id: selId,
-                                nama_dinas: selDinas ? selDinas.nama : editForm.nama_dinas,
-                              });
-                            }}
-                            className={`w-full p-2 text-xs border rounded-lg outline-none font-medium ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          >
-                            {DAFTAR_DINAS_LAMONGAN.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.nama}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <User className="w-3 h-3 text-[#184C78]" />
-                            <span>Pejabat Pembuat Komitmen (PPK)</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.pejabat_pembuat_komitmen}
-                            onChange={(e) => setEditForm({ ...editForm, pejabat_pembuat_komitmen: e.target.value })}
-                            placeholder="Contoh: Dwi Prasetyo, S.T. (Dinas PRKPCK)"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <Building2 className="w-3 h-3 text-[#184C78]" />
-                            <span>Kontraktor Pelaksana</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.kontraktor_pelaksana}
-                            onChange={(e) => setEditForm({ ...editForm, kontraktor_pelaksana: e.target.value })}
-                            placeholder="Contoh: CV Jaya Abadi Konstruksi"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3 text-[#184C78]" />
-                            <span>Konsultan Pengawas</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.konsultan_pengawas}
-                            onChange={(e) => setEditForm({ ...editForm, konsultan_pengawas: e.target.value })}
-                            placeholder="Contoh: CV Multi Rekayasa Graha"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <Wrench className="w-3 h-3 text-[#184C78]" />
-                            <span>Kepala Mandor / Site Manager</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.kepala_mandor}
-                            onChange={(e) => setEditForm({ ...editForm, kepala_mandor: e.target.value })}
-                            placeholder="Contoh: Budi Hermawan & Suharno"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <FileText className="w-3 h-3 text-[#184C78]" />
-                            <span>Nomor Kontrak LPSE</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.nomor_kontrak_lpse}
-                            onChange={(e) => setEditForm({ ...editForm, nomor_kontrak_lpse: e.target.value })}
-                            placeholder="Contoh: 640/SPK-DRA/LAM-DRA-2026-004 (SiRUP-6502849)"
-                            className={`w-full p-2 font-mono text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] text-slate-600 font-semibold mb-1 flex items-center gap-1">
-                            <DollarSign className="w-3 h-3 text-[#184C78]" />
-                            <span>Sumber Pembiayaan</span>
-                          </label>
-                          <input
-                            type="text"
-                            disabled={isProjectCompleted}
-                            value={editForm.sumber_dana}
-                            onChange={(e) => setEditForm({ ...editForm, sumber_dana: e.target.value })}
-                            placeholder="Contoh: APBD Kab. Lamongan (Drainase Perkotaan)"
-                            className={`w-full p-2 text-xs border rounded-lg outline-none ${isProjectCompleted ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                              }`}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Field Nama Proyek */}
-                    <div>
-                      <label htmlFor="edit_nama_proyek" className="block font-semibold text-[#184C78] mb-1">
-                        Nama Proyek {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci - Proyek Selesai)</span>}
-                      </label>
-                      <input
-                        id="edit_nama_proyek"
-                        type="text"
-                        required
-                        disabled={isProjectCompleted}
-                        value={editForm.nama_proyek}
-                        onChange={(e) => setEditForm({ ...editForm, nama_proyek: e.target.value })}
-                        className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                          ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                          : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                          }`}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="edit_kategori" className="block font-semibold text-[#184C78] mb-1">
-                          Kategori Sektor {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci)</span>}
-                        </label>
-                        <select
-                          id="edit_kategori"
-                          disabled={isProjectCompleted}
-                          value={editForm.kategori}
-                          onChange={(e) => setEditForm({ ...editForm, kategori: e.target.value as ProyekKategori })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
-                            : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        >
-                          <option value="jalan">Jalan Raya &amp; Koridor</option>
-                          <option value="jembatan">Jembatan &amp; Penghubung</option>
-                          <option value="drainase">Drainase &amp; Saluran Air</option>
-                          <option value="fasilitas">Gedung &amp; Fasilitas Publik</option>
-                          <option value="taman">Taman &amp; Lanskap</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label htmlFor="edit_anggaran" className="block font-semibold text-[#184C78] mb-1">
-                          Pagu Anggaran (Rp) {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci - Kepatuhan Audit)</span>}
-                        </label>
-                        <input
-                          id="edit_anggaran"
-                          type="number"
-                          required
-                          min={0}
-                          disabled={isProjectCompleted}
-                          value={editForm.anggaran}
-                          onChange={(e) => setEditForm({ ...editForm, anggaran: Number(e.target.value) })}
-                          className={`w-full p-2.5 border rounded-lg font-mono outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="edit_tanggal_mulai" className="block font-semibold text-[#184C78] mb-1">
-                          Tanggal Mulai {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci)</span>}
-                        </label>
-                        <input
-                          id="edit_tanggal_mulai"
-                          type="date"
-                          required
-                          disabled={isProjectCompleted}
-                          value={editForm.tanggal_mulai}
-                          onChange={(e) => setEditForm({ ...editForm, tanggal_mulai: e.target.value })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="edit_estimasi_selesai" className="block font-semibold text-[#184C78] mb-1">
-                          Estimasi Selesai {isProjectCompleted && <span className="text-xs font-normal text-slate-500">(Terkunci)</span>}
-                        </label>
-                        <input
-                          id="edit_estimasi_selesai"
-                          type="date"
-                          required
-                          disabled={isProjectCompleted}
-                          value={editForm.estimasi_selesai}
-                          onChange={(e) => setEditForm({ ...editForm, estimasi_selesai: e.target.value })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="edit_progres_persen" className="block font-semibold text-[#184C78] mb-1">
-                          Progres Fisik (%)
-                          <span className="text-[10px] text-slate-500 font-normal ml-1">
-                            (Saat ini: {editingProject.progres_persen}%)
-                          </span>
-                        </label>
-                        <input
-                          id="edit_progres_persen"
-                          type="number"
-                          min={0}
-                          max={100}
-                          required
-                          disabled={isProjectCompleted}
-                          value={editForm.progres_persen}
-                          onChange={(e) => setEditForm({ ...editForm, progres_persen: Number(e.target.value) })}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed select-none'
-                            : 'border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="edit_status" className="block font-semibold text-[#184C78] mb-1">Status Proyek</label>
-                        <select
-                          id="edit_status"
-                          disabled={isProjectCompleted}
-                          value={editForm.status}
-                          onChange={(e) => {
-                            const newStatus = e.target.value as ProyekStatus;
-                            setEditForm({
-                              ...editForm,
-                              status: newStatus,
-                              progres_persen: newStatus === 'rencana' ? 0 : editForm.progres_persen,
-                            });
-                          }}
-                          className={`w-full p-2.5 border rounded-lg outline-none transition-colors ${isProjectCompleted
-                            ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
-                            : 'bg-white border-[#DCE0E6] focus:border-[#2980B9]'
-                            }`}
-                        >
-                          <option value="rencana">Rencana (Proyek yang Akan Datang)</option>
-                          <option value="berjalan">Sedang Berjalan</option>
-                          <option value="selesai">Selesai (FHO)</option>
-                          <option value="ditangguhkan">Ditangguhkan / Tertunda</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Peringatan & Field Wajib jika Progres Menurun (Aturan PRD 10.1) */}
-                    {!isProjectCompleted && editForm.progres_persen < editingProject.progres_persen && (
-                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
-                        <div className="flex items-center gap-1.5 font-bold text-amber-800 text-[11px]">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>Perhatian: Penurunan Progres Fisik Terdeteksi ({editingProject.progres_persen}% ➔ {editForm.progres_persen}%)</span>
-                        </div>
-                        <p className="text-[10.5px] text-amber-900 leading-snug">
-                          Sesuai ketentuan PRD Bagian 10.1, penurunan persentase progres wajib menyertakan keterangan/alasan minimal 10 karakter untuk dicatat ke riwayat audit trail.
-                        </p>
-                        <div>
-                          <label htmlFor="edit_catatan_perubahan" className="block font-semibold text-amber-900 mb-1">
-                            Alasan / Keterangan Penurunan Progres <span className="text-red-600">*</span>
-                          </label>
-                          <textarea
-                            id="edit_catatan_perubahan"
-                            rows={2}
-                            required
-                            placeholder="Contoh: Revisi volume lapangan, perbaikan struktur cor beton yang retak..."
-                            value={editForm.catatan_perubahan}
-                            onChange={(e) => setEditForm({ ...editForm, catatan_perubahan: e.target.value })}
-                            className="w-full p-2 bg-white border border-amber-300 rounded-lg outline-none focus:border-amber-500 text-xs"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Seksi Upload Foto Utama / Banner Proyek */}
-                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-bold text-[#184C78] text-xs">
-                          <Camera className="w-4 h-4 text-[#184C78]" />
-                          <span>Upload Foto Utama / Banner Proyek</span>
-                        </div>
-                        <span className="text-[10px] text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded-full font-semibold border border-[#c5def2]">
-                          Tampil di Peta Spasial
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-snug">
-                        Foto ini digunakan sebagai banner dokumentasi saat proyek diklik pada peta spasial. Jika belum diunggah, peta akan menampilkan placeholder dokumentasi belum diunggah.
-                      </p>
-
-                      <input
-                        type="file"
-                        ref={editPhotoInputRef}
-                        accept="image/jpeg,image/png,image/webp,image/jpg"
-                        onChange={handleEditPhotoSelect}
-                        className="hidden"
-                      />
-
-                      {editForm.foto_url ? (
-                        <div className="space-y-2">
-                          <div className="relative rounded-xl overflow-hidden border border-slate-300 shadow-xs h-36 bg-slate-900 group">
-                            <img
-                              src={editForm.foto_url}
-                              alt="Pratinjau Foto Proyek"
-                              className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-                            />
-                            <div className="absolute top-2 left-2 bg-emerald-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
-                              <Check className="w-3 h-3" />
-                              <span>Foto Siap Ditampilkan di Peta</span>
-                            </div>
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => editPhotoInputRef.current?.click()}
-                                className="px-3 py-1.5 bg-white text-[#184C78] text-xs font-bold rounded-lg shadow hover:bg-slate-100 transition-all cursor-pointer flex items-center gap-1"
-                              >
-                                <Upload className="w-3.5 h-3.5" />
-                                <span>Ganti Foto</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleRemoveEditPhoto}
-                                className="px-3 py-1.5 bg-red-600 text-white text-xs font-bold rounded-lg shadow hover:bg-red-700 transition-all cursor-pointer flex items-center gap-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Hapus</span>
-                              </button>
+                        <div className="py-3.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-slate-500">PIN penanggung jawab</div>
+                            <div className="font-mono font-extrabold text-xs sm:text-sm tracking-wider text-slate-900 mt-0.5 truncate">
+                              {showEditPin ? editPin : '••••••'}
                             </div>
                           </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span className="flex items-center gap-1 text-emerald-700 font-medium">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Foto siap disimpan. Klik "Simpan Perubahan" untuk memperbarui visual di peta.
-                            </span>
+                          <div className="flex items-center gap-3 shrink-0">
                             <button
                               type="button"
-                              onClick={handleRemoveEditPhoto}
-                              className="text-red-600 hover:text-red-700 font-semibold hover:underline cursor-pointer"
+                              onClick={() => setShowEditPin((v) => !v)}
+                              className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                             >
-                              Hapus Foto
+                              {showEditPin ? 'Tutup' : 'Lihat'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(editPin, `Password PJ ${editPin}`)}
+                              title="Salin Password Akses Penanggung Jawab"
+                              className="min-h-[38px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-900 cursor-pointer shrink-0"
+                            >
+                              Salin
                             </button>
                           </div>
                         </div>
-                      ) : (
-                        <div
-                          onClick={() => editPhotoInputRef.current?.click()}
-                          className="border-2 border-dashed border-slate-300 hover:border-[#184C78] bg-white hover:bg-slate-50/80 rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all group"
-                        >
-                          <div className="w-10 h-10 rounded-full bg-[#EBF4FB] text-[#184C78] flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
-                            <Camera className="w-5 h-5" />
-                          </div>
-                          <div className="font-bold text-xs text-slate-700 group-hover:text-[#184C78] transition-colors">
-                            Pilih &amp; Unggah Foto Dokumentasi Lapangan
-                          </div>
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            Format JPG, PNG, atau WebP (Maksimal 8 MB)
-                          </p>
-                        </div>
-                      )}
-                    </div>
 
-                    {/* Toggle Publikasikan ke Publik */}
-                    <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl flex items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <Globe className="w-4 h-4 text-[#184C78]" />
-                          <span className="font-semibold text-slate-800 text-xs">Publikasikan ke Publik</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${editForm.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                            }`}>
-                            {editForm.is_published ? 'Publik' : 'Draft Internal'}
-                          </span>
+                        <div className="pt-3.5 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-xs text-slate-900">Publikasikan ke publik</div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {editForm.is_published
+                                ? 'Tampil di peta warga, peringatan dini aktif'
+                                : 'Disembunyikan sebagai draft internal dinas'}
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={editForm.is_published}
+                            onChange={(e) => setEditForm({ ...editForm, is_published: e.target.checked })}
+                            className="w-4 h-4 accent-[#0E3A5D] rounded cursor-pointer shrink-0"
+                          />
                         </div>
-                        <p className="text-[10.5px] text-slate-500 leading-snug">
-                          {editForm.is_published
-                            ? 'Proyek tampil di peta publik warga dan Early Warning aktif.'
-                            : 'Proyek disembunyikan sebagai draft internal dinas.'}
-                        </p>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={editForm.is_published}
-                          onChange={(e) => setEditForm({ ...editForm, is_published: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#184C78]"></div>
-                      </label>
-                    </div>
+                    </section>
                   </div>
 
-                  {/* Sticky Responsive Footer */}
-                  <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-2.5 shrink-0">
+                  {/* Sticky Clean White Footer */}
+                  <div className="px-6 sm:px-8 py-4 bg-white border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
                     <div>
                       {currentUser.role !== 'penanggung_jawab' && (
                         <button
                           type="button"
                           onClick={() => setIsDeleteConfirmOpen(true)}
-                          className="w-full sm:w-auto px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full sm:w-auto min-h-[42px] px-2 text-xs font-semibold text-[#B91C1C] hover:text-red-800 hover:underline cursor-pointer text-center"
                           title="Hapus Proyek Ini"
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                          <span>Hapus Proyek</span>
+                          Hapus Proyek
                         </button>
                       )}
                     </div>
-                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => setEditingProject(null)}
-                        className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-center"
+                        className="w-full sm:w-auto min-h-[42px] px-5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer text-center"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmittingEdit || isProjectCompleted}
-                        className={`w-full sm:w-auto btn-primary !h-9 text-xs flex items-center justify-center gap-1.5 ${isProjectCompleted ? '!bg-slate-300 !border-slate-300 !text-slate-500 cursor-not-allowed' : ''
+                        className={`w-full sm:w-auto min-h-[42px] px-6 text-xs font-bold rounded-xl transition-colors ${isProjectCompleted
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                          : 'bg-[#0E3A5D] hover:bg-[#0B2C47] text-white cursor-pointer'
                           }`}
                         title={isProjectCompleted ? 'Data proyek selesai dikunci demi integritas audit' : 'Simpan Perubahan'}
                       >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{isProjectCompleted ? 'Data Dikunci (Audit-Lock)' : (isSubmittingEdit ? 'Menyimpan...' : 'Simpan Perubahan')}</span>
+                        {isProjectCompleted ? 'Data Dikunci (Audit-Lock)' : (isSubmittingEdit ? 'Menyimpan...' : 'Simpan perubahan')}
                       </button>
                     </div>
                   </div>
@@ -5221,238 +5191,286 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
               );
             })()}
 
-            {/* ── METRICS OVERVIEW - KHUSUS ADMIN/PIMPINAN (penanggung_jawab sudah tergabung di 1 kartu utama) ── */}
-            {!(currentUser.role === 'penanggung_jawab' && unlockedProject) && (
-              /* Regular 5-column grid for aparatur_pemerintah / pimpinan_instansi / admin_dinas */
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Total Proyek</span>
-                    <FolderKanban className="w-4 h-4 text-[#184C78]" />
+            {/* ── KELOLA PROYEK: HEADER + UNIFIED 5-KPI STRIP + TABLE ── */}
+            {!(currentUser.role === 'penanggung_jawab' && unlockedProject) && (() => {
+              const paguM = (totalAnggaran / 1_000_000_000).toFixed(1).replace('.', ',');
+              const avgProgress = projectList.length > 0
+                ? (projectList.reduce((acc, p) => acc + (Number(p.progres_persen) || 0), 0) / projectList.length).toFixed(1).replace('.', ',')
+                : '0,0';
+              return (
+                <div className="space-y-4">
+                  {/* White Header Card with subtle curved lines */}
+                  <div className="bg-white border border-slate-200 rounded-2xl px-6 py-5 relative overflow-hidden">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 360 120"
+                      fill="none"
+                      className="pointer-events-none absolute right-0 top-0 h-full w-auto opacity-60"
+                    >
+                      <path d="M80 -20 C 110 50, 190 90, 380 65" stroke="#E2E8F0" strokeWidth="1.5" />
+                      <path d="M125 -20 C 155 60, 230 105, 380 90" stroke="#E2E8F0" strokeWidth="1.5" />
+                      <path d="M170 -20 C 200 70, 270 115, 380 112" stroke="#E2E8F0" strokeWidth="1.5" />
+                    </svg>
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-heading text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                          Kelola proyek
+                        </h2>
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
+                          {projectList.length} proyek fisik tahun anggaran {new Date().getFullYear()}
+                        </p>
+                      </div>
+                      {currentUser.role !== 'penanggung_jawab' && (
+                        <button
+                          type="button"
+                          onClick={handleOpenNewProjectModal}
+                          className="min-h-[42px] px-5 rounded-xl bg-[#0E3A5D] hover:bg-[#0B2C47] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Input Proyek Baru</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#184C78] mt-1.5">
-                    {projectList.length}
-                  </div>
-                  <div className="text-[11px] text-[#1A9E6E] font-semibold mt-1">
-                    {berjalanCount} Sedang Berjalan
-                  </div>
-                </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Pagu Anggaran</span>
-                    <DollarSign className="w-4 h-4 text-[#2980B9]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                    Rp {(totalAnggaran / 1000000000).toFixed(1)}M
-                  </div>
-                  <div className="text-[11px] text-[#2980B9] font-semibold mt-1">
-                    Serapan Fisik: 68.4%
-                  </div>
-                </div>
+                  {/* Unified 5-KPI Horizontal Strip */}
+                  <div className="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-slate-500">Total proyek</div>
+                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                        {projectList.length}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                        {berjalanCount} sedang berjalan
+                      </div>
+                    </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Selesai (FHO)</span>
-                    <CheckCircle2 className="w-4 h-4 text-[#1A9E6E]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#1A9E6E] mt-1.5">
-                    {selesaiCount}
-                  </div>
-                  <div className="text-[11px] text-[#6C757D] mt-1">
-                    {tertundaCount} Ditangguhkan
-                  </div>
-                </div>
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-slate-500">Pagu anggaran</div>
+                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                        Rp {paguM} M
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                        Serapan fisik {avgProgress}%
+                      </div>
+                    </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Aduan Warga</span>
-                    <MessageSquare className="w-4 h-4 text-[#E67E22]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#212529] mt-1.5">
-                    {aduanList.length}
-                  </div>
-                  <div className="text-[11px] text-[#E67E22] font-bold mt-1">
-                    {aduanMenungguCount} Perlu Ditanggapi!
-                  </div>
-                </div>
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-slate-500">Selesai (FHO)</div>
+                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                        {selesaiCount}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                        {tertundaCount} ditangguhkan
+                      </div>
+                    </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-[#DCE0E6] shadow-xs">
-                  <div className="text-xs text-[#6C757D] font-medium flex items-center justify-between">
-                    <span>Evaluasi Cacat AI</span>
-                    <Wrench className="w-4 h-4 text-[#E74C3C]" />
-                  </div>
-                  <div className="text-2xl font-heading font-extrabold text-[#E74C3C] mt-1.5">
-                    {evaluasiList.length}
-                  </div>
-                  <div className="text-[11px] text-[#E74C3C] font-semibold mt-1">
-                    Masa Pemeliharaan
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-slate-500">Aduan warga</div>
+                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                        {aduanList.length}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                        {aduanMenungguCount} perlu ditanggapi
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-slate-500">Evaluasi cacat AI</div>
+                      <div className="font-heading text-2xl font-extrabold text-[#0B1220] mt-1 tabular-nums">
+                        {evaluasiList.length}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        Masa pemeliharaan
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {currentUser.role === 'penanggung_jawab' && unlockedProject ? null : (
-              <>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DCE0E6]">
-                  <div className="flex items-center gap-2 flex-1 max-w-md">
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                {/* Search, Show/Hide Keys & Status Filter */}
+                <div className="p-4 sm:px-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex-1 max-w-md">
                     <input
                       type="text"
-                      placeholder="Cari nama proyek, wilayah, kode seri, atau kategori..."
+                      placeholder="Cari nama, wilayah, kode seri, atau kategori"
                       value={searchProj}
                       onChange={(e) => setSearchProj(e.target.value)}
-                      className="w-full text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg outline-none focus:border-[#2980B9]"
+                      className="w-full min-h-[40px] text-xs px-3.5 py-2 border border-slate-200 rounded-xl bg-white outline-none focus:border-[#0E3A5D] focus:ring-1 focus:ring-[#0E3A5D]"
                     />
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
+                    {currentUser.role !== 'penanggung_jawab' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAllKeys((prev) => !prev);
+                          setRevealedKeyIds({});
+                        }}
+                        className="min-h-[40px] px-3.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        {showAllKeys ? 'Sembunyikan kunci' : 'Tampilkan kunci'}
+                      </button>
+                    )}
                     <select
                       value={filterStatus}
                       onChange={(e) => setFilterStatus(e.target.value)}
-                      className="text-xs px-3 py-2 border border-[#DCE0E6] rounded-lg bg-white outline-none focus:border-[#2980B9]"
+                      className="min-h-[40px] text-xs px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 outline-none focus:border-[#0E3A5D]"
                     >
-                      <option value="semua">Semua Status</option>
-                      <option value="rencana">Rencana (Mendatang)</option>
-                      <option value="berjalan">Sedang Berjalan</option>
+                      <option value="semua">Semua status</option>
+                      <option value="rencana">Rencana</option>
+                      <option value="berjalan">Berjalan</option>
                       <option value="selesai">Selesai</option>
                       <option value="ditangguhkan">Ditangguhkan</option>
                     </select>
-
-                    {currentUser.role !== 'penanggung_jawab' && (
-                      <button
-                        onClick={handleOpenNewProjectModal}
-                        className="btn-primary !h-9 text-xs flex items-center gap-1.5 shrink-0 shadow-xs"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>Input Proyek Baru</span>
-                      </button>
-                    )}
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-[#DCE0E6] shadow-xs overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-[#F5F7FA] text-[#184C78] font-heading font-bold border-b border-[#DCE0E6]">
-                        <tr>
-                          <th className="p-3.5">Kode Proyek</th>
-                          <th className="p-3.5">Nama Proyek</th>
-                          <th className="p-3.5">Anggaran (Pagu)</th>
-                          <th className="p-3.5">Progres Fisik</th>
-                          <th className="p-3.5">Status</th>
-                          {currentUser.role !== 'penanggung_jawab' && (
-                            <th className="p-3.5">Kunci Akses (PJ)</th>
-                          )}
-                          <th className="p-3.5 text-right">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#DCE0E6]">
-                        {filteredProjects.map((p) => {
-                          const getBadge = (st: string) => {
-                            if (st === 'selesai') return 'bg-[#E6F7F1] text-[#1A9E6E] border-[#B7EBD8]';
-                            if (st === 'berjalan') return 'bg-[#FEF3E7] text-[#E67E22] border-[#FBD8B3]';
-                            if (st === 'rencana' || st === 'direncanakan' || st === 'planned') return 'bg-blue-50 text-blue-700 border-blue-200';
-                            return 'bg-[#FDEDEC] text-[#E74C3C] border-[#FADBD8]';
-                          };
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[820px]">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                        <th className="py-3 pl-5 pr-3 font-medium">Proyek</th>
+                        <th className="py-3 px-3 font-medium text-right whitespace-nowrap">Pagu</th>
+                        <th className="py-3 px-3 font-medium min-w-[160px]">Progres fisik</th>
+                        <th className="py-3 px-3 font-medium whitespace-nowrap">Status</th>
+                        {currentUser.role !== 'penanggung_jawab' && (
+                          <th className="py-3 px-3 font-medium whitespace-nowrap">Kunci PJ</th>
+                        )}
+                        <th className="py-3 pl-3 pr-5 font-medium text-right whitespace-nowrap">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredProjects.map((p) => {
+                        const normalizedStatus = getDisplayStatus(p.status, p.progres_persen);
+                        const effectiveCode = getProjectEffectiveCode(p);
+                        const effectivePin = getProjectEffectivePin(p);
+                        const isPinVisible = showAllKeys || Boolean(revealedKeyIds[p.id]);
+                        const pct = Math.max(0, Math.min(100, Number(p.progres_persen) || 0));
+                        const paguFmt = Number(p.anggaran || 0) >= 1_000_000_000
+                          ? `Rp ${(Number(p.anggaran) / 1_000_000_000).toFixed(2).replace('.', ',')} M`
+                          : `Rp ${(Number(p.anggaran || 0) / 1_000_000).toFixed(1).replace('.', ',')} Jt`;
+                        const statusLabel =
+                          normalizedStatus === 'rencana'
+                            ? 'Rencana'
+                            : normalizedStatus === 'selesai'
+                              ? 'Selesai'
+                              : normalizedStatus === 'ditangguhkan'
+                                ? 'Ditangguhkan'
+                                : 'Berjalan';
+                        const statusTextCls =
+                          normalizedStatus === 'selesai'
+                            ? 'text-[#0D7A5F]'
+                            : normalizedStatus === 'ditangguhkan'
+                              ? 'text-[#B91C1C]'
+                              : normalizedStatus === 'rencana'
+                                ? 'text-slate-500'
+                                : 'text-[#0E3A5D]';
+                        const barCls =
+                          normalizedStatus === 'selesai'
+                            ? 'bg-[#0D7A5F]'
+                            : normalizedStatus === 'ditangguhkan'
+                              ? 'bg-[#B91C1C]'
+                              : 'bg-[#0E3A5D]';
 
-                          const normalizedStatus = getDisplayStatus(p.status, p.progres_persen);
-                          const effectiveCode = getProjectEffectiveCode(p);
-                          const effectivePin = getProjectEffectivePin(p);
-
-                          return (
-                            <tr key={p.id} className="hover:bg-[#F5F7FA]/70 transition-colors">
-                              <td className="p-3.5">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-bold text-[#184C78] bg-[#EBF4FB] px-2 py-0.5 rounded border border-[#c5def2]">
-                                    {effectiveCode}
-                                  </span>
-                                  <button
-                                    onClick={() => handleCopyText(effectiveCode, `Kode ${effectiveCode}`)}
-                                    className="text-[#6C757D] hover:text-[#184C78] cursor-pointer p-0.5"
-                                    title="Salin Kode Proyek"
-                                  >
-                                    <Copy className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                              <td className="p-3.5">
-                                <div className="font-bold text-[#212529]">{p.nama_proyek}</div>
-                                <div className="text-[11px] text-[#6C757D] flex items-center gap-1 mt-0.5">
-                                  <MapPin className="w-3 h-3 text-[#2980B9]" />
-                                  <span>{p.nama_wilayah} {p.nama_desa ? `• ${p.nama_desa}` : ''}</span>
-                                </div>
-                              </td>
-                              <td className="p-3.5 font-mono font-semibold text-[#212529]">
-                                Rp {(p.anggaran).toLocaleString('id-ID')}
-                              </td>
-                              <td className="p-3.5 w-36">
-                                <div className="flex justify-between text-[11px] font-bold text-[#184C78] mb-1">
-                                  <span>{p.progres_persen}%</span>
-                                </div>
-                                <div className="w-full bg-[#DCE0E6] h-2 rounded-full overflow-hidden">
+                        return (
+                          <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3.5 pl-5 pr-3 max-w-[320px]">
+                              <div className="font-bold text-xs sm:text-[13px] text-slate-900 leading-snug">
+                                {p.nama_proyek}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                {effectiveCode} · {p.nama_wilayah || 'Lamongan'}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3 text-right font-medium text-slate-800 whitespace-nowrap tabular-nums">
+                              {paguFmt}
+                            </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              <div className="flex items-center gap-3 min-w-[140px]">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                                   <div
-                                    className="bg-[#184C78] h-full rounded-full"
-                                    style={{ width: `${p.progres_persen}%` }}
+                                    className={`h-full rounded-full ${barCls}`}
+                                    style={{ width: `${pct}%` }}
                                   />
                                 </div>
-                              </td>
-                              <td className="p-3.5">
-                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${getBadge(normalizedStatus)}`}>
-                                  {normalizedStatus === 'rencana' ? 'Rencana' : normalizedStatus}
+                                <span className="font-bold text-slate-900 tabular-nums w-9 text-right">
+                                  {pct}%
                                 </span>
-                              </td>
-                              {currentUser.role !== 'penanggung_jawab' && (
-                                <td className="p-3.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="font-mono text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                      {effectivePin}
-                                    </span>
-                                    <button
-                                      onClick={() => handleCopyText(effectivePin, `Password ${effectivePin}`)}
-                                      className="text-amber-700 hover:text-amber-900 cursor-pointer p-0.5"
-                                      title="Salin Kunci Akses Khusus Penanggung Jawab"
-                                    >
-                                      <Copy className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </td>
-                              )}
-                              <td className="p-3.5 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
+                              </div>
+                            </td>
+                            <td className={`py-3.5 px-3 font-semibold whitespace-nowrap ${statusTextCls}`}>
+                              {statusLabel}
+                            </td>
+                            {currentUser.role !== 'penanggung_jawab' && (
+                              <td className="py-3.5 px-3 whitespace-nowrap w-[132px]">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <span className="inline-block w-[84px] font-mono font-bold text-xs text-slate-900 tracking-wider tabular-nums">
+                                    {isPinVisible ? effectivePin : '••••••'}
+                                  </span>
                                   <button
-                                    onClick={() => handleOpenEditModal(p)}
-                                    className="px-2.5 py-1.5 bg-[#EBF4FB] hover:bg-[#d8eaf7] text-[#184C78] font-semibold rounded-lg border border-[#c5def2] transition-colors cursor-pointer"
-                                    title="Sunting Data Proyek"
+                                    type="button"
+                                    onClick={() =>
+                                      setRevealedKeyIds((prev) => ({
+                                        ...prev,
+                                        [p.id]: !isPinVisible,
+                                      }))
+                                    }
+                                    aria-label={isPinVisible ? `Sembunyikan kunci ${effectiveCode}` : `Lihat kunci ${effectiveCode}`}
+                                    title={isPinVisible ? 'Sembunyikan kunci akses' : 'Lihat kunci akses'}
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-[#0E3A5D] hover:bg-slate-100 cursor-pointer shrink-0"
                                   >
-                                    Edit
-                                  </button>
-                                  <button
-                                    onClick={() => onOpenProjectDetail(p)}
-                                    className="px-2.5 py-1.5 bg-[#F5F7FA] hover:bg-[#EBF4FB] text-[#184C78] font-semibold rounded-lg border border-[#DCE0E6] transition-colors cursor-pointer"
-                                    title="Lihat Detail Proyek"
-                                  >
-                                    Detail
-                                  </button>
-                                  <button
-                                    onClick={() => {
-                                      setSelectedProjectForTimeline(p.id);
-                                      if (onSelectSection) onSelectSection('linimasa');
-                                    }}
-                                    className="px-2.5 py-1.5 bg-[#184C78] hover:bg-[#0f3252] text-white font-semibold rounded-lg transition-colors cursor-pointer"
-                                    title="Kelola Linimasa"
-                                  >
-                                    Linimasa
+                                    {isPinVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                                   </button>
                                 </div>
                               </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                            )}
+                            <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditModal(p)}
+                                  className="text-xs font-semibold text-slate-700 hover:text-[#0E3A5D] cursor-pointer"
+                                  title="Sunting Data Proyek"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenProjectDetail(p)}
+                                  className="text-xs font-semibold text-slate-700 hover:text-[#0E3A5D] cursor-pointer"
+                                  title="Lihat Detail Proyek"
+                                >
+                                  Detail
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedProjectForTimeline(p.id);
+                                    if (onSelectSection) onSelectSection('linimasa');
+                                  }}
+                                  className="min-h-[36px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer transition-colors"
+                                  title="Kelola Linimasa"
+                                >
+                                  Linimasa
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              </>
+
+                <div className="px-5 py-3 border-t border-slate-100 text-center text-[11px] text-slate-400 tabular-nums">
+                  Menampilkan {filteredProjects.length} dari {projectList.length} proyek
+                </div>
+              </div>
             )}
           </div>
         )}

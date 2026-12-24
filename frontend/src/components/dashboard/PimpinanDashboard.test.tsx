@@ -39,8 +39,9 @@ describe('PimpinanDashboard', () => {
 
     render(<PimpinanDashboard currentUser={{ id: 1, role: 'pimpinan_instansi', nama: 'Bupati', email: 'test@banyuwangi.go.id' }} projects={[]} activeSection="sebaran_wilayah" />);
 
-    expect(await screen.findByText('Kecamatan Banyuwangi')).toBeInTheDocument();
-    const ang = screen.getAllByText(/Rp\s?1\.0\s?M/i);
+    const banyuwangiMatches = await screen.findAllByText('Banyuwangi');
+    expect(banyuwangiMatches.length).toBeGreaterThan(0);
+    const ang = screen.getAllByText(/Rp\s?1[.,]0\s?M/i);
     expect(ang.length).toBeGreaterThan(0);
   });
 
@@ -59,7 +60,7 @@ describe('PimpinanDashboard', () => {
 
     render(<PimpinanDashboard currentUser={{ id: 1, role: 'pimpinan_instansi', nama: 'Bupati', email: 'test@banyuwangi.go.id' }} projects={[]} activeSection="sebaran_wilayah" />);
 
-    expect(await screen.findByText('Kecamatan Glagah')).toBeInTheDocument();
+    expect(await screen.findByText('Glagah')).toBeInTheDocument();
     expect(screen.getAllByText(/0 Proyek/i).length).toBeGreaterThan(0);
   });
 
@@ -181,9 +182,9 @@ describe('PimpinanDashboard', () => {
       />
     );
 
-    expect(await screen.findByText('Executive Dashboard: Lead Time Advantage')).toBeInTheDocument();
-    expect(screen.getByText('18.5 Hari Peringatan Dini')).toBeInTheDocument();
-    expect(screen.getByText('Optimal (+2.1 Hari)')).toBeInTheDocument();
+    expect(await screen.findByText('Lead time peringatan dini')).toBeInTheDocument();
+    expect(screen.getByText('18,5 hari')).toBeInTheDocument();
+    expect(screen.getByText('Optimal, dibanding target SiRUP')).toBeInTheDocument();
     expect(screen.getAllByText('140').length).toBeGreaterThan(0);
   });
 
@@ -295,9 +296,10 @@ describe('PimpinanDashboard', () => {
       />
     );
     expect(await screen.findByRole('heading', { name: /Rehabilitasi Jembatan Dinamis/i })).toBeInTheDocument();
-    expect(await screen.findByText(/Sampel: 3 Ulasan & Aduan Warga/i)).toBeInTheDocument();
-    expect(screen.getByText('66.7%')).toBeInTheDocument();
-    expect(screen.getByText('33.3%')).toBeInTheDocument();
+    expect(await screen.findByText(/Ringkasan AI dari 3 ulasan dan aduan/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 dari 3 masukan bernada positif/i)).toBeInTheDocument();
+    expect(screen.getByText('67%')).toBeInTheDocument();
+    expect(screen.getByText('33%')).toBeInTheDocument();
     expect(screen.queryByText('78.4%')).not.toBeInTheDocument();
 
     // Dynamic regional recommendations (no hardcoded Deket / Rp 34.5 M)
@@ -308,8 +310,11 @@ describe('PimpinanDashboard', () => {
         activeSection="sebaran_wilayah"
       />
     );
-    expect(await screen.findByText(/1\. Prioritas Pengawasan \(Kecamatan Tikung\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/2\. Capaian Progres Tertinggi \(Kecamatan Sukodadi\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Rp 4\.0 M/i)).toBeInTheDocument();
+    expect(await screen.findByText('Pagu terbesar')).toBeInTheDocument();
+    expect(screen.getByText('Prioritas pengawasan')).toBeInTheDocument();
+    expect(screen.getByText('Progres tertinggi')).toBeInTheDocument();
+    expect(screen.getAllByText('Tikung').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sukodadi').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Rp\s?4[.,]00?\s?M/i).length).toBeGreaterThan(0);
   });
 });

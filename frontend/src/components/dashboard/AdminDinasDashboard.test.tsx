@@ -224,7 +224,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
     expect(screen.getByText(/Penurunan Progres Fisik Terdeteksi/i)).toBeInTheDocument();
 
     // Coba submit dengan alasan kurang dari 10 karakter
-    const reasonInput = screen.getByLabelText(/Alasan \/ Keterangan Penurunan Progres/i);
+    const reasonInput = screen.getByLabelText(/Alasan penurunan progres/i);
     await user.type(reasonInput, 'revisi'); // 6 karakter < 10
 
     const submitBtn = screen.getByRole('button', { name: /Simpan Perubahan/i });
@@ -259,7 +259,7 @@ describe('AdminDinasDashboard Project Edit Validation', () => {
     await user.clear(progressInput);
     await user.type(progressInput, '35'); // Menurun dari 50 ke 35
 
-    const reasonInput = screen.getByLabelText(/Alasan \/ Keterangan Penurunan Progres/i);
+    const reasonInput = screen.getByLabelText(/Alasan penurunan progres/i);
     await user.type(reasonInput, 'Kerusakan pondasi akibat banjir bandang kemarin');
 
     const submitBtn = screen.getByRole('button', { name: /Simpan Perubahan/i });
