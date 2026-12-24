@@ -183,7 +183,7 @@ describe('WargaDashboard', () => {
     // Modal is now open
     const modal = screen.getByRole('dialog');
     expect(modal).toBeInTheDocument();
-    expect(screen.getByText('Lapor proyek')).toBeInTheDocument();
+    expect(screen.getByText('Laporkan yang Anda temukan')).toBeInTheDocument();
 
     // Close via X button
     const closeBtn = screen.getByRole('button', { name: /Tutup Modal/i });
@@ -236,13 +236,13 @@ describe('WargaDashboard', () => {
     await user.click(reportBtn);
 
     // Fill form
-    const titleInput = screen.getByPlaceholderText(/Rambu keselamatan malam hari perlu ditambah/i);
-    const descInput = screen.getByPlaceholderText(/Jelaskan secara runtut kejadian/i);
+    const titleInput = screen.getByPlaceholderText(/Rambu malam hari perlu ditambah/i);
+    const descInput = screen.getByPlaceholderText(/Apa yang terjadi, di titik mana/i);
 
     await user.type(titleInput, 'Lampu penerangan mati di sekitar lokasi');
     await user.type(descInput, 'Mohon agar dipasang lampu penerangan tambahan karena sangat gelap saat malam hari.');
 
-    const submitBtn = screen.getByRole('button', { name: /Kirim laporan/i });
+    const submitBtn = screen.getByRole('button', { name: /Kirim laporan sekarang/i });
     await user.click(submitBtn);
 
     await waitFor(() => {
@@ -293,23 +293,24 @@ describe('WargaDashboard', () => {
       />
     );
 
-    // Initial state: 5.0 / 5.0
-    expect(screen.getByText('5.0')).toBeInTheDocument();
+    // Initial state: unrated dash
+    expect(screen.getByText('—')).toBeInTheDocument();
 
-    // Find step button '1' for "Mutu & Kerapian Fisik" and click it
-    const step1KualitasBtn = screen.getByTitle('Pilih nilai 1 untuk Mutu & Kerapian Fisik');
-    fireEvent.click(step1KualitasBtn);
+    // Click star 1 for "Mutu dan kerapian" and star 5 for the other two aspects
+    fireEvent.click(screen.getByTitle('Pilih nilai 1 untuk Mutu dan kerapian'));
+    fireEvent.click(screen.getByTitle('Pilih nilai 5 untuk Ketepatan waktu'));
+    fireEvent.click(screen.getByTitle('Pilih nilai 5 untuk Manfaat bagi warga'));
 
-    // Average becomes (1 + 5 + 5) / 3 = 3.66... => 3.7 / 5.0
-    expect(screen.getByText('3.7')).toBeInTheDocument();
+    // Average becomes (1 + 5 + 5) / 3 = 3.66... => 3,7
+    expect(screen.getByText('3,7')).toBeInTheDocument();
 
     // Click overall star button for 2 stars
     const star2Btn = screen.getByTitle(/Beri rating 2 bintang/i);
     fireEvent.click(star2Btn);
 
-    // All parameters synchronize to 2 => average 2.0 / 5.0
-    expect(screen.getByText('2.0')).toBeInTheDocument();
-    expect(screen.getAllByText('2 / 5').length).toBeGreaterThanOrEqual(3);
+    // All parameters synchronize to 2 => average 2,0
+    expect(screen.getByText('2,0')).toBeInTheDocument();
+    expect(screen.getAllByText(/\(2 \/ 5\)/).length).toBeGreaterThanOrEqual(3);
   });
 
   it('persists newly submitted rating reviews so they remain visible after page refresh', async () => {
@@ -326,12 +327,17 @@ describe('WargaDashboard', () => {
       />
     );
 
+    // Rate all 3 aspects first
+    await user.click(screen.getByTitle('Pilih nilai 5 untuk Mutu dan kerapian'));
+    await user.click(screen.getByTitle('Pilih nilai 5 untuk Ketepatan waktu'));
+    await user.click(screen.getByTitle('Pilih nilai 5 untuk Manfaat bagi warga'));
+
     // Type a review comment
-    const commentInput = screen.getByPlaceholderText(/Bagikan pengalaman atau dampak positif/i);
+    const commentInput = screen.getByPlaceholderText(/Apa yang sudah baik, dan apa yang masih perlu dibenahi/i);
     await user.type(commentInput, 'Mantap sekali pengerjaannya sangat rapi!');
 
     // Submit review
-    const submitRatingBtn = screen.getByRole('button', { name: /Kirim Penilaian Kepuasan/i });
+    const submitRatingBtn = screen.getByRole('button', { name: /Kirim penilaian/i });
     await user.click(submitRatingBtn);
 
     // The review should be displayed immediately
