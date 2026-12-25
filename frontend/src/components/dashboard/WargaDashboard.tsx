@@ -21,7 +21,6 @@ import {
   AlertCircle,
   X,
   MessageSquare,
-  Compass,
   Car,
   Bike,
   Footprints,
@@ -1868,104 +1867,149 @@ export const WargaDashboard: React.FC<WargaDashboardProps> = ({
               <div className="absolute right-0 bottom-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none -mr-16 -mb-16" />
             </div>
 
-            {/* ── EARLY-WARNING IN-APP BANNER & BADGE (RADIUS & RUTENYA) ── */}
-            {(routeOverlapAlert || earlyWarningProjects.length > 0) && (
-              <div
-                className={`rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden transition-all duration-300 animate-fade-in ${routeOverlapAlert
-                  ? 'bg-gradient-to-r from-red-950 via-rose-950 to-neutral-900 text-white border-2 border-red-500/80 shadow-red-950/40'
-                  : 'bg-gradient-to-r from-purple-900/90 via-indigo-950 to-slate-900 text-white border border-purple-500/30 shadow-lg'
-                  }`}
-              >
+            {/* ── EARLY-WARNING IN-APP BANNER & SCHEMATIC ROUTE ILLUSTRATION ── */}
+            {(routeOverlapAlert || earlyWarningProjects.length > 0) && (() => {
+              const isOverlap = Boolean(routeOverlapAlert);
+              const alertTitle = isOverlap
+                ? routeOverlapAlert!.title
+                : earlyWarningProjects[0].nama_proyek;
+              const accentHex = isOverlap ? '#C42B1C' : '#D98A00';
+              const haloFill = isOverlap ? 'rgba(196,43,28,0.24)' : 'rgba(217,138,0,0.24)';
+
+              return (
                 <div
-                  className={`absolute -right-6 -bottom-6 w-40 h-40 rounded-full blur-2xl pointer-events-none ${routeOverlapAlert ? 'bg-red-500/20' : 'bg-purple-500/10'
-                    }`}
-                />
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${routeOverlapAlert
-                        ? 'bg-red-500/25 border-red-400/50 shadow-md shadow-red-500/30'
-                        : 'bg-purple-500/20 border-purple-400/30'
-                        }`}
-                    >
-                      {routeOverlapAlert ? (
-                        <AlertTriangle className="w-5 h-5 text-rose-300 animate-pulse" />
-                      ) : (
-                        <Bell className="w-5 h-5 text-purple-300 animate-bounce" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {routeOverlapAlert ? (
-                          <>
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider bg-red-600 text-white border border-red-400/80 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
-                              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                              🚨 PRIORITAS TINGGI: Rute Harianmu Terdampak!
-                            </span>
-                            <span className="text-[10px] font-mono text-rose-200 bg-rose-950/80 border border-rose-700/60 px-2 py-0.5 rounded-full">
-                              Lintasan Beririsan &lt; 100m
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider bg-purple-500/30 text-purple-200 border border-purple-400/40 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-ping" />
-                            Sistem Early-Warning (Radius &amp; LPSE)
-                          </span>
-                        )}
+                  className={`rounded-2xl overflow-hidden shadow-md border flex flex-col md:flex-row transition-all duration-300 animate-fade-in ${
+                    isOverlap
+                      ? 'bg-[#8E1A12] border-[#76150E]'
+                      : 'bg-[#D98A00] border-[#B87400]'
+                  }`}
+                >
+                  {/* Left: Text & Actions */}
+                  <div className="flex-1 p-5 sm:p-6 flex flex-col justify-center gap-3 text-white min-w-0">
+                    {isOverlap && (
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold tracking-tight bg-[#C42B1C] text-white shadow-xs">
+                          Rute harian Anda terdampak
+                        </span>
+                        <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
+                          &lt; 100 m
+                        </span>
                       </div>
-                      <h3 className="font-heading text-sm sm:text-base font-bold text-white mt-1.5">
-                        {routeOverlapAlert ? routeOverlapAlert.title : earlyWarningProjects[0].nama_proyek}
+                    )}
+
+                    <div className="space-y-1.5">
+                      <h3 className="font-heading text-lg sm:text-2xl font-extrabold text-white leading-tight tracking-tight">
+                        {isOverlap
+                          ? 'Ada pekerjaan jalan di rute Anda'
+                          : 'Siap-siap, proyek segera dikerjakan'}
                       </h3>
-                      <p
-                        className={`text-xs mt-0.5 max-w-2xl leading-relaxed ${routeOverlapAlert ? 'text-rose-100 font-medium' : 'text-purple-200/90'
-                          }`}
-                      >
-                        {routeOverlapAlert
-                          ? routeOverlapAlert.message
-                          : earlyWarningProjects[0].status === 'scheduled'
-                            ? 'Pemberitahuan H-7: Proyek ini dijadwalkan memulai pekerjaan fisik dalam 7 hari. Rekomendasi rute pengalihan arus telah aktif di menu AI Route.'
-                            : 'Kontrak LPSE/SiRUP telah terbit. Rute alternatif dan radius dampak ±1.200 meter telah dipetakan lebih awal dari Google Maps.'}
+                      <p className="text-xs sm:text-sm text-white/95 leading-relaxed max-w-2xl">
+                        <strong className="font-bold text-white">{alertTitle}</strong>{' '}
+                        {isOverlap
+                          ? 'berada kurang dari 100 m dari lintasan yang biasa Anda lalui.'
+                          : 'akan memulai pekerjaan fisik. Rute pengalihan sudah tersedia.'}
                       </p>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 flex-wrap pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (routeOverlapAlert) {
+                            onOpenAIRoute(
+                              routeOverlapAlert.project.nama_proyek,
+                              routeOverlapAlert.project,
+                              routeOverlapAlert.savedRoute
+                            );
+                          } else {
+                            onOpenAIRoute(earlyWarningProjects[0].nama_proyek);
+                          }
+                        }}
+                        className="min-h-[44px] px-5 py-2.5 bg-white hover:bg-slate-50 text-[#10253F] font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
+                      >
+                        <span>Lihat rute alternatif</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </button>
+                      {onOpenMapExplorer && (
+                        <button
+                          type="button"
+                          onClick={onOpenMapExplorer}
+                          className="min-h-[44px] px-5 py-2.5 bg-white hover:bg-slate-50 text-[#10253F] font-bold text-xs sm:text-sm rounded-xl shadow-xs inline-flex items-center justify-center transition-all cursor-pointer active:scale-98"
+                          title="Lihat Titik Proyek di Peta Spasial"
+                        >
+                          Buka peta
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (routeOverlapAlert) {
-                          onOpenAIRoute(
-                            routeOverlapAlert.project.nama_proyek,
-                            routeOverlapAlert.project,
-                            routeOverlapAlert.savedRoute
-                          );
-                        } else {
-                          onOpenAIRoute(earlyWarningProjects[0].nama_proyek);
-                        }
-                      }}
-                      className={`flex-1 md:flex-initial px-4 py-2.5 font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all hover:scale-102 cursor-pointer active:scale-98 ${routeOverlapAlert
-                        ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700 hover:from-red-500 hover:to-rose-500 text-white shadow-red-950/40 ring-2 ring-red-400/40'
-                        : 'bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white'
-                        }`}
+                  {/* Right: Schematic Route Illustration */}
+                  <div className="relative md:w-[40%] lg:w-[42%] min-h-[155px] md:min-h-[175px] bg-[#E6ECE7] shrink-0 overflow-hidden select-none">
+                    <svg
+                      viewBox="0 0 360 180"
+                      preserveAspectRatio="xMidYMid slice"
+                      className="w-full h-full block"
+                      aria-hidden="true"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Lihat Rute Alternatif AI</span>
-                    </button>
-                    {onOpenMapExplorer && (
-                      <button
-                        type="button"
-                        onClick={onOpenMapExplorer}
-                        className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs rounded-xl border border-white/20 flex items-center justify-center gap-1 transition-all cursor-pointer"
-                        title="Lihat Titik Proyek di Peta Spasial"
-                      >
-                        <Compass className="w-3.5 h-3.5 text-cyan-300" />
-                        <span className="hidden sm:inline">Peta Spasial</span>
-                      </button>
-                    )}
+                      {/* Subtle background road grid */}
+                      <rect x="0" y="0" width="360" height="180" fill="#E4EAE5" />
+                      {/* Gentle blue river wave along bottom */}
+                      <path
+                        d="M -10,142 Q 90,158 180,145 T 370,138 L 370,162 Q 270,168 180,159 T -10,156 Z"
+                        fill="#BAD4EA"
+                      />
+                      {/* Cross streets (vertical & horizontal white roads) */}
+                      <rect x="52" y="0" width="16" height="180" fill="#FFFFFF" />
+                      <rect x="272" y="0" width="16" height="180" fill="#FFFFFF" />
+                      <rect x="0" y="96" width="360" height="14" fill="#FFFFFF" />
+
+                      {/* Main route line (navy) */}
+                      <line x1="12" y1="103" x2="348" y2="103" stroke="#0F2942" strokeWidth="4.5" />
+
+                      {/* Dashed green detour path */}
+                      <path
+                        d="M 60,103 L 60,34 L 280,34 L 280,103"
+                        fill="none"
+                        stroke="#1A7A55"
+                        strokeWidth="4"
+                        strokeDasharray="10 7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+
+                      {/* Project impact halo */}
+                      <circle cx="176" cy="103" r="30" fill={haloFill} />
+                      {/* Highlighted project segment */}
+                      <line
+                        x1="142"
+                        y1="103"
+                        x2="210"
+                        y2="103"
+                        stroke={accentHex}
+                        strokeWidth="12"
+                        strokeLinecap="round"
+                      />
+                      {/* Center ringed project pin */}
+                      <circle cx="176" cy="103" r="9.5" fill="#FFFFFF" />
+                      <circle cx="176" cy="103" r="6" fill={accentHex} />
+
+                      {/* Origin hollow node (left) */}
+                      <circle cx="12" cy="103" r="7" fill="#FFFFFF" stroke="#0F2942" strokeWidth="3.5" />
+                      {/* Destination solid node (right) */}
+                      <circle cx="348" cy="103" r="7" fill="#0F2942" />
+                    </svg>
+
+                    <div className="absolute bottom-2.5 left-2.5 right-2.5 flex justify-center">
+                      <span className="inline-block bg-white/95 backdrop-blur-xs text-[#10253F] text-[10.5px] font-medium px-3 py-1 rounded-lg shadow-xs border border-slate-200/70">
+                        {isOverlap
+                          ? 'Merah: proyek · Hijau: jalur alternatif (skema)'
+                          : 'Kuning: proyek · Hijau: jalur alternatif (skema)'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* ── SPATIAL MINIMAP OVERVIEW WIDGET (GIS PREVIEW) ── */}
             {onOpenMapExplorer && (
