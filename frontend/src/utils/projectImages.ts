@@ -18,7 +18,6 @@ import perbaikanJalanAspalImg from '../assets/real_projects/perbaikan_jalan_aspa
 import dinasPerikananLamonganImg from '../assets/real_projects/dinas_perikanan_lamongan.jpg';
 import kantorPelayananLamonganImg from '../assets/real_projects/kantor_pelayanan_lamongan.jpg';
 import type { ProyekItem, DokumentasiProyek } from '../types';
-import { MOCK_DOKUMENTASI_PROYEK } from '../data/dashboardMockData';
 
 /**
  * Pemetaan Foto Dokumentasi Fisik 100% REAL LAPANGAN KABUPATEN LAMONGAN.
@@ -472,20 +471,6 @@ export function getAllProjectDocumentation(
       }
     }
   } catch {}
-
-  // Jika belum ada di localStorage, cek MOCK_DOKUMENTASI_PROYEK
-  if (docs.length === 0) {
-    const mockFound = MOCK_DOKUMENTASI_PROYEK.filter(
-      (d) =>
-        (d.proyek_id && Number(d.proyek_id) === Number(projectId)) ||
-        (projectName &&
-          d.nama_proyek &&
-          d.nama_proyek.trim().toLowerCase() === projectName.trim().toLowerCase())
-    );
-    if (mockFound.length > 0) {
-      docs = [...mockFound];
-    }
-  }
 
   // Jika tetap kosong namun ada projectPhotoUrl dari sunting proyek atau real baseline image
   if (docs.length === 0 && projectPhotoUrl && projectPhotoUrl.trim().length > 0) {

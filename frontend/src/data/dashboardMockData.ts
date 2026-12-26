@@ -229,44 +229,7 @@ export const MOCK_LINIMASA_TAHAP: LinimasaTahap[] = [
   },
 ];
 
-export const MOCK_DOKUMENTASI_PROYEK: DokumentasiProyek[] = [
-  {
-    id: 1,
-    proyek_id: 2,
-    nama_proyek: 'Pelebaran Jalan Poros Deket - Koridor Pantura',
-    nama_tahap: 'Galian & Pemadatan Lapis Pondasi',
-    judul: 'Pemadatan Agregat & Penyiapan Badan Jalan',
-    deskripsi: 'Inspeksi uji kepadatan lapangan sesuai spesifikasi teknis bina marga Kabupaten Lamongan.',
-    foto_url: '/assets/projects/proj-02.jpg',
-    tanggal_unggah: offsetJakartaDateISO(-7),
-    diunggah_oleh: 'Dinas Pekerjaan Umum Bina Marga',
-    tipe_file: 'foto',
-  },
-  {
-    id: 2,
-    proyek_id: 3,
-    nama_proyek: 'Pembangunan Jembatan & Flyover Simpang Babat',
-    nama_tahap: 'Pengukuran Ulang & Relokasi Utilitas',
-    judul: 'Survei Lokasi & Penyiapan Akses Konstruksi',
-    deskripsi: 'Koordinasi teknis penyiapan koridor kerja dan pengamanan arus lalu lintas sekitar Simpang Babat.',
-    foto_url: '/assets/projects/proj-04.jpg',
-    tanggal_unggah: offsetJakartaDateISO(-7),
-    diunggah_oleh: 'Dinas Pekerjaan Umum Bina Marga',
-    tipe_file: 'foto',
-  },
-  {
-    id: 3,
-    proyek_id: 1,
-    nama_proyek: 'Renovasi Alun-Alun & Taman Centennial Lamongan',
-    nama_tahap: 'Pemasangan Paving & Tanaman',
-    judul: 'Penataan Lanskap & Area Hijau Alun-Alun',
-    deskripsi: 'Penataan ruang terbuka hijau, jalur pedestrian, dan fasilitas umum di Alun-Alun Lamongan.',
-    foto_url: '/assets/projects/proj-01.jpg',
-    tanggal_unggah: offsetJakartaDateISO(-7),
-    diunggah_oleh: 'Dinas Lingkungan Hidup',
-    tipe_file: 'foto',
-  },
-];
+export const MOCK_DOKUMENTASI_PROYEK: DokumentasiProyek[] = [];
 
 export const MOCK_DINAS_KINERJA: DinasKinerjaItem[] = [
   {

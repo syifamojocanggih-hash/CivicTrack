@@ -107,6 +107,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onCloseMobile: _onCloseMobile,
 }) => {
   const navItems = getDashboardNavItems(currentUser.role);
+  const isPimpinan =
+    currentUser.role === 'pimpinan_instansi' ||
+    currentUser.role === 'aparatur_pemerintah';
 
   return (
     <aside
@@ -129,7 +132,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
       {/* ── 3. MAIN NAVIGATION ITEMS (SCROLLABLE) ── */}
       <div className="flex-1 overflow-y-auto px-2 py-4 space-y-6 scrollbar-none">
-        {activeProject && !isCollapsed && <div className="px-1">{activeProject}</div>}
+        {activeProject && !isCollapsed && !isPimpinan && <div className="px-1">{activeProject}</div>}
         {/* Main Module Nav Group */}
         <div>
           {!isCollapsed && (

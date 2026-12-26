@@ -40,7 +40,6 @@ import type {
 import {
   MOCK_LAPORAN_WARGA,
   MOCK_EVALUASI_CACAT,
-  MOCK_DOKUMENTASI_PROYEK,
 } from '../../data/dashboardMockData';
 import { apiService } from '../../services/api';
 import { MiniMapOverview } from './MiniMapOverview';
@@ -674,13 +673,13 @@ export const AdminDinasDashboard: React.FC<AdminDinasDashboardProps> = ({
     });
   };
 
-  // Dokumentasi state
+  // Dokumentasi state (dimulai kosong tanpa data dummy)
   const [dokumentasiList, setDokumentasiList] = useState<DokumentasiProyek[]>(() => {
     try {
       const saved = localStorage.getItem('civictrack_dokumentasi_proyek');
       if (saved) return JSON.parse(saved);
     } catch { }
-    return MOCK_DOKUMENTASI_PROYEK;
+    return [];
   });
   const [isNewDocModalOpen, setIsNewDocModalOpen] = useState(false);
   const [docUploadMode, setDocUploadMode] = useState<'file' | 'url'>('file');
